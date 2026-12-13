@@ -352,6 +352,7 @@ body.dragging iframe{pointer-events:none}
     <div class="pane" id="panePrem" hidden>
       <div id="setup">
         <p class="hint" style="margin:0 0 10px">Toca a música inteira aqui dentro e permite buscar músicas. Precisa de um app gratuito no painel de desenvolvedor do Spotify (uma vez só).</p>
+        <div class="row" id="appLogin" hidden><button class="go" type="button" id="appLoginBtn">Entrar com o Spotify</button></div>
         <form class="row" id="cidForm">
           <input type="text" id="cidInput" placeholder="Client ID do seu app Spotify" aria-label="Client ID" autocomplete="off">
           <button class="go">Conectar</button>
@@ -623,6 +624,11 @@ document.addEventListener('drop', async e => {
 });
 
 /* ---------- Google Drive ---------- */
+/* IDs públicos do app (não são segredo). Com eles preenchidos, quem abre o site só faz login; quem quiser pode usar os seus em "Usar meu próprio…" */
+const APP_SPOTIFY_CID = 'bd64e3bb083347298444453aa478ac12';
+const APP_GOOGLE_CID = '834111918121-289bhonos52r3socd4h1t5ai22utk6o1.apps.googleusercontent.com';
+const spCid = () => store.get('ce_cid') || APP_SPOTIFY_CID;
+const gCid = () => store.get('ce_gcid') || APP_GOOGLE_CID;
 const GD_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 const FOLDER = 'application/vnd.google-apps.folder', SHORTCUT = 'application/vnd.google-apps.shortcut';
 let gTok = null, gExp = 0, gClient = null, gWait = null;
@@ -638,7 +644,7 @@ function gisLoad() {
   });
 }
 function gisInit() {
-  const cid = store.get('ce_gcid');
+  const cid = gCid();
   if (!cid || !window.google?.accounts?.oauth2) return null;
   if (gClient?.cid === cid) return gClient;
   gClient = google.accounts.oauth2.initTokenClient({
@@ -655,7 +661,7 @@ function gisInit() {
   gClient.cid = cid;
   return gClient;
 }
-if (store.get('ce_gcid')) gisLoad().then(gisInit).catch(() => {});
+if (gCid()) gisLoad().then(gisInit).catch(() => {});
 /* Pede o token. Chame direto de um clique: o Google abre uma janela. */
 function gToken() {
   if (gTok && gExp > Date.now() + 60e3) return Promise.resolve(gTok);
@@ -736,12 +742,12 @@ function setupOpen(msg) {
 $('gdSave').onclick = e => {
   const v = $('gdCid').value.trim();
   if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)) { e.preventDefault(); $('gdSetupErr').textContent = 'Isso não parece um ID do cliente do Google. Ele termina em .apps.googleusercontent.com'; return; }
-  if (v !== store.get('ce_gcid')) { gForget(); gClient = null; }
+  if (v !== gCid()) { gForget(); gClient = null; }
   store.set('ce_gcid', v);
   gisLoad().then(gisInit).then(() => { $('gdSetupErr').textContent = ''; }).catch(err => { $('gdSetupErr').textContent = err.message; });
 };
 /* o login precisa de um clique: depois de salvar, a janela de pasta mostra o botão Conectar */
-$('gdSetup').onclose = () => { if ($('gdSetup').returnValue === 'ok' && store.get('ce_gcid')) pickerOpen(); };
+$('gdSetup').onclose = () => { if ($('gdSetup').returnValue === 'ok' && gCid()) pickerOpen(); };
 
 /* janela de escolher pasta */
 let gStack = [], gRoot = 'root';
@@ -811,7 +817,7 @@ $('gdLast').onclick = () => { if (gFolder) { $('gdPick').close(); driveLoad(gFol
 $('gdChangeId').onclick = () => { $('gdPick').close(); setupOpen(); };
 function driveStart() {
   if (location.protocol === 'file:') return setupOpen();
-  if (!store.get('ce_gcid')) return setupOpen();
+  if (!gCid()) return setupOpen();
   pickerOpen();
 }
 $('pickDrive').onclick = () => driveStart();
@@ -899,7 +905,7 @@ async function login(cid) {
   const ver = b64url(crypto.getRandomValues(new Uint8Array(48)));
   const chal = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver)));
   sessionStorage.setItem('ce_ver', ver);
-  store.set('ce_cid', cid);
+  if (cid !== APP_SPOTIFY_CID) store.set('ce_cid', cid);
   location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
     client_id: cid, response_type: 'code', redirect_uri: REDIRECT, scope: SCOPES,
     code_challenge_method: 'S256', code_challenge: chal
@@ -908,7 +914,7 @@ async function login(cid) {
 async function tokenReq(params) {
   const r = await fetch('https://accounts.spotify.com/api/token', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: store.get('ce_cid'), ...params })
+    body: new URLSearchParams({ client_id: spCid(), ...params })
   });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error_description || j.error || 'Falha no login');
@@ -927,6 +933,14 @@ async function api(path, opt = {}) {
   const j = await r.json().catch(() => null);
   if (!r.ok) throw new Error(j?.error?.message || ('Erro ' + r.status));
   return j;
+}
+if (APP_SPOTIFY_CID) {
+  /* site com app próprio: um botão de entrar; o campo de Client ID fica escondido em "Usar meu próprio app" */
+  $('appLogin').hidden = false; $('cidForm').hidden = true;
+  $('setup').querySelector('.hint').textContent = 'Toca a música inteira aqui dentro, com busca e playlists. Precisa de conta Spotify Premium liberada no app.';
+  const own = document.createElement('details'); own.innerHTML = '<summary>Usar meu próprio app do Spotify</summary>';
+  $('cidForm').hidden = false; own.append($('cidForm')); $('appLogin').after(own);
+  $('appLoginBtn').onclick = () => login(spCid());
 }
 $('cidForm').onsubmit = e => { e.preventDefault(); const v = $('cidInput').value.trim(); if (v) login(v); };
 $('logout').onclick = () => { store.set('ce_tok', null); sdk?.disconnect(); location.reload(); };
@@ -1175,7 +1189,7 @@ $('plBtn').onclick = async () => {
     L.innerHTML = scope
       ? '<li><small>Para ver suas playlists, o app precisa de uma permissão nova do Spotify.</small> <button class="ghost" type="button" id="plRelog">Conectar de novo</button></li>'
       : `<li><small>${esc(err.message)}</small></li>`;
-    $('plRelog')?.addEventListener('click', () => { const cid = store.get('ce_cid'); if (cid) { store.set('ce_tok', null); login(cid); } });
+    $('plRelog')?.addEventListener('click', () => { const cid = spCid(); if (cid) { store.set('ce_tok', null); login(cid); } });
   }
 };
 async function plPlay(p, offset) {
