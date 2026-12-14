@@ -1102,7 +1102,32 @@ $('upInput').onchange = async e => {
   openPdf(file);
 };
 /* procura na árvore o PDF da música: o nome do arquivo precisa ter todas as palavras do título; o artista desempata */
-function findSheet(title, artist) { return findSheetIn(treeItems, title, artist); }
+function findSheet(title, artist) { return findSheetIn(treeItems, title, artist) || bestMatch(title + (artist ? ' - ' + artist : ''), treeItems, it => it.path.split('/').pop())?.x || null; }
+/* casamento tolerante entre nomes de arquivo: basta os dois terem o nome da música.
+   Cada nome vira trechos ("Cifra Club - Exaltasamba - Anjo Meu" → exaltasamba | anjo meu);
+   liga quando todas as palavras de um trecho aparecem no outro nome. Trechos repetidos em vários arquivos (nome do artista) não bastam sozinhos. */
+const NOISE = new Set('cifra cifras club cifraclub partitura partituras tab tabs tablatura letra lyrics lyric official oficial video clipe audio ao vivo live remaster remastered remasterizado remasterizada hd hq kbps 320kbps 128kbps mp3 m4a wav version versao feat ft part participacao especial tom acustico acoustic de da do das dos e o a os as the of em no na com'.split(' '));
+function nameSegs(n) {
+  n = String(n).replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[(\[{][^)\]}]*[)\]}]/g, ' ').replace(/^\s*\d{1,3}\s*[-–.)_]?\s+/, '');
+  return n.split(/\s+[-–|]\s+|\s*_\s*|\s*\/\s*/).map(x => plToks(x).filter(w => !NOISE.has(w) && !/^\d{1,3}$/.test(w))).filter(x => x.length);
+}
+function segCounts(names) { const c = new Map(); for (const n of names) for (const g of new Set(nameSegs(n).map(x => x.join(' ')))) c.set(g, (c.get(g) || 0) + 1); return c; }
+function nameScore(a, b, repA, repB) {
+  const A = nameSegs(a), B = nameSegs(b), ta = new Set(A.flat()), tb = new Set(B.flat());
+  const common = [...ta].filter(w => tb.has(w));
+  if (!common.length) return 0;
+  const has = new Set(common);
+  let ok = false;
+  for (const [segs, rep] of [[A, repA], [B, repB]]) for (const g of segs) if (g.every(w => has.has(w)) && !((rep?.get(g.join(' ')) || 0) >= 2)) ok = true;
+  return ok ? common.length + common.join('').length / 100 : 0;
+}
+function bestMatch(name, list, nameOf, repSelf) {
+  if (!list?.length) return null;
+  const rep = segCounts(list.map(nameOf));
+  let x = null, sc = 0;
+  for (const it of list) { const v = nameScore(name, nameOf(it), repSelf, rep); if (v > sc) { sc = v; x = it; } }
+  return x ? { x, sc } : null;
+}
 function findSheetIn(list, title, artist) {
   const tt = plToks(title.replace(/\(.*?\)/g, ' ')), ta = plToks(artist);
   if (!tt.length) return null;
@@ -1385,7 +1410,8 @@ function aSetList(files, name) {
   aCur = -1; $('aName').textContent = name; $('aBox').hidden = false; tab('file'); aRender();
 }
 function aRender() {
-  for (const it of aItems) it.sheet = !!(treeItems.length && findSheet(it.title, it.artist));
+  const rep = segCounts(aItems.map(x => x.file.name));
+  for (const it of aItems) { it.sh = treeItems.length ? bestMatch(it.file.name, treeItems, t => t.path.split('/').pop(), rep)?.x || null : null; it.sheet = !!it.sh; }
   const n = aItems.filter(x => x.sheet).length;
   $('aCount').textContent = aItems.length + ' música' + (aItems.length > 1 ? 's' : '') + (treeItems.length ? ' · ' + n + ' com cifra' : '');
   $('aList').innerHTML = aItems.map((it, i) => `<li><button data-a="${i}"${i === aCur ? ' class="on"' : ''}><i>${i + 1}</i><span>${esc(it.title)}<em>${it.artist ? esc(it.artist) + ' · ' : ''}${!treeItems.length ? 'abra a pasta de cifras' : it.sheet ? '<b class="yes">tem cifra</b>' : 'sem cifra'}</em></span></button></li>`).join('');
@@ -1394,9 +1420,7 @@ function aRender() {
 /* o áudio da lista que combina com a cifra aberta (título da música no nome do PDF) */
 function audioForSheet(pdfName) {
   if (!aItems.length) return null;
-  let best = null, bs = 0;
-  for (const it of aItems) { const m = findSheetIn([{ path: pdfName }], it.title, it.artist); if (m) { const sc = plToks(it.title).length * 2 + plToks(it.artist).filter(x => plToks(pdfName).includes(x)).length; if (sc > bs) { bs = sc; best = it; } } }
-  return best;
+  return bestMatch(pdfName, aItems, x => x.file.name, segCounts(treeItems.map(t => t.path.split('/').pop())))?.x || null;
 }
 /* toca a música da lista; com withSheet, abre a cifra dela (ou o convite para enviar) */
 function aPlay(it, withSheet = true) {
@@ -1404,7 +1428,7 @@ function aPlay(it, withSheet = true) {
   aCur = i; loadAudio(it.file, true); $('fInfo').textContent = 'Da sua lista de músicas' + (it.artist ? ' · ' + it.artist : '') + '.'; if (withSheet) tab('file'); aRender();
   if (withSheet) {
     au.play().catch(() => {});
-    const sh = treeItems.length && findSheet(it.title, it.artist);
+    const sh = treeItems.length && (bestMatch(it.file.name, treeItems, t => t.path.split('/').pop(), segCounts(aItems.map(x => x.file.name)))?.x || null);
     if (sh) {
       plSay('“' + it.title + '”: cifra aberta.', true);
       if (sh.path !== curPath) { curPath = sh.path; renderTree(); plSkipFind = sh.file.name; if (sh.drive && !(sh.file instanceof Blob)) driveOpen(sh); else openPdf(sh.file); }
