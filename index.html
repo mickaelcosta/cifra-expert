@@ -1691,10 +1691,16 @@ const ytIdOf = v => (String(v).match(/(?:youtu\.be\/|[?&]v=|\/(?:embed|shorts|li
 const yRate = () => yP?.getPlaybackRate?.() || 1;
 function yPosNow() {
   if (!yReady || !yP.getCurrentTime) return 0;
+  const vd = yP.getVideoData?.();
+  if (vd?.video_id && yId && vd.video_id !== yId) { yMoved = false; yLastT = -1; return 0; }
   const t = (yP.getCurrentTime() || 0) * 1000;
-  if (t !== yLastT) { yLastT = t; yAt = now(); }
-  return yPlaying ? Math.min(yDurNow() || Infinity, t + (now() - yAt) * yRate()) : t;
+  if (t !== yLastT) { if (yLastT >= 0) yMoved = true; yLastT = t; yAt = now(); }
+  return yRolling() ? Math.min(yDurNow() || Infinity, t + (now() - yAt) * yRate()) : t;
 }
+/* anúncio ou carregando: o player diz "tocando", mas o tempo do vídeo não anda. A cifra só rola quando o tempo da música avança de verdade. */
+let yMoved = false;
+const yRolling = () => yPlaying && yMoved && now() - yAt < 700;
+const yPlayingNow = () => { yPosNow(); return yRolling(); };
 const yDurNow = () => yReady && yP.getDuration ? (yP.getDuration() || 0) * 1000 : 0;
 /* "Artista - Música (Clipe Oficial)" → { title: Música, artist: Artista }; canais "Artista - Topic" trazem só o nome da música */
 function ytParse(title, channel) {
@@ -1752,7 +1758,7 @@ async function ytEnsure() {
       },
       onStateChange: e => {
         yState = e.data; yPlaying = e.data === 1 || e.data === 3;
-        yLastT = -1;
+        yLastT = -1; yMoved = false;
         if (e.data === 1) { yAuto = null; if (yP.getPlaybackRate() !== rate()) yP.setPlaybackRate(rate()); }
         if ((e.data === 1 || e.data === 5) && yWantSheet) {
           const d = yP.getVideoData?.() || {};
@@ -1783,7 +1789,7 @@ function ytLoad(v) {
   $('ytResults').querySelectorAll('button[data-y]').forEach(b => b.classList.toggle('on', b.dataset.y === v.id));
   if (!yReady) { yPending = v; ytEnsure(); return; }
   $('ytBox').hidden = false;
-  yLastT = -1;
+  yLastT = -1; yMoved = false;
   yP.cueVideoById(v.id);
 }
 function ytRender(list) {
@@ -1862,7 +1868,7 @@ $('ytResults').onclick = e => {
   const m = ytParse(v.title, v.ch); yMeta = m; yWantSheet = false; ytSheet(m, v.title);
 };
 const yToggle = () => { if (!yReady || !yId) { flash('Escolha um vídeo do YouTube primeiro.'); return; } yPlaying ? yP.pauseVideo() : yP.playVideo(); };
-const ySeek = ms => { if (!yReady || !yId) return; yLastT = -1; yP.seekTo(Math.max(0, ms) / 1000, true); };
+const ySeek = ms => { if (!yReady || !yId) return; yLastT = -1; yMoved = false; yP.seekTo(Math.max(0, ms) / 1000, true); };
 $('yPlay').onclick = yToggle;
 $('yBack').onclick = () => ySeek(yPosNow() - 10000);
 $('yFwd').onclick = () => ySeek(yPosNow() + 10000);
@@ -1872,7 +1878,7 @@ $('yTrack').onclick = e => { const d = yDurNow(); if (!d) return; const r = e.cu
 const now = () => performance.now();
 const SRC = {
   link: { pos: () => !eCtl ? 0 : ePaused ? ePos : Math.min(eDur || Infinity, ePos + now() - eAt), dur: () => eDur, playing: () => !!eCtl && !ePaused, seek: ms => eCtl?.seek(Math.max(0, ms) / 1000), meta: () => eMeta },
-  yt: { pos: yPosNow, dur: yDurNow, playing: () => yPlaying, seek: ySeek, meta: () => yMeta },
+  yt: { pos: yPosNow, dur: yDurNow, playing: yPlayingNow, seek: ySeek, meta: () => yMeta },
   prem: { pos: () => pPlaying ? Math.min(pDur, pPos + now() - pAt) : pPos, dur: () => pDur, playing: () => pPlaying, seek: ms => sdk?.seek(Math.max(0, Math.round(ms))), meta: () => pMeta },
   file: { pos: () => au.currentTime * 1000, dur: () => isFinite(au.duration) ? au.duration * 1000 : 0, playing: () => !au.paused && !au.ended, seek: ms => { au.currentTime = Math.max(0, ms) / 1000; }, meta: () => fMeta }
 };
