@@ -98,7 +98,10 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .pl{margin-top:16px;padding-top:12px;border-top:1px solid #ffffff22}
 .pl .hint{margin:6px 0}
 #plList{max-height:340px;overflow:auto;overscroll-behavior:contain}
-#plState.ok{color:var(--acc)}
+#plState.ok,#aState.ok{color:var(--acc)}
+#aList{max-height:360px;overflow:auto;overscroll-behavior:contain}
+#aList button{grid-template-columns:28px 1fr;min-height:44px}
+#aList i{font-style:normal;color:var(--sidemute);text-align:center;font-size:13px}
 .res button{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center;text-align:left;width:100%;border-radius:8px;background:transparent;color:var(--sideink);padding:6px;min-height:56px;font-weight:400}
 .res button:hover{background:var(--side2)}
 .res img{width:44px;height:44px;border-radius:4px;object-fit:cover;background:#2a2a2a}
@@ -423,8 +426,14 @@ body.dragging iframe{pointer-events:none}
         </div>
         <audio id="audio" controls preload="auto"></audio>
       </div>
-      <div class="row"><button class="go" id="fPick">Escolher arquivo de áudio</button></div>
-      <input type="file" id="fInput" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac,.opus" hidden>
+      <div class="row"><button class="go" id="fPick">Escolher arquivo de áudio</button><button class="ghost" id="fDirPick" type="button">Abrir pasta de músicas</button></div>
+      <input type="file" id="fInput" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac,.opus" multiple hidden>
+      <input type="file" id="fDir" webkitdirectory multiple hidden>
+      <div class="pl" id="aBox" hidden>
+        <div class="row" style="justify-content:space-between;align-items:center"><b id="aName">Suas músicas</b><small id="aCount"></small></div>
+        <p class="hint" id="aState">Toque uma música: a cifra dela abre sozinha (se estiver na sua pasta de cifras). Ao terminar, segue para a próxima.</p>
+        <ul class="res" id="aList"></ul>
+      </div>
       <small>Dica: se o áudio estiver na mesma pasta da cifra e com o mesmo nome (ex.: <code>Espelho.pdf</code> e <code>Espelho.mp3</code>), ele é aberto sozinho junto com a cifra.</small>
     </div>
 
@@ -519,10 +528,15 @@ async function openPdf(file) {
   $('pdfName').textContent = file.name;
   loopReset();
   lastGuess = { title: '', artist: '' };
-  const a = audioByName.get(stem(file.name));
+  const fromMusic = plSkipFind === file.name;
+  if (fromMusic) plSkipFind = null;
+  /* cifra aberta à mão: procura o áudio dela (mesmo nome na pasta da cifra, ou na lista de músicas do modo Áudio) */
+  let a = fromMusic ? null : audioByName.get(stem(file.name));
+  const ai = !fromMusic && !a ? audioForSheet(file.name) : null;
   if (a) loadAudio(a, true);
+  else if (ai && curTab === 'file') aPlay(ai, false);
   docP = file.arrayBuffer().then(async buf => (await pdfjs()).getDocument({ data: buf }).promise);
-  if (plSkipFind === file.name) plSkipFind = null; else autoFind(file);
+  if (!fromMusic && !(ai && curTab === 'file')) autoFind(file);
   let doc;
   try { doc = await docP; } catch (err) { if (tok === openTok) $('view').innerHTML = '<div class="drop"><b>Não deu para abrir o PDF</b><span>' + esc(err.message || err) + '</span></div>'; return; }
   if (tok === openTok) showDoc(doc, file.name, tok);
@@ -575,6 +589,7 @@ function buildTree(items) {
   /* cifras enviadas pelo app (guardadas no navegador) entram em toda pasta aberta */
   for (const u of upItems) items.push({ path: root + '/' + UP_DIR + '/' + u.name, file: u.file, up: true });
   treeItems = items;
+  if (aItems.length) setTimeout(aRender);
   $('dirName').textContent = items.length ? root + ' · ' + items.length + ' cifra' + (items.length > 1 ? 's' : '') : 'Nenhum PDF nessa pasta';
   $('treeFilter').value = '';
   renderTree();
@@ -1081,6 +1096,7 @@ $('upInput').onchange = async e => {
   curPath = it.path; $('treeFilter').value = ''; renderTree();
   plSay('“' + plWant.name + '”: cifra enviada e aberta.' + (saved ? '' : ' (Não deu para guardar no navegador; ela some ao recarregar a página.)'), true);
   plWant = null;
+  if (aItems.length) aRender();
   if (plTracks?.length) { for (const t of plTracks) t.sheet = !!findSheet(t.name, plArtists(t)); if (plView === 'tracks') plRender(); }
   plSkipFind = file.name;
   openPdf(file);
@@ -1118,7 +1134,7 @@ $('pShuf').onclick = async () => {
   try { await api('/me/player/shuffle?' + new URLSearchParams({ state: v, device_id: deviceId }), { method: 'PUT' }); plShuffle = v; plCtrls(); }
   catch (err) { plSay('Não foi possível mudar a ordem aleatória: ' + err.message); }
 };
-function plSay(msg, ok) { $('plState').textContent = msg; $('plState').classList.toggle('ok', !!ok); }
+function plSay(msg, ok) { for (const id of ['plState', 'aState']) { $(id).textContent = msg; $(id).classList.toggle('ok', !!ok); } }
 function plStop() { if (plCur) { plCur = null; plLastUri = null; plCtrls(); plSay('Playlist encerrada. Escolha outra para voltar a abrir as cifras sozinho.'); } }
 function plTrack(s, t) {
   if (typeof s.shuffle === 'boolean' && s.shuffle !== plShuffle) { plShuffle = s.shuffle; plCtrls(); }
@@ -1358,7 +1374,45 @@ async function netTempoCheck() {
 }
 setInterval(netTempoCheck, 3000);
 $('fPick').onclick = () => $('fInput').click();
-$('fInput').onchange = e => { loadAudio(e.target.files[0]); e.target.value = ''; };
+$('fInput').onchange = e => { const fs = [...e.target.files].filter(isAudio); e.target.value = ''; if (fs.length > 1) aSetList(fs, 'Músicas escolhidas'); else loadAudio(fs[0]); };
+$('fDirPick').onclick = () => $('fDir').click();
+$('fDir').onchange = e => { const fs = [...e.target.files].filter(isAudio); const root = (e.target.files[0]?.webkitRelativePath || '').split('/')[0]; e.target.value = ''; if (fs.length) aSetList(fs, root || 'Suas músicas'); else { $('aBox').hidden = false; $('aList').innerHTML = '<li><small>Nenhum áudio nessa pasta (MP3, M4A, WAV, OGG, FLAC).</small></li>'; } };
+/* ---------- Pasta de músicas (modo Áudio): lista tipo playlist, com cifra ↔ música nos dois sentidos ---------- */
+let aItems = [], aCur = -1;
+const aMeta = f => { const n = f.name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').replace(/^\s*\d{1,3}\s*[-–.)]?\s+/, '').trim(); const [title = n, artist = ''] = n.split(/\s+[-–|]\s+/).map(x => x.trim()); return { title, artist, n }; };
+function aSetList(files, name) {
+  aItems = files.sort((x, y) => byName(x.webkitRelativePath || x.name, y.webkitRelativePath || y.name)).map(file => ({ file, ...aMeta(file) }));
+  aCur = -1; $('aName').textContent = name; $('aBox').hidden = false; tab('file'); aRender();
+}
+function aRender() {
+  for (const it of aItems) it.sheet = !!(treeItems.length && findSheet(it.title, it.artist));
+  const n = aItems.filter(x => x.sheet).length;
+  $('aCount').textContent = aItems.length + ' música' + (aItems.length > 1 ? 's' : '') + (treeItems.length ? ' · ' + n + ' com cifra' : '');
+  $('aList').innerHTML = aItems.map((it, i) => `<li><button data-a="${i}"${i === aCur ? ' class="on"' : ''}><i>${i + 1}</i><span>${esc(it.title)}<em>${it.artist ? esc(it.artist) + ' · ' : ''}${!treeItems.length ? 'abra a pasta de cifras' : it.sheet ? '<b class="yes">tem cifra</b>' : 'sem cifra'}</em></span></button></li>`).join('');
+  $('aList').querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+}
+/* o áudio da lista que combina com a cifra aberta (título da música no nome do PDF) */
+function audioForSheet(pdfName) {
+  if (!aItems.length) return null;
+  let best = null, bs = 0;
+  for (const it of aItems) { const m = findSheetIn([{ path: pdfName }], it.title, it.artist); if (m) { const sc = plToks(it.title).length * 2 + plToks(it.artist).filter(x => plToks(pdfName).includes(x)).length; if (sc > bs) { bs = sc; best = it; } } }
+  return best;
+}
+/* toca a música da lista; com withSheet, abre a cifra dela (ou o convite para enviar) */
+function aPlay(it, withSheet = true) {
+  const i = aItems.indexOf(it); if (i < 0) return;
+  aCur = i; loadAudio(it.file, true); $('fInfo').textContent = 'Da sua lista de músicas' + (it.artist ? ' · ' + it.artist : '') + '.'; if (withSheet) tab('file'); aRender();
+  if (withSheet) {
+    au.play().catch(() => {});
+    const sh = treeItems.length && findSheet(it.title, it.artist);
+    if (sh) {
+      plSay('“' + it.title + '”: cifra aberta.', true);
+      if (sh.path !== curPath) { curPath = sh.path; renderTree(); plSkipFind = sh.file.name; if (sh.drive && !(sh.file instanceof Blob)) driveOpen(sh); else openPdf(sh.file); }
+    } else { plSay('“' + it.title + '” não tem cifra na sua pasta.'); plNeed({ name: it.title, artists: it.artist ? [{ name: it.artist }] : [], uri: 'file:' + it.n }); }
+  }
+}
+$('aList').onclick = e => { const b = e.target.closest('button[data-a]'); if (b) aPlay(aItems[+b.dataset.a]); };
+au.addEventListener('ended', () => { if (aCur >= 0 && aCur + 1 < aItems.length && !lpOn) aPlay(aItems[aCur + 1]); });
 
 /* ---------- Fonte de música ativa (as três abas falam a mesma língua) ---------- */
 const now = () => performance.now();
@@ -2863,7 +2917,7 @@ rateUi();
     history.replaceState(null, '', REDIRECT);
   }
   if (store.get('ce_tok')) { tab('prem'); startSdk(); }
-  else tab(store.get('ce_tab') === 'prem' ? 'prem' : 'link');
+  else tab(store.get('ce_tab') === 'link' ? 'link' : 'prem');
 })();
 }
 </script>
