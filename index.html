@@ -1640,7 +1640,7 @@ au.addEventListener('ended', () => { if (aCur >= 0 && aCur + 1 < aItems.length &
 /* ---------- Modo YouTube (IFrame Player API): música inteira sem Spotify Premium ----------
    A busca usa a YouTube Data API (chave de API; 100 buscas por dia por projeto), por isso cada busca fica guardada no navegador.
    Sem chave, cole o link do vídeo ou abra a busca do YouTube. O vídeo fica sempre à vista (regra do YouTube). */
-const APP_YT_KEY = '';
+const APP_YT_KEY = 'AIzaSyDKuiZjFDEKGnToHFa2Wo4a_b9ySXvu17Q';
 const ytKey = () => store.get('ce_ytkey') || APP_YT_KEY;
 let yP = null, yReady = false, yApiP = null, yPending = null, yPlaying = false, yState = -1, yLastT = -1, yAt = 0;
 let yMeta = { title: '', artist: '' }, yId = '', yWantSheet = false, yAuto = null;
