@@ -218,6 +218,11 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .status button{min-height:30px;padding:0 10px;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line);flex:none}
 .status #marksClr[hidden]{display:none}
 .status:has(#syncInfo:empty){display:none}
+.status #statusX{width:30px;padding:0;font-size:18px;line-height:1;border-color:transparent;color:var(--sidemute)}
+.status #statusX:hover{border-color:var(--line);color:var(--ink)}
+.helpBtn{position:absolute;left:12px;bottom:12px;z-index:4;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;font-size:16px;font-weight:700;background:color-mix(in srgb,var(--paper) 90%,transparent);color:var(--ink);border:1px solid var(--line);box-shadow:0 2px 8px #0003;opacity:.75}
+.helpBtn:hover{opacity:1}
+.helpBtn[hidden],.status[hidden]+.helpBtn{display:none}
 .sheet{position:absolute;inset:0;overflow:auto;background:light-dark(#d9d4c8,#0c0b0a);outline:0}
 .sheet.marking .pg{cursor:crosshair}
 .pages{position:relative;padding:12px 12px 60vh}
@@ -376,7 +381,7 @@ body.dragging iframe{pointer-events:none}
       </div>
     </div>
     </div>
-    <div class="status" id="status" hidden><span id="syncInfo" aria-live="polite"></span><button id="marksClr" hidden>Apagar marcas</button></div>
+    <div class="status" id="status" hidden><span id="syncInfo" aria-live="polite"></span><button id="marksClr" hidden>Apagar marcas</button><button id="statusX" aria-label="Fechar a ajuda" title="Fechar">×</button></div><button id="helpBtn" class="helpBtn" hidden aria-label="Mostrar a ajuda" title="Mostrar a ajuda">?</button>
   </section>
 
   <div class="split" id="splitMusic" role="separator" aria-orientation="vertical" aria-label="Largura do painel de música" tabindex="0" title="Arraste para mudar a largura. Clique duas vezes para voltar ao padrão."></div>
@@ -3407,10 +3412,16 @@ function bindSheet(el) {
   });
 }
 function flash(t) { infoMsg = t; infoMsgUntil = now() + 5000; infoUi(); }
+/* ajuda no canto: o × fecha. A ajuda fixa fica fechada (lembrado) até o "?"; as instruções de Roteiro/Marcar
+   fecham até sair do modo; avisos curtos (flash) aparecem sempre. */
+let helpOff = store.get('ce_help') === 'off', modeX = '', infoKind = '';
 function infoUi() {
   if (!S) return;
-  let t;
+  let t, k = 'help';
   const sc = isScore();
+  if (editing && (sc || lineModel())) k = 'edit'; else if (marking) k = 'mark';
+  if (modeX && modeX !== k) modeX = '';
+  infoKind = k;
   if (now() < infoMsgUntil) t = infoMsg;
   else if (editing && !sc && lineModel()) { const lm = lineModel(); t = `Roteiro da letra: clique numa linha para marcar início e fim de repetição, quantas vezes repete, ou um pulo para outra linha. Ordem tocada (${lm.order.length} linhas): ${lineOrderText(lm)}`; }
   else if (editing && sc) t = `Roteiro: clique num compasso para ajustar ritornelo, casa, D.S., Coda… Ordem tocada (${sc.order.length} compassos): ${orderText(sc)}`;
@@ -3437,8 +3448,17 @@ function infoUi() {
     if (nm) t += ` ${nm} marca${nm > 1 ? 's' : ''} sua${nm > 1 ? 's' : ''}.`;
   }
   if (!editing && !marking && now() >= infoMsgUntil && now() < holdUntil) t = 'Você rolou a cifra. A rolagem automática volta em instantes.';
+  const vis = now() < infoMsgUntil || (k === 'help' ? !helpOff : modeX !== k);
+  if (!vis) t = '';
+  $('helpBtn').hidden = vis;
   if ($('syncInfo').textContent !== t) $('syncInfo').textContent = t;
 }
+$('statusX').onclick = () => {
+  infoMsgUntil = 0;
+  if (infoKind === 'help') { helpOff = true; store.set('ce_help', 'off'); } else modeX = infoKind;
+  infoUi();
+};
+$('helpBtn').onclick = () => { helpOff = false; modeX = ''; store.set('ce_help', null); infoUi(); };
 setInterval(() => { lyrCheck(); infoUi(); }, 1000);
 
 let lastScoreSig = '';
