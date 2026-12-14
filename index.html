@@ -2811,19 +2811,35 @@ $('markBtn').onclick = () => setMarking(!marking);
 $('marksClr').onclick = () => { if (S) { S.marks = []; saveMarks(); } };
 $('scrollOn').setAttribute('aria-pressed', scrollOn);
 $('scrollOn').onclick = () => { scrollOn = !scrollOn; store.set('ce_scroll', scrollOn ? '1' : '0'); $('scrollOn').setAttribute('aria-pressed', scrollOn); holdUntil = 0; follow = now() + 1500; infoUi(); };
-/* atalhos do Spotify Premium: valem depois de clicar na coluna da música com a aba Premium aberta.
-   Clicou na cifra ou em outra aba? Espaço e setas voltam a rolar a cifra como sempre. */
+/* atalhos do player (Spotify Premium e Áudio MP3): valem depois de clicar na coluna da música.
+   Espaço = tocar/pausar, ← → = 10 s, ↑ ↓ = volume 5%. Clicou na cifra ou em outra aba? Espaço e setas voltam a rolar a cifra.
+   Em campo de texto as teclas são do campo; num controle deslizante (velocidade) as setas continuam movendo o controle. */
 let keyArea = '';
 document.addEventListener('pointerdown', e => { keyArea = e.target.closest?.('.music') ? 'music' : 'other'; }, true);
+const keyTyping = t => !!t.closest?.('textarea,select,[contenteditable]:not([contenteditable="false"]),input:not([type=range],[type=checkbox],[type=radio],[type=button],[type=submit],[type=file])');
+const keyOn = e => keyArea === 'music' && (curTab === 'prem' || curTab === 'file') && !e.metaKey && !e.ctrlKey && !e.altKey && !keyTyping(e.target);
+function auVol(d) {
+  au.muted = false; au.volume = Math.round(Math.max(0, Math.min(1, au.volume + d)) * 100) / 100;
+  flash('Volume ' + Math.round(au.volume * 100) + '%');
+}
 document.addEventListener('keydown', e => {
-  if (keyArea !== 'music' || curTab !== 'prem' || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.target.closest?.('input,textarea,select,[contenteditable]')) return;
-  const act = e.key === ' ' ? 'pPlay' : e.key === 'ArrowRight' ? 'pFwd' : e.key === 'ArrowLeft' ? 'pBack' : '';
-  if (!act) return;
+  if (!keyOn(e)) return;
+  const k = e.key, vert = k === 'ArrowUp' || k === 'ArrowDown';
+  if (k !== ' ' && k !== 'ArrowRight' && k !== 'ArrowLeft' && !vert) return;
+  if (k !== ' ' && e.target.matches?.('input[type=range]') && e.target.id !== 'pVol') return;
   e.preventDefault(); e.stopPropagation();
-  if (!e.repeat || act !== 'pPlay') $(act).click();
+  if (k === ' ' && e.repeat) return;
+  if (curTab === 'prem') {
+    if (vert) volSet((volMuted ? 0 : vol) + (k === 'ArrowUp' ? 5 : -5), false);
+    else $(k === ' ' ? 'pPlay' : k === 'ArrowRight' ? 'pFwd' : 'pBack').click();
+  } else {
+    if (vert) auVol(k === 'ArrowUp' ? 0.05 : -0.05);
+    else if (!au.src) flash('Escolha um arquivo de áudio primeiro.');
+    else if (k === ' ') au.paused || au.ended ? au.play().catch(() => {}) : au.pause();
+    else au.currentTime = Math.max(0, Math.min(isFinite(au.duration) ? au.duration : Infinity, au.currentTime + (k === 'ArrowRight' ? 10 : -10)));
+  }
 }, true);
-document.addEventListener('keyup', e => { if (e.key === ' ' && keyArea === 'music' && curTab === 'prem' && !e.target.closest?.('input,textarea,select')) e.preventDefault(); }, true);
+document.addEventListener('keyup', e => { if (e.key === ' ' && keyOn(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (popId) { closePop(); drawMarks(); } else if (marking) setMarking(false); else if (editing) setEditing(false); } });
 
 let holdUntil = 0, follow = 0, lastPos = 0, infoMsg = '', infoMsgUntil = 0;
