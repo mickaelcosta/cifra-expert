@@ -1856,6 +1856,8 @@ async function ytSearch(q) {
 }
 const ytSearchLink = q => '<a style="color:var(--acc)" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + '">procure no YouTube</a>';
 function ytKeyUi() {
+  /* com a chave do app já no código, o painel da chave não aparece */
+  $('ytKeyBox').hidden = !!APP_YT_KEY;
   $('ytKeyState').textContent = ytKey() ? (store.get('ce_ytkey') ? 'Usando a sua chave de API.' : 'Busca automática ligada.') + ' A música da cifra é procurada sozinha.'
     : 'Sem chave de API, a música não é procurada sozinha: cole o link do vídeo acima. Com uma chave (grátis, 100 buscas por dia), a cifra encontra a música.';
   $('ytKeyInput').value = store.get('ce_ytkey') || '';
