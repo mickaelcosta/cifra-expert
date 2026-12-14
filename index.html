@@ -85,8 +85,17 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .vol .ic svg{width:22px;height:22px;fill:currentColor}
 .vol input{flex:1;accent-color:var(--acc)}
 .vol span{width:40px;text-align:right;font-size:13px;color:var(--sidemute);font-variant-numeric:tabular-nums}
-.vol.bump span{color:var(--acc);font-weight:600}
-.vol input{transition:filter .2s}.vol.bump input{filter:brightness(1.25)}
+/* player do Áudio (MP3) no lugar dos controles do navegador: o volume abre ao lado do alto-falante (passando o mouse, tocando nele ou pelas setas ↑ ↓) */
+.aud{display:flex;align-items:center;gap:10px;margin-top:12px;padding:6px 10px;border-radius:999px;background:#2a2a2a;font-size:12px;color:var(--sidemute);font-variant-numeric:tabular-nums}
+.aud .ic{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;background:transparent;color:var(--sideink);border:0;display:grid;place-content:center;flex:none}
+.aud .ic svg{width:22px;height:22px;fill:currentColor}
+.aud .track{flex:1;min-width:40px}
+.fv{display:flex;align-items:center;gap:6px;flex:none}
+.fv input{width:0;opacity:0;margin:0;accent-color:var(--acc);transition:width .2s,opacity .2s}
+.fv span{width:0;overflow:hidden;opacity:0;text-align:right;transition:width .2s,opacity .2s}
+.fv:hover input,.fv:focus-within input,.fv.open input{width:90px;opacity:1}
+.fv:hover span,.fv:focus-within span,.fv.open span{width:34px;opacity:1}
+.fv.open span{color:var(--acc);font-weight:600}
 .ctrls .ic[aria-pressed="true"]{color:var(--acc)}
 .ctrls .ic[aria-pressed="true"]::after{content:'';width:4px;height:4px;border-radius:50%;background:var(--acc);margin:2px auto 0}
 .prog{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:12px;color:var(--sidemute);font-variant-numeric:tabular-nums}
@@ -452,8 +461,12 @@ body.dragging iframe{pointer-events:none}
           <p class="title" id="fTitle">Nenhum áudio aberto</p>
           <p class="artist" id="fInfo">Use um MP3, M4A, WAV ou OGG da música. Aqui dá para tocar mais devagar sem mudar o tom.</p>
         </div>
-        <audio id="audio" controls preload="auto"></audio>
-        <div class="vol" id="fVolBox"><button class="ic" id="fMute" type="button" aria-label="Tirar o som" title="Tirar o som"></button><input type="range" id="fVol" min="0" max="100" step="1" aria-label="Volume do áudio"><span id="fVolOut"></span></div>
+        <audio id="audio" preload="auto"></audio>
+        <div class="aud" id="fBar">
+          <button class="ic" id="fPlay" type="button" aria-label="Tocar"></button>
+          <span id="fCur">0:00</span><div class="track" id="fTrack"><i id="fFill"></i></div><span id="fDur">0:00</span>
+          <div class="fv" id="fVolBox"><span id="fVolOut"></span><input type="range" id="fVol" min="0" max="100" step="1" aria-label="Volume do áudio"><button class="ic" id="fMute" type="button" aria-label="Tirar o som" title="Tirar o som"></button></div>
+        </div>
       </div>
       <div class="row"><button class="go" id="fPick">Escolher arquivo de áudio</button><button class="ghost" id="fDirPick" type="button">Abrir pasta de músicas</button></div>
       <input type="file" id="fInput" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac,.opus" multiple hidden>
@@ -2824,8 +2837,7 @@ const keyOn = e => keyArea === 'music' && (curTab === 'prem' || curTab === 'file
 let fBump = 0;
 function auVol(d) {
   au.muted = false; au.volume = Math.round(Math.max(0, Math.min(1, au.volume + d)) * 100) / 100;
-  flash('Volume ' + Math.round(au.volume * 100) + '%');
-  $('fVolBox').classList.add('bump'); clearTimeout(fBump); fBump = setTimeout(() => $('fVolBox').classList.remove('bump'), 900);
+  $('fVolBox').classList.add('open'); clearTimeout(fBump); fBump = setTimeout(() => $('fVolBox').classList.remove('open'), 1500);
 }
 /* barra de volume do Áudio (MP3): acompanha o volume do player, das setas ou do próprio controle; fica guardado no navegador */
 function fVolUi() {
@@ -2840,6 +2852,17 @@ au.addEventListener('volumechange', () => { if (au.volume) fVolPrev = au.volume;
 $('fVol').oninput = () => { au.muted = false; au.volume = +$('fVol').value / 100; };
 $('fMute').onclick = () => { if (au.muted || !au.volume) { au.muted = false; au.volume = fVolPrev || 1; } else au.muted = true; };
 fVolUi();
+/* tocar, tempo e barra de progresso do MP3 */
+function fBarUi() {
+  const d = isFinite(au.duration) ? au.duration : 0, on = !au.paused && !au.ended;
+  $('fPlay').innerHTML = on ? PAUSE : PLAY; $('fPlay').setAttribute('aria-label', on ? 'Pausar' : 'Tocar');
+  $('fCur').textContent = fmt(au.currentTime * 1000); $('fDur').textContent = fmt(d * 1000);
+  $('fFill').style.width = d ? Math.min(100, au.currentTime / d * 100) + '%' : '0';
+}
+for (const ev of ['play', 'pause', 'ended', 'timeupdate', 'durationchange', 'loadedmetadata', 'emptied', 'seeked']) au.addEventListener(ev, fBarUi);
+$('fPlay').onclick = () => { if (!au.src) { flash('Escolha um arquivo de áudio primeiro.'); return; } au.paused || au.ended ? au.play().catch(() => {}) : au.pause(); };
+$('fTrack').onclick = e => { const d = au.duration; if (!isFinite(d) || !d) return; const r = e.currentTarget.getBoundingClientRect(); au.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * d; };
+fBarUi();
 document.addEventListener('keydown', e => {
   if (!keyOn(e)) return;
   const k = e.key, vert = k === 'ArrowUp' || k === 'ArrowDown';
