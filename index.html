@@ -626,7 +626,7 @@ document.addEventListener('click', () => menuOpen(false));
 $('pickFile').onclick = () => $('pdfInput').click();
 $('pickDir').onclick = () => $('dirInput').click();
 $('pdfInput').onchange = e => { openPdf(e.target.files[0]); e.target.value = ''; };
-$('dirInput').onchange = e => { driveSrc(null); buildTree([...e.target.files].map(f => ({ path: f.webkitRelativePath || f.name, file: f }))); e.target.value = ''; };
+$('dirInput').onchange = e => { driveSrc(null); treeDel(); buildTree([...e.target.files].map(f => ({ path: f.webkitRelativePath || f.name, file: f }))); e.target.value = ''; };
 
 /* barra lateral */
 let curPath = null;
@@ -643,16 +643,66 @@ let treeItems = [];
 /* ---------- Cifras enviadas pelo app: ficam guardadas neste navegador (IndexedDB) ---------- */
 const UP_DIR = 'Enviadas pelo app';
 let upItems = [];
-const upDb = () => new Promise((ok, no) => { const r = indexedDB.open('cifra-expert', 1); r.onupgradeneeded = () => r.result.createObjectStore('up', { keyPath: 'name' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const upDb = () => new Promise((ok, no) => {
+  const r = indexedDB.open('cifra-expert', 2);
+  r.onupgradeneeded = () => { for (const [n, k] of [['up', 'name'], ['tree', 'k']]) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: k }); };
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
 async function upAll() {
   try { const db = await upDb(); return await new Promise(ok => { const q = db.transaction('up').objectStore('up').getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => ok([]); }); } catch { return []; }
 }
 async function upSave(file) {
   try { const db = await upDb(); await new Promise((ok, no) => { const t = db.transaction('up', 'readwrite'); t.objectStore('up').put({ name: file.name, blob: file, at: Date.now() }); t.oncomplete = ok; t.onerror = () => no(t.error); }); return true; } catch { return false; }
 }
+/* ---------- A árvore de cifras sobrevive ao recarregar a página ----------
+   O login do Spotify troca de página (vai ao spotify.com e volta), e isso apagava a árvore da memória.
+   Pasta do Google Drive: a lista (nomes e ids, sem os PDFs) fica guardada e volta sempre.
+   Pasta do aparelho: o navegador não deixa reabrir a pasta sozinho, então os PDFs são guardados
+   só na hora de sair para o login e voltam uma vez, logo depois. */
+const TREE_JUMP_MS = 15 * 60e3;
+async function treeDb(mode, fn) {
+  try { const db = await upDb(); return await new Promise(ok => { const t = db.transaction('tree', mode); const q = fn(t.objectStore('tree')); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => ok(null); }); } catch { return null; }
+}
+const treeDel = () => treeDb('readwrite', o => o.delete('cur'));
+/* jump: a página vai ser trocada agora (login/sair do Spotify); guarda também a cifra aberta */
+function treeSave(jump) {
+  const drive = !$('driveSrc').hidden && !!gFolder;
+  if (!treeItems.some(i => !i.up)) return drive ? Promise.resolve() : treeDel();
+  const items = treeItems.filter(i => !i.up).map(i => ({
+    path: i.path, name: i.file.name, drive: i.drive,
+    blob: i.file instanceof Blob && (!drive || jump && i.path === curPath) ? i.file : undefined
+  }));
+  const audio = drive ? [] : [...audioByName.values()];
+  return treeDb('readwrite', o => o.put({ k: 'cur', src: drive ? 'drive' : 'local', folder: drive ? gFolder : null, at: Date.now(), jump: !!jump, curPath: jump ? curPath : null, side: !$('side').hidden, items, audio }));
+}
+/* antes de sair da página: guarda, mas sem segurar o login mais de 5 s */
+const treeSaveJump = () => Promise.race([treeSave(true), new Promise(ok => setTimeout(ok, 5000))]);
+async function treeRestore() {
+  const s = await treeDb('readonly', o => o.get('cur'));
+  if (!s?.items) return false;
+  const fresh = s.jump && Date.now() - s.at < TREE_JUMP_MS;
+  if (s.src === 'local' && !fresh) { treeDel(); return false; }
+  if (treeItems.some(i => !i.up)) return true; /* o usuário já abriu outra pasta enquanto isso */
+  const items = s.items.map(i => ({ path: i.path, file: i.blob ? (i.blob instanceof File ? i.blob : new File([i.blob], i.name, { type: 'application/pdf' })) : { name: i.name, type: 'application/pdf' }, ...(i.drive ? { drive: i.drive } : {}) }));
+  for (const f of s.audio || []) items.push({ path: '_/' + f.name, file: f });
+  if (s.src === 'drive') { gFolder = s.folder || gFolder; driveSrc(gFolder); } else driveSrc(null);
+  buildTree(items);
+  if (s.src === 'drive' && !s.items.length) $('dirName').textContent = gFolder.name + ' · nenhum PDF';
+  if (!s.side) side(false);
+  const it = fresh && s.curPath && treeItems.find(i => i.path === s.curPath);
+  if (it && !curPath && !pdfUrl) {
+    curPath = it.path; renderTree();
+    if (it.file instanceof Blob) openPdf(it.file);
+    else if (gTok && gExp > Date.now() + 60e3) driveOpen(it);
+  }
+  if (s.src === 'local') treeDel(); else if (s.jump) treeSave();
+  return true;
+}
 upAll().then(list => {
   upItems = list.map(r => ({ name: r.name, file: new File([r.blob], r.name, { type: 'application/pdf' }) }));
-  if (upItems.length && !treeItems.length) buildTreeQuiet();
+  return treeRestore();
+}).then(restored => {
+  if (!restored && upItems.length && !treeItems.length) buildTreeQuiet();
 });
 function buildTreeQuiet() {
   const keep = $('side').hidden;
@@ -714,7 +764,7 @@ document.addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop')?.c
 document.addEventListener('drop', async e => {
   e.preventDefault(); $('drop')?.classList.remove('on');
   const entry = e.dataTransfer.items?.[0]?.webkitGetAsEntry?.();
-  if (entry?.isDirectory) { const out = []; await walk(entry, out); driveSrc(null); buildTree(out); }
+  if (entry?.isDirectory) { const out = []; await walk(entry, out); driveSrc(null); treeDel(); buildTree(out); }
   else { const f = e.dataTransfer.files[0]; if (f && isAudio(f)) loadAudio(f); else openPdf(f); }
 });
 
@@ -809,6 +859,7 @@ async function driveLoad(folder) {
     driveSrc(folder);
     curPath = null;
     buildTree(out);
+    treeSave();
     if (!out.length) $('dirName').textContent = folder.name + ' · nenhum PDF';
   } catch (err) {
     $('dirName').textContent = 'Google Drive';
@@ -1001,6 +1052,8 @@ async function login(cid) {
   const chal = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver)));
   sessionStorage.setItem('ce_ver', ver);
   if (cid !== APP_SPOTIFY_CID) store.set('ce_cid', cid);
+  $('premMsg').textContent = 'Abrindo o login do Spotify…';
+  await treeSaveJump();
   location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
     client_id: cid, response_type: 'code', redirect_uri: REDIRECT, scope: SCOPES,
     code_challenge_method: 'S256', code_challenge: chal
@@ -1038,7 +1091,7 @@ if (APP_SPOTIFY_CID) {
   $('appLoginBtn').onclick = () => login(spCid());
 }
 $('cidForm').onsubmit = e => { e.preventDefault(); const v = $('cidInput').value.trim(); if (v) login(v); };
-$('logout').onclick = () => { store.set('ce_tok', null); sdk?.disconnect(); location.reload(); };
+$('logout').onclick = async () => { store.set('ce_tok', null); sdk?.disconnect(); await treeSaveJump(); location.reload(); };
 
 /* volume do player Premium (0–100), guardado no navegador */
 const VOL_ON = '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>';
