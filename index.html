@@ -1534,10 +1534,12 @@ async function autoFind(file) {
   lastGuess = g;
   if (!g.title) return;
   const q = [g.title, g.artist].filter(Boolean).join(' ');
-  if (store.get('ce_tok')) {
+  /* a música é procurada na aba que está aberta: no YouTube, mesmo com o Spotify Premium conectado */
+  if (curTab === 'yt') ytAuto(g);
+  else if (store.get('ce_tok')) {
     tab('prem');
     if (deviceId) runAuto(g); else { pendingAuto = g; $('searchInput').value = q; }
-  } else if (curTab === 'yt' || store.get('ce_premium') === 'nao' || curTab === 'file' && store.get('ce_premium') !== 'sim') {
+  } else if (store.get('ce_premium') === 'nao' || curTab === 'file' && store.get('ce_premium') !== 'sim') {
     /* sem Spotify Premium: a música vem do YouTube */
     tab('yt'); ytAuto(g);
   } else {
@@ -1689,19 +1691,47 @@ if (!Number.isFinite(yVol)) yVol = 100;
 $('yPlay').innerHTML = PLAY;
 const ytIdOf = v => (String(v).match(/(?:youtu\.be\/|[?&]v=|\/(?:embed|shorts|live|v)\/)([\w-]{11})/) || String(v).trim().match(/^([\w-]{11})$/) || [])[1] || '';
 const yRate = () => yP?.getPlaybackRate?.() || 1;
+/* Anúncios: durante o anúncio o player diz "tocando" e getCurrentTime/getDuration passam a ser os do ANÚNCIO.
+   A duração da música vem da Data API (videos.list) ou do vídeo carregado parado (cue não toca anúncio);
+   se a duração informada não bate com a da música (ou o vídeo é outro), é anúncio: a cifra fica parada onde estava. */
+let yMoved = false, yContentDur = 0, yHold = 0, yInAd = false, yAdInfo = '';
+const yRawDur = () => yReady && yP.getDuration ? (yP.getDuration() || 0) * 1000 : 0;
+function yAdNow() {
+  if (!yReady || !yId) return false;
+  const vd = yP.getVideoData?.();
+  if (vd?.video_id && vd.video_id !== yId) return true;
+  const d = yRawDur();
+  return !!(yContentDur && d && Math.abs(d - yContentDur) > 2500);
+}
+function yAdUi(ad) {
+  if (ad === yInAd) return;
+  yInAd = ad;
+  if (ad) { yAdInfo = $('yInfo').textContent; $('yInfo').textContent = 'Anúncio do YouTube: a cifra espera a música começar.'; }
+  else if ($('yInfo').textContent.startsWith('Anúncio do YouTube')) $('yInfo').textContent = yAdInfo;
+}
 function yPosNow() {
   if (!yReady || !yP.getCurrentTime) return 0;
-  const vd = yP.getVideoData?.();
-  if (vd?.video_id && yId && vd.video_id !== yId) { yMoved = false; yLastT = -1; return 0; }
+  if (yAdNow()) { yAdUi(true); yMoved = false; yLastT = -1; return yHold; }
+  yAdUi(false);
+  if (!yContentDur && yState !== 1 && yState !== 3) yContentDur = yRawDur();
   const t = (yP.getCurrentTime() || 0) * 1000;
   if (t !== yLastT) { if (yLastT >= 0) yMoved = true; yLastT = t; yAt = now(); }
-  return yRolling() ? Math.min(yDurNow() || Infinity, t + (now() - yAt) * yRate()) : t;
+  return yHold = yRolling() ? Math.min(yDurNow() || Infinity, t + (now() - yAt) * yRate()) : t;
 }
-/* anúncio ou carregando: o player diz "tocando", mas o tempo do vídeo não anda. A cifra só rola quando o tempo da música avança de verdade. */
-let yMoved = false;
-const yRolling = () => yPlaying && yMoved && now() - yAt < 700;
+/* carregando ou travado: o tempo do vídeo não anda. A cifra só rola quando o tempo da música avança de verdade. */
+const yRolling = () => yPlaying && yMoved && !yInAd && now() - yAt < 700;
 const yPlayingNow = () => { yPosNow(); return yRolling(); };
-const yDurNow = () => yReady && yP.getDuration ? (yP.getDuration() || 0) * 1000 : 0;
+const yDurNow = () => yContentDur || yRawDur();
+/* duração real da música pela Data API (1 unidade de cota, não gasta as 100 buscas do dia) */
+const isoMs = d => { const m = String(d || '').match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/) || []; return (((+m[1] || 0) * 24 + (+m[2] || 0)) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0)) * 1000; };
+async function ytDurs(ids) {
+  if (!ytKey() || !ids.length) return {};
+  try {
+    const r = await fetch('https://www.googleapis.com/youtube/v3/videos?' + new URLSearchParams({ part: 'contentDetails', id: ids.join(','), key: ytKey() }));
+    const j = await r.json();
+    return Object.fromEntries((j.items || []).map(i => [i.id, isoMs(i.contentDetails?.duration)]));
+  } catch { return {}; }
+}
 /* "Artista - Música (Clipe Oficial)" → { title: Música, artist: Artista }; canais "Artista - Topic" trazem só o nome da música */
 function ytParse(title, channel) {
   const t = String(title || '').replace(/\s*[(\[][^)\]]*[)\]]/g, ' ').replace(/\s[|｜].*$/, '').replace(/\b(official|oficial)\b.*$/i, '').replace(/\s+/g, ' ').trim();
@@ -1780,7 +1810,8 @@ async function ytEnsure() {
 }
 /* carrega um vídeo parado (como o Spotify Premium faz ao abrir a cifra); o play é seu */
 function ytLoad(v) {
-  yId = v.id;
+  yId = v.id; yContentDur = v.dur || 0; yHold = 0; yInAd = false;
+  if (!v.dur) ytDurs([v.id]).then(m => { if (yId === v.id && m[v.id]) yContentDur = m[v.id]; });
   if (v.meta) yMeta = v.meta; else if (v.title) yMeta = ytParse(v.title, v.ch);
   else yMeta = { title: '', artist: '' };
   $('yTitle').textContent = v.title || 'Vídeo do YouTube';
@@ -1795,7 +1826,7 @@ function ytLoad(v) {
 function ytRender(list) {
   yList = list;
   $('ytResults').innerHTML = list.length ? list.map(v =>
-    `<li><button data-y="${esc(v.id)}"${v.id === yId ? ' class="on"' : ''}><img alt="" src="${esc(v.thumb || '')}"><span>${esc(v.title)}<em>${esc(v.ch || '')}</em></span></button></li>`
+    `<li><button data-y="${esc(v.id)}"${v.id === yId ? ' class="on"' : ''}><img alt="" src="${esc(v.thumb || '')}"><span>${esc(v.title)}<em>${esc(v.ch || '')}${v.dur ? ' · ' + fmt(v.dur) : ''}</em></span></button></li>`
   ).join('') : '<li><small>Nada encontrado. Ajuste o texto da busca acima.</small></li>';
 }
 let yList = [];
@@ -1810,6 +1841,8 @@ async function ytSearch(q) {
     throw new Error(/quota/i.test(why) ? 'o limite de buscas do dia acabou (volta amanhã). Cole o link do vídeo acima' : /keyInvalid|badRequest/i.test(why) || r.status === 400 ? 'a chave de API do YouTube não foi aceita' : r.status === 403 ? 'a chave de API do YouTube não permite este site' : 'erro ' + r.status);
   }
   const list = (j.items || []).filter(i => i.id?.videoId).map(i => ({ id: i.id.videoId, title: ytEsc(i.snippet.title), ch: ytEsc(i.snippet.channelTitle), thumb: i.snippet.thumbnails?.default?.url || '' }));
+  const durs = await ytDurs(list.map(v => v.id));
+  for (const v of list) if (durs[v.id]) v.dur = durs[v.id];
   if (list.length) store.set(ck, JSON.stringify(list));
   return list;
 }
@@ -3548,7 +3581,7 @@ $('wDrive').onclick = () => { welcomeClose(); driveStart(); };
     catch (err) { $('premMsg').textContent = err.message; }
     history.replaceState(null, '', REDIRECT);
   }
-  if (store.get('ce_tok')) { tab('prem'); startSdk(); }
+  if (store.get('ce_tok')) { const t = store.get('ce_tab'); tab(t === 'yt' || t === 'link' ? t : 'prem'); startSdk(); }
   else {
     /* quem disse "Não tenho" Premium antes da aba YouTube existir tinha ficado no Link rápido: passa uma vez para o YouTube */
     if (store.get('ce_premium') === 'nao' && !store.get('ce_ytmig')) { store.set('ce_ytmig', '1'); if (store.get('ce_tab') !== 'prem') store.set('ce_tab', 'yt'); }
