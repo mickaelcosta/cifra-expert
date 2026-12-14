@@ -1116,10 +1116,19 @@ function nameScore(a, b, repA, repB) {
   const A = nameSegs(a), B = nameSegs(b), ta = new Set(A.flat()), tb = new Set(B.flat());
   const common = [...ta].filter(w => tb.has(w));
   if (!common.length) return 0;
-  const has = new Set(common);
-  let ok = false;
-  for (const [segs, rep] of [[A, repA], [B, repB]]) for (const g of segs) if (g.every(w => has.has(w)) && !((rep?.get(g.join(' ')) || 0) >= 2)) ok = true;
-  return ok ? common.length + common.join('').length / 100 : 0;
+  const has = new Set(common), key = g => g.join(' ');
+  const rep = k => Math.max(repA?.get(k) || 0, repB?.get(k) || 0);
+  /* 1) um nome inteiro dentro do outro: "Espelho.mp3" ↔ "ESPELHO - JOÃO NOGUEIRA.pdf", "Gamei - Exaltasamba" ↔ "Cifra Club - Exaltasamba - Gamei" */
+  const full = [...ta].every(w => has.has(w)) || [...tb].every(w => has.has(w));
+  /* 2) o trecho em comum é único (não é nome de artista repetido) e o que sobra de um dos lados é só artista (trecho repetido) */
+  let part = false;
+  if (!full) for (const g of [...A, ...B]) {
+    if (!g.every(w => has.has(w)) || rep(key(g)) >= 2) continue;
+    const restA = A.filter(x => !x.every(w => has.has(w))), restB = B.filter(x => !x.every(w => has.has(w)));
+    if ((restA.length && restA.every(x => (repA?.get(key(x)) || 0) >= 2)) || (restB.length && restB.every(x => (repB?.get(key(x)) || 0) >= 2))) part = true;
+  }
+  if (!full && !part) return 0;
+  return common.length + (full ? 1 : 0) + common.join('').length / 100;
 }
 function bestMatch(name, list, nameOf, repSelf) {
   if (!list?.length) return null;
