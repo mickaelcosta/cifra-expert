@@ -46,6 +46,16 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .tree .f{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border-radius:6px;min-height:34px;padding:4px 8px 4px 22px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tree .f.on{background:var(--ink);color:var(--bg)}
 .tree .empty{color:var(--mute);padding:8px}
+.tree mark{background:#f2d25c;color:#1b1b1b;border-radius:3px;padding:0 1px}
+.tree .f:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.tfWrap{position:relative;display:flex;align-items:center}
+.tfWrap input{padding-right:40px}
+.tfWrap input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
+.tfWrap button{position:absolute;right:3px;width:34px;height:34px;min-height:0;padding:0;border-radius:8px;background:transparent;color:var(--mute);font-size:20px;line-height:1;display:grid;place-content:center}
+.tfWrap button[hidden]{display:none}
+.tfWrap button:hover{color:var(--ink);background:var(--line)}
+.side .tfCount{font-size:12px;color:var(--mute);margin-top:-2px}
+.side .tfCount:empty{display:none}
 .menu{position:relative}
 .menu div{position:absolute;right:0;top:calc(100% + 6px);background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:6px;display:grid;z-index:5;box-shadow:0 8px 24px #0003;min-width:190px}
 .menu div[hidden]{display:none}
@@ -351,7 +361,8 @@ body.dragging iframe{pointer-events:none}
       <header>
         <b id="dirName">Nenhuma pasta aberta</b>
         <div class="src" id="driveSrc" hidden><span>Google Drive</span><button id="driveReload" title="Ler a pasta de novo no Drive">Atualizar</button><button id="driveOther">Outra pasta</button></div>
-        <input type="search" id="treeFilter" placeholder="Filtrar cifras" aria-label="Filtrar cifras">
+        <div class="tfWrap"><input type="search" id="treeFilter" placeholder="Buscar música, artista ou tom" aria-label="Buscar nas cifras" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button type="button" id="treeFilterX" aria-label="Limpar a busca" title="Limpar a busca (Esc)" hidden>×</button></div>
+        <small class="tfCount" id="treeCount" aria-live="polite"></small>
       </header>
       <nav class="tree" id="tree"><p class="empty">Clique em “Abrir PDF ou pasta” e escolha uma pasta. As cifras dela e das subpastas aparecem aqui.</p></nav>
     </aside>
@@ -766,9 +777,23 @@ function buildTree(items) {
   renderTree();
   side(true);
 }
+/* busca na árvore: sem acento, sem maiúsculas e sem pontuação; todas as palavras precisam aparecer (no nome ou nas pastas), em qualquer ordem; palavras de 1 ou 2 letras ("C", "ca") só valem no começo de uma palavra */
+const foldCh = c => c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ' ').charAt(0) || ' ';
+const fold = s => [...s].map(foldCh).join('');
+const treeWords = () => fold($('treeFilter').value).split(' ').filter(Boolean);
+function hiName(name, words) {
+  if (!words.length) return esc(name);
+  const ch = [...name], low = ch.map(foldCh).join(''), on = new Array(ch.length).fill(false);
+  for (const w of words) for (let i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + 1)) if (w.length > 2 || (low[i - 1] || ' ') === ' ') on.fill(true, i, i + w.length);
+  let out = '', open = false;
+  ch.forEach((c, i) => { if (on[i] !== open) { out += on[i] ? '<mark>' : '</mark>'; open = on[i]; } out += esc(c); });
+  return out + (open ? '</mark>' : '');
+}
 function renderTree() {
-  const f = $('treeFilter').value.trim().toLowerCase();
-  const list = treeItems.filter(i => !f || i.path.toLowerCase().includes(f));
+  const words = treeWords(), f = words.length > 0;
+  const list = treeItems.filter(i => !f || (k => words.every(w => k.includes(w.length > 2 ? w : ' ' + w)))(' ' + fold(i.path.split('/').slice(1).join('/').replace(/\.pdf$/i, '') || i.file.name) + ' '));
+  $('treeFilterX').hidden = !$('treeFilter').value;
+  $('treeCount').textContent = f && list.length ? list.length + ' de ' + treeItems.length + ' cifra' + (treeItems.length > 1 ? 's' : '') : '';
   const root = { d: {}, f: [] };
   for (const it of list) {
     const parts = it.path.split('/').slice(1);
@@ -778,12 +803,27 @@ function renderTree() {
     n.f.push({ name, it });
   }
   const html = n => '<ul>' +
-    Object.keys(n.d).sort(byName).map(k => `<li><details${f ? ' open' : ''}><summary>${esc(k)}</summary>${html(n.d[k])}</details></li>`).join('') +
-    n.f.sort((a, b) => byName(a.name, b.name)).map(x => `<li><button class="f${x.it.path === curPath ? ' on' : ''}" data-i="${treeItems.indexOf(x.it)}" title="${esc(x.name)}">${esc(x.name.replace(/\.pdf$/i, ''))}</button></li>`).join('') +
+    Object.keys(n.d).sort(byName).map(k => `<li><details${f ? ' open' : ''}><summary>${hiName(k, words)}</summary>${html(n.d[k])}</details></li>`).join('') +
+    n.f.sort((a, b) => byName(a.name, b.name)).map(x => `<li><button class="f${x.it.path === curPath ? ' on' : ''}" data-i="${treeItems.indexOf(x.it)}" title="${esc(x.name)}">${hiName(x.name.replace(/\.pdf$/i, ''), words)}</button></li>`).join('') +
     '</ul>';
-  $('tree').innerHTML = list.length ? html(root) : '<p class="empty">' + (treeItems.length ? 'Nenhuma cifra com esse nome.' : 'Nenhum PDF nessa pasta.') + '</p>';
+  $('tree').innerHTML = list.length ? html(root) : '<p class="empty">' + (treeItems.length ? `Nenhuma cifra com “${esc($('treeFilter').value.trim())}”.` : 'Nenhum PDF nessa pasta.') + '</p>';
 }
 $('treeFilter').oninput = renderTree;
+const treeClear = () => { $('treeFilter').value = ''; renderTree(); };
+$('treeFilterX').onclick = () => { treeClear(); $('treeFilter').focus(); };
+const treeBtns = () => [...$('tree').querySelectorAll('button.f')].filter(b => b.offsetParent);
+/* Enter abre a primeira cifra encontrada (e fecha o teclado no celular); Esc limpa; ↓ vai para os resultados */
+$('treeFilter').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.stopPropagation(); if ($('treeFilter').value) treeClear(); else $('treeFilter').blur(); }
+  else if (e.key === 'Enter') { e.preventDefault(); const b = treeBtns()[0]; if (b) { b.click(); $('treeFilter').blur(); } }
+  else if (e.key === 'ArrowDown') { const b = treeBtns()[0]; if (b) { e.preventDefault(); b.focus(); } }
+});
+$('tree').addEventListener('keydown', e => {
+  if (!e.target.matches('button.f') || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+  e.preventDefault();
+  const bs = treeBtns(), i = bs.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1);
+  if (i < 0) $('treeFilter').focus(); else bs[Math.min(i, bs.length - 1)]?.focus();
+});
 $('tree').onclick = e => {
   const b = e.target.closest('button.f');
   if (!b) return;
