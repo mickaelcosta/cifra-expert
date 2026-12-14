@@ -120,20 +120,20 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-wrap:anywhere}
 .icon{width:26px;height:26px;fill:currentColor}
 /* Google Drive */
-.gd{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:86vh;background:var(--paper);color:var(--ink);box-shadow:0 20px 60px #0006}
-.gd::backdrop{background:#0008}
-.gd form{margin:0}
-.gd .in{padding:18px 20px;display:grid;gap:12px;max-height:86vh;overflow:auto}
-.gd h2{margin:0;font-size:20px;font-weight:800}
-.gd p{margin:0}
-.gd .muted{color:var(--mute);font-size:14px}
+.gd,.wl{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:86vh;background:var(--paper);color:var(--ink);box-shadow:0 20px 60px #0006}
+.gd::backdrop,.wl::backdrop{background:#0008}
+.gd form,.wl form{margin:0}
+.gd .in,.wl .in{padding:18px 20px;display:grid;gap:12px;max-height:86vh;overflow:auto}
+.gd h2,.wl h2{margin:0;font-size:20px;font-weight:800}
+.gd p,.wl p{margin:0}
+.gd .muted,.wl .muted{color:var(--mute);font-size:14px}
 .gd input{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .gd ol{margin:0;padding-left:22px;display:grid;gap:6px;font-size:14px}
 .gd code{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .gd a{color:inherit}
-.gd .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.gd .acts,.wl .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .gd .pri{background:var(--ink);color:var(--bg)}
-.gd .sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.gd .sec,.wl .sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .gd .err{color:#d1432f;font-size:14px}
 .gd .crumbs{display:flex;flex-wrap:wrap;gap:2px;font-size:14px}
 .gd .crumbs button{min-height:30px;padding:0 8px;background:transparent;color:var(--ink);text-decoration:underline;font-weight:400}
@@ -250,6 +250,29 @@ body.dragging iframe{pointer-events:none}
   .music{overflow:visible}
   .music,.tree,.thumbs,.view,.sheet,#plList{overscroll-behavior:auto}
 }
+/* boas-vindas (primeiro acesso) */
+.wl{width:min(620px,96vw)}
+.wl .steps>li>div{min-width:0}
+.wl .in{gap:14px}
+.wl h2{font-size:24px}
+.wl .demo{display:grid;gap:6px;background:color-mix(in srgb,var(--acc) 12%,var(--paper));border:1px solid color-mix(in srgb,var(--acc) 45%,transparent);border-radius:14px;padding:14px}
+.wl .demo button{justify-self:start;background:var(--acc);color:#000;font-weight:800;min-height:48px;padding:0 22px}
+.wl .demo small{color:var(--mute);font-size:13px}
+.wl .steps{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.wl .steps>li{display:grid;grid-template-columns:32px 1fr;gap:10px;align-items:start;border:1px solid var(--line);border-radius:14px;padding:12px}
+.wl .steps>li>i{font-style:normal;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-content:center;font-weight:800}
+.wl .steps b{display:block;margin-bottom:4px}
+.wl .steps p{font-size:14px;color:var(--mute);margin:0 0 8px}
+.wl .opts{display:flex;flex-wrap:wrap;gap:6px}
+.wl .opts button{min-height:40px;font-size:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.wl .opts button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wl .src3{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px;font-size:14px}
+.wl .src3 li{color:var(--mute)}
+.wl .src3 li.on{color:var(--ink)}
+.wl .src3 li.on b{color:inherit}
+.wl .src3 b{display:inline;margin:0;color:var(--ink)}
+.drop .demoBtn{justify-self:center;background:transparent;color:var(--ink);border:1px solid var(--line);font-size:14px;pointer-events:auto}
+@media(max-width:520px){.wl .in{padding:16px 14px}.wl h2{font-size:21px}.wl .steps>li{grid-template-columns:28px 1fr;padding:10px}.wl .steps>li>i{width:28px;height:28px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -282,6 +305,8 @@ body.dragging iframe{pointer-events:none}
           <button id="pickFile">Arquivo PDF…</button>
           <button id="pickDir">Pasta de cifras…</button>
           <button id="pickDrive">Pasta do Google Drive…</button>
+          <button id="pickDemo">Cifra de exemplo (choro)</button>
+          <button id="pickHelp">Como começar…</button>
         </div>
       </span>
       <input type="file" id="pdfInput" accept="application/pdf,.pdf" hidden>
@@ -319,6 +344,7 @@ body.dragging iframe{pointer-events:none}
       <div class="drop" id="drop">
         <b>Solte aqui o PDF da cifra</b>
         <span>ou clique em “Abrir PDF ou pasta”. Pode soltar uma pasta inteira também, ou o áudio da música. Os arquivos ficam só no seu navegador.</span>
+        <button class="demoBtn" type="button" id="dropDemo">Experimentar a cifra de exemplo</button>
       </div>
     </div>
     </div>
@@ -461,6 +487,40 @@ body.dragging iframe{pointer-events:none}
     </section>
   </section>
 </div>
+
+<!-- Primeiro acesso: boas-vindas -->
+<dialog class="wl" id="welcome" aria-labelledby="wlT">
+  <form method="dialog" class="in">
+    <h2 id="wlT">Bem-vindo ao Cifra Expert</h2>
+    <p class="muted">Abra a cifra, dê play na música e toque junto: a página rola sozinha no ritmo.</p>
+    <div class="demo">
+      <button type="button" id="wDemo">▶ Testar agora com a cifra de exemplo</button>
+      <small>“Chorinho de Boas-Vindas”, um choro com partitura, acordes e áudio prontos. Não precisa configurar nada.</small>
+    </div>
+    <ol class="steps">
+      <li><i>1</i><div>
+        <b>Escolha de onde vem o som</b>
+        <p>Você tem Spotify Premium?</p>
+        <div class="opts" role="group" aria-label="Você tem Spotify Premium?"><button type="button" id="wPremY" aria-pressed="false">Sim, tenho Premium</button><button type="button" id="wPremN" aria-pressed="false">Não tenho</button></div>
+        <ul class="src3">
+          <li id="wsLink"><b>Link rápido:</b> cole o link da música no Spotify. Sem login no Spotify, toca só 30 segundos.</li>
+          <li id="wsPrem"><b>Spotify Premium:</b> toca a música inteira e encontra a música da cifra sozinho.</li>
+          <li id="wsFile"><b>Áudio (MP3):</b> seus próprios arquivos, com velocidade ajustável.</li>
+        </ul>
+      </div></li>
+      <li><i>2</i><div>
+        <b>Adicione suas cifras (PDF)</b>
+        <p>Ficam só no seu navegador. Com uma pasta, a cifra certa abre sozinha quando a música toca.</p>
+        <div class="opts"><button type="button" id="wFile">Arquivo PDF</button><button type="button" id="wDir">Pasta do computador</button><button type="button" id="wDrive">Google Drive</button></div>
+      </div></li>
+      <li><i>3</i><div>
+        <b>Toque</b>
+        <p style="margin:0">Dê play: o quadro verde acompanha a música. Se ficar adiantado ou atrasado, use “Marcar” e toque na linha que está tocando.</p>
+      </div></li>
+    </ol>
+    <div class="acts"><button class="sec" value="close" id="wClose">Começar sem o exemplo</button></div>
+  </form>
+</dialog>
 
 <!-- Google Drive: configuração -->
 <dialog class="gd" id="gdSetup" aria-labelledby="gdSetupT">
@@ -1814,9 +1874,22 @@ function findStaves(c) {
     };
     const dots = (xa, xb) => {
       const a = box(xa, xb, s.top + sp * 1.5), b = box(xa, xb, s.top + sp * 2.5);
-      const gap = Math.max(box(xa, xb, s.top + sp * 1.78, 0.06), box(xa, xb, s.top + sp * 2.22, 0.06));
+      /* o vão entre os dois pontos: basta um dos lados limpo (com a pauta pequena, a borda do ponto encosta numa das faixas) */
+      const gap = Math.min(box(xa, xb, s.top + sp * 1.78, 0.06), box(xa, xb, s.top + sp * 2.22, 0.06));
       return a > 0.12 && b > 0.12 && gap < Math.min(a, b) * 0.6;
     };
+    /* haste de nota não é barra: a cabeça da nota ou a barra de colcheias fica colada numa das pontas (barra de compasso tem espaço livre dos dois lados) */
+    const glued = (xa, xb, ya, yb) => {
+      let n = 0, t = 0;
+      for (let x = Math.round(xa); x <= Math.round(xb); x++) for (let y = Math.round(ya); y <= Math.round(yb); y++) { if (onLine(y)) continue; t++; if (dark(x, y)) n++; }
+      return t ? n / t : 0;
+    };
+    const stem = b => {
+      const w = Math.max(2, sp * 0.45);
+      return Math.max(glued(b.x1 + 1, b.x1 + w, s.top, s.top + sp * 0.9), glued(b.x0 - w, b.x0 - 1, s.top, s.top + sp * 0.9),
+        glued(b.x1 + 1, b.x1 + w, s.bot - sp * 0.9, s.bot), glued(b.x0 - w, b.x0 - 1, s.bot - sp * 0.9, s.bot)) > 0.3;
+    };
+    for (let i = cx.length - 1; i >= 0; i--) if (!cx[i].thick && cx[i].parts === 1 && cx[i].x0 > s.l + sp && cx[i].x1 < s.r - sp && stem(cx[i])) cx.splice(i, 1);
     /* ritornelo = barra grossa com pontinhos colados nela */
     for (const b of cx) if (b.thick) { b.dl = dots(b.x0 - sp * 0.9, b.x0 - 1); b.dr = dots(b.x1 + 1, b.x1 + sp * 0.9); }
     s.bars = cx;
@@ -2939,6 +3012,56 @@ rateUi();
   addEventListener('resize', () => { for (const c of Object.values(cfg)) apply(c, parseFloat(getComputedStyle(app).getPropertyValue(c.v)) || c.def); });
 }
 
+/* ---------- Primeiro acesso: boas-vindas e cifra de exemplo ---------- */
+const DEMO = { name: 'Chorinho de Boas-Vindas', base: 'demo/chorinho-de-boas-vindas' };
+let demoFiles = null;
+const demoLoad = () => demoFiles ||= Promise.all(['pdf', 'mp3'].map(async ext => {
+  const r = await fetch(DEMO.base + '.' + ext);
+  if (!r.ok) throw new Error('não foi possível baixar a cifra de exemplo');
+  return new File([await r.blob()], DEMO.name + '.' + ext, { type: ext === 'pdf' ? 'application/pdf' : 'audio/mpeg' });
+})).catch(err => { demoFiles = null; throw err; });
+function demoPlay([pdf, mp3]) {
+  welcomeClose();
+  plSkipFind = pdf.name;
+  tab('file');
+  loadAudio(mp3, true);
+  $('fInfo').textContent = 'Áudio de exemplo (choro, livre para usar). Acompanhe a cifra: ela rola sozinha.';
+  openPdf(pdf);
+  au.play().catch(() => { $('fInfo').textContent = 'Aperte o play aqui para ouvir o exemplo.'; });
+  scrollTo({ top: 0, behavior: 'smooth' });
+}
+async function demoOpen() {
+  /* já baixado: tudo na mesma ação do toque, para o navegador deixar o áudio começar sozinho */
+  if (demoFiles?.ready) return demoPlay(demoFiles.ready);
+  const b = $('wDemo'), t = b.textContent;
+  b.disabled = true; b.textContent = 'Carregando o exemplo…';
+  try { demoPlay(await demoLoad()); }
+  catch (err) { flash('Exemplo: ' + err.message); }
+  finally { b.disabled = false; b.textContent = t; }
+}
+const premUi = () => {
+  const v = store.get('ce_premium');
+  $('wPremY').setAttribute('aria-pressed', v === 'sim'); $('wPremN').setAttribute('aria-pressed', v === 'nao');
+  $('wsPrem').classList.toggle('on', v === 'sim');
+  $('wsLink').classList.toggle('on', v === 'nao'); $('wsFile').classList.toggle('on', v === 'nao');
+};
+/* a resposta fica guardada (ce_premium) e escolhe a aba padrão; sem Premium, o Link rápido */
+$('wPremY').onclick = () => { store.set('ce_premium', 'sim'); tab('prem'); premUi(); };
+$('wPremN').onclick = () => { store.set('ce_premium', 'nao'); tab('link'); premUi(); };
+function welcomeOpen() {
+  premUi();
+  demoLoad().then(f => { demoFiles.ready = f; }, () => {});
+  if (!$('welcome').open) $('welcome').showModal();
+}
+function welcomeClose() { store.set('ce_welcome', '1'); if ($('welcome').open) $('welcome').close(); }
+$('welcome').addEventListener('close', () => store.set('ce_welcome', '1'));
+$('wDemo').onclick = demoOpen;
+$('dropDemo').onclick = $('pickDemo').onclick = () => { $('wDemo').click(); };
+$('pickHelp').onclick = welcomeOpen;
+$('wFile').onclick = () => { welcomeClose(); $('pdfInput').click(); };
+$('wDir').onclick = () => { welcomeClose(); $('dirInput').click(); };
+$('wDrive').onclick = () => { welcomeClose(); driveStart(); };
+
 /* volta do login do Spotify */
 (async () => {
   const q = new URLSearchParams(location.search);
@@ -2950,7 +3073,10 @@ rateUi();
     history.replaceState(null, '', REDIRECT);
   }
   if (store.get('ce_tok')) { tab('prem'); startSdk(); }
-  else tab(store.get('ce_tab') === 'link' ? 'link' : 'prem');
+  else {
+    tab(store.get('ce_tab') === 'link' || store.get('ce_premium') === 'nao' && !store.get('ce_tab') ? 'link' : 'prem');
+    if (!store.get('ce_welcome') && !q.get('code')) welcomeOpen();
+  }
 })();
 }
 </script>
