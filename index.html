@@ -60,8 +60,8 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .drop.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
 /* direita: spotify */
 .music{background:var(--side);color:var(--sideink);display:flex;flex-direction:column;overflow:auto}
-.tabs{display:flex;gap:6px;padding:12px 16px 0}
-.tabs button{background:var(--side2);color:var(--sidemute);min-height:36px;font-size:14px}
+.tabs{display:flex;gap:4px;padding:12px 16px 0}
+.tabs button{background:var(--side2);color:var(--sidemute);min-height:36px;font-size:13px;padding:0 8px}
 .tabs button[aria-selected=true]{background:var(--sideink);color:var(--side)}
 .pane{padding:16px;display:grid;gap:14px;align-content:start}
 .pane[hidden]{display:none}
@@ -123,6 +123,12 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .plHead[hidden]{display:none}
 .plHead{display:flex;align-items:center;gap:8px;margin:4px 0 6px}
 .plHead b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ytBox{position:relative;aspect-ratio:16/9;min-height:200px;border-radius:12px;overflow:hidden;background:#000;margin-top:12px}
+.ytBox iframe,.ytBox #yt{position:absolute;inset:0;width:100%;height:100%;border:0}
+#paneYt .res{margin-top:10px}
+#paneYt .res img{width:64px;height:44px}
+#paneYt .res button{grid-template-columns:64px 1fr}
+#ytKeyBox{margin-top:12px}
 .embed{border-radius:12px;overflow:hidden;min-height:152px;background:var(--side2)}
 .msg{font-size:14px;color:var(--warn)}
 .music details{background:var(--side2);border-radius:12px;padding:12px 14px;font-size:14px}
@@ -366,6 +372,7 @@ body.dragging iframe{pointer-events:none}
   <section class="music" aria-label="Spotify">
     <div class="tabs" role="tablist">
       <button role="tab" id="tabLink" aria-selected="true">Link rápido</button>
+      <button role="tab" id="tabYt" aria-selected="false">YouTube</button>
       <button role="tab" id="tabPrem" aria-selected="false">Spotify Premium</button>
       <button role="tab" id="tabFile" aria-selected="false">Áudio (MP3)</button>
     </div>
@@ -390,6 +397,43 @@ body.dragging iframe{pointer-events:none}
       </div>
       <div class="embed"><div id="embed"></div></div>
       <small>Neste modo a música completa toca se você estiver logado no Spotify neste navegador (open.spotify.com). Sem login, o Spotify toca só uma prévia de 30 segundos.</small>
+    </div>
+
+    <!-- Modo YouTube: IFrame Player API (sem Spotify Premium) -->
+    <div class="pane" id="paneYt" hidden>
+      <form class="row" id="ytForm">
+        <input type="search" id="ytInput" placeholder="Buscar música ou colar link do YouTube" aria-label="Buscar no YouTube">
+        <button class="go">Buscar</button>
+      </form>
+      <div class="now">
+        <div>
+          <p class="title" id="yTitle">Nenhum vídeo carregado</p>
+          <p class="artist" id="yInfo">Abra uma cifra e a música é procurada no YouTube, ou busque acima.</p>
+        </div>
+        <div class="ctrls">
+          <button class="sm" id="yBack" aria-label="Voltar 10 segundos">−10s</button>
+          <button class="play" id="yPlay" aria-label="Tocar"></button>
+          <button class="sm" id="yFwd" aria-label="Avançar 10 segundos">+10s</button>
+        </div>
+        <div class="prog"><span id="yCur">0:00</span><div class="track" id="yTrack"><i id="yFill"></i></div><span id="yDur">0:00</span></div>
+        <div class="vol"><button class="ic" id="yMute" type="button" aria-label="Tirar o som" title="Tirar o som"></button><input type="range" id="yVol" min="0" max="100" step="1" aria-label="Volume do YouTube"><span id="yVolOut"></span></div>
+      </div>
+      <div class="ytBox" id="ytBox" hidden><div id="yt"></div></div>
+      <ul class="res" id="ytResults"></ul>
+      <details id="ytKeyBox">
+        <summary>Busca automática pela cifra</summary>
+        <p class="hint" id="ytKeyState"></p>
+        <form class="row" id="ytKeyForm">
+          <input type="text" id="ytKeyInput" placeholder="Chave de API do YouTube (opcional)" aria-label="Chave de API do YouTube" autocomplete="off">
+          <button class="go">Salvar</button>
+        </form>
+        <ol>
+          <li>Em <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" style="color:var(--acc)">console.cloud.google.com</a>, ative a <b>YouTube Data API v3</b>.</li>
+          <li>Em Credenciais, crie uma <b>Chave de API</b>. Restrinja a chave a este site e à YouTube Data API v3.</li>
+          <li>Cole a chave acima. Ela fica só neste navegador.</li>
+        </ol>
+      </details>
+      <small>Toca a música inteira, de graça, e dá para mudar a velocidade sem mudar o tom. O vídeo precisa ficar à vista (regra do YouTube). Alguns vídeos não deixam tocar fora do YouTube: aí escolha outro da lista.</small>
     </div>
 
     <!-- Modo 2: Web Playback SDK -->
@@ -519,6 +563,7 @@ body.dragging iframe{pointer-events:none}
         <p>Você tem Spotify Premium?</p>
         <div class="opts" role="group" aria-label="Você tem Spotify Premium?"><button type="button" id="wPremY" aria-pressed="false">Sim, tenho Premium</button><button type="button" id="wPremN" aria-pressed="false">Não tenho</button></div>
         <ul class="src3">
+          <li id="wsYt"><b>YouTube:</b> toca a música inteira de graça e encontra a música da cifra sozinho.</li>
           <li id="wsLink"><b>Link rápido:</b> cole o link da música no Spotify. Sem login no Spotify, toca só 30 segundos.</li>
           <li id="wsPrem"><b>Spotify Premium:</b> toca a música inteira e encontra a música da cifra sozinho.</li>
           <li id="wsFile"><b>Áudio (MP3):</b> seus próprios arquivos, com velocidade ajustável.</li>
@@ -972,7 +1017,7 @@ $('pickDrive').onclick = () => driveStart();
 let curTab = 'link';
 function tab(which) {
   curTab = which;
-  for (const [t, b, p] of [['link', 'tabLink', 'paneLink'], ['prem', 'tabPrem', 'panePrem'], ['file', 'tabFile', 'paneFile']]) {
+  for (const [t, b, p] of [['link', 'tabLink', 'paneLink'], ['yt', 'tabYt', 'paneYt'], ['prem', 'tabPrem', 'panePrem'], ['file', 'tabFile', 'paneFile']]) {
     $(b).setAttribute('aria-selected', t === which);
     $(p).hidden = t !== which;
   }
@@ -980,9 +1025,12 @@ function tab(which) {
   if (which !== 'link' && eCtl && !ePaused) eCtl.pause();
   if (which !== 'prem' && sdk && pPlaying) sdk.pause();
   if (which !== 'file' && !au.paused) au.pause();
+  if (which !== 'yt' && yPlaying) yP?.pauseVideo();
+  if (which === 'yt') ytEnsure();
   rateUi();
 }
 $('tabLink').onclick = () => tab('link');
+$('tabYt').onclick = () => tab('yt');
 $('tabPrem').onclick = () => tab('prem');
 $('tabFile').onclick = () => tab('file');
 
@@ -1449,6 +1497,9 @@ async function autoFind(file) {
   if (store.get('ce_tok')) {
     tab('prem');
     if (deviceId) runAuto(g); else { pendingAuto = g; $('searchInput').value = q; }
+  } else if (curTab === 'yt' || store.get('ce_premium') === 'nao' || curTab === 'file' && store.get('ce_premium') !== 'sim') {
+    /* sem Spotify Premium: a música vem do YouTube */
+    tab('yt'); ytAuto(g);
   } else {
     $('eTitle').textContent = q;
     $('eArtist').innerHTML = 'A busca automática usa o modo Spotify Premium. Aqui, <a style="color:var(--acc)" href="https://open.spotify.com/search/' + encodeURIComponent(q) + '">procure no Spotify</a> e cole o link acima.';
@@ -1586,10 +1637,202 @@ function aPlay(it, withSheet = true) {
 $('aList').onclick = e => { const b = e.target.closest('button[data-a]'); if (b) aPlay(aItems[+b.dataset.a]); };
 au.addEventListener('ended', () => { if (aCur >= 0 && aCur + 1 < aItems.length && !lpOn) aPlay(aItems[aCur + 1]); });
 
+/* ---------- Modo YouTube (IFrame Player API): música inteira sem Spotify Premium ----------
+   A busca usa a YouTube Data API (chave de API; 100 buscas por dia por projeto), por isso cada busca fica guardada no navegador.
+   Sem chave, cole o link do vídeo ou abra a busca do YouTube. O vídeo fica sempre à vista (regra do YouTube). */
+const APP_YT_KEY = '';
+const ytKey = () => store.get('ce_ytkey') || APP_YT_KEY;
+let yP = null, yReady = false, yApiP = null, yPending = null, yPlaying = false, yState = -1, yLastT = -1, yAt = 0;
+let yMeta = { title: '', artist: '' }, yId = '', yWantSheet = false, yAuto = null;
+let yVol = +(store.get('ce_yvol') ?? 100), yMuted = store.get('ce_ymute') === '1', yVolPrev = yVol || 100;
+if (!Number.isFinite(yVol)) yVol = 100;
+$('yPlay').innerHTML = PLAY;
+const ytIdOf = v => (String(v).match(/(?:youtu\.be\/|[?&]v=|\/(?:embed|shorts|live|v)\/)([\w-]{11})/) || String(v).trim().match(/^([\w-]{11})$/) || [])[1] || '';
+const yRate = () => yP?.getPlaybackRate?.() || 1;
+function yPosNow() {
+  if (!yReady || !yP.getCurrentTime) return 0;
+  const t = (yP.getCurrentTime() || 0) * 1000;
+  if (t !== yLastT) { yLastT = t; yAt = now(); }
+  return yPlaying ? Math.min(yDurNow() || Infinity, t + (now() - yAt) * yRate()) : t;
+}
+const yDurNow = () => yReady && yP.getDuration ? (yP.getDuration() || 0) * 1000 : 0;
+/* "Artista - Música (Clipe Oficial)" → { title: Música, artist: Artista }; canais "Artista - Topic" trazem só o nome da música */
+function ytParse(title, channel) {
+  const t = String(title || '').replace(/\s*[(\[][^)\]]*[)\]]/g, ' ').replace(/\s[|｜].*$/, '').replace(/\b(official|oficial)\b.*$/i, '').replace(/\s+/g, ' ').trim();
+  const ch = String(channel || '').replace(/\s*-\s*topic$/i, '').replace(/vevo$/i, '').trim();
+  const parts = t.split(/\s+[-–—]\s+/).filter(Boolean);
+  return parts.length >= 2 ? { title: parts.slice(1).join(' - '), artist: parts[0] } : { title: t, artist: ch };
+}
+function yVolUi() {
+  const v = yMuted ? 0 : yVol;
+  $('yVol').value = v; $('yVolOut').textContent = v + '%';
+  $('yMute').innerHTML = v ? VOL_ON : VOL_OFF;
+  $('yMute').setAttribute('aria-label', v ? 'Tirar o som' : 'Ligar o som'); $('yMute').title = $('yMute').getAttribute('aria-label');
+}
+function yVolSet(v, muted) {
+  yVol = Math.round(Math.max(0, Math.min(100, v))); yMuted = !!muted;
+  if (yVol) yVolPrev = yVol;
+  store.set('ce_yvol', String(yVol)); store.set('ce_ymute', yMuted ? '1' : '0');
+  yVolUi();
+  if (yReady) { yP.setVolume(yVol); yMuted ? yP.mute() : yP.unMute(); }
+}
+$('yVol').oninput = () => yVolSet(+$('yVol').value, false);
+$('yMute').onclick = () => { if (yMuted || !yVol) yVolSet(yVol || yVolPrev || 100, false); else yVolSet(yVol, true); };
+yVolUi();
+function yUi() {
+  const pos = yPosNow(), d = yDurNow();
+  $('yPlay').innerHTML = yPlaying ? PAUSE : PLAY; $('yPlay').setAttribute('aria-label', yPlaying ? 'Pausar' : 'Tocar');
+  $('yCur').textContent = fmt(pos); $('yDur').textContent = fmt(d);
+  $('yFill').style.width = d ? Math.min(100, pos / d * 100) + '%' : '0';
+}
+setInterval(() => { if (curTab === 'yt' && yReady) yUi(); }, 250);
+function ytApi() {
+  return yApiP ||= new Promise((ok, no) => {
+    if (window.YT?.Player) return ok(window.YT);
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { prev?.(); ok(window.YT); };
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api'; s.async = true;
+    s.onerror = () => { yApiP = null; no(new Error('não foi possível carregar o player do YouTube')); };
+    document.body.append(s);
+  });
+}
+async function ytEnsure() {
+  if (yP) return;
+  try { await ytApi(); } catch (err) { $('yInfo').textContent = 'Erro: ' + err.message + '. Verifique a internet.'; return; }
+  if (yP) return;
+  yP = new YT.Player('yt', {
+    width: '100%', height: '100%',
+    playerVars: { playsinline: 1, rel: 0, origin: location.origin },
+    events: {
+      onReady: () => {
+        yReady = true; yVolSet(yVol, yMuted);
+        if (!yPending) { try { const l = JSON.parse(store.get('ce_ytlast') || 'null'); if (l?.id) yPending = { ...l, quiet: true }; } catch {} }
+        if (yPending) { const p = yPending; yPending = null; ytLoad(p); }
+      },
+      onStateChange: e => {
+        yState = e.data; yPlaying = e.data === 1 || e.data === 3;
+        yLastT = -1;
+        if (e.data === 1) { yAuto = null; if (yP.getPlaybackRate() !== rate()) yP.setPlaybackRate(rate()); }
+        if ((e.data === 1 || e.data === 5) && yWantSheet) {
+          const d = yP.getVideoData?.() || {};
+          if (d.title) { yWantSheet = false; const m = ytParse(d.title, d.author); yMeta = m; ytSheet(m, d.title); }
+        }
+        if (e.data === 1 || e.data === 5) { const d = yP.getVideoData?.() || {}; if (d.title && !yMeta.title) yMeta = ytParse(d.title, d.author); if (d.title) $('yTitle').textContent = d.title; }
+        rateUi(); yUi();
+      },
+      onPlaybackRateChange: () => rateUi(),
+      onAutoplayBlocked: () => { $('yInfo').textContent = 'O navegador não deixou tocar sozinho. Toque no play do vídeo.'; },
+      onError: e => {
+        /* 101/150: o dono do vídeo não deixa tocar fora do YouTube; 100: vídeo removido. Na busca automática, tenta o próximo. */
+        if (yAuto && yAuto.i + 1 < yAuto.list.length) { yAuto.i++; ytLoad({ ...yAuto.list[yAuto.i], auto: true }); return; }
+        $('yInfo').textContent = e.data === 101 || e.data === 150 ? 'Esse vídeo não deixa tocar fora do YouTube. Escolha outro da lista ou busque de novo.'
+          : e.data === 100 ? 'Vídeo não encontrado (removido ou privado).' : 'O YouTube não conseguiu tocar esse vídeo (erro ' + e.data + ').';
+      }
+    }
+  });
+}
+/* carrega um vídeo parado (como o Spotify Premium faz ao abrir a cifra); o play é seu */
+function ytLoad(v) {
+  yId = v.id;
+  if (v.meta) yMeta = v.meta; else if (v.title) yMeta = ytParse(v.title, v.ch);
+  else yMeta = { title: '', artist: '' };
+  $('yTitle').textContent = v.title || 'Vídeo do YouTube';
+  if (!v.quiet && !v.auto) $('yInfo').textContent = 'Pronto. Dê play aqui ou no vídeo.';
+  store.set('ce_ytlast', JSON.stringify({ id: v.id, title: v.title || '', ch: v.ch || '', meta: v.meta || null }));
+  $('ytResults').querySelectorAll('button[data-y]').forEach(b => b.classList.toggle('on', b.dataset.y === v.id));
+  if (!yReady) { yPending = v; ytEnsure(); return; }
+  $('ytBox').hidden = false;
+  yLastT = -1;
+  yP.cueVideoById(v.id);
+}
+function ytRender(list) {
+  yList = list;
+  $('ytResults').innerHTML = list.length ? list.map(v =>
+    `<li><button data-y="${esc(v.id)}"${v.id === yId ? ' class="on"' : ''}><img alt="" src="${esc(v.thumb || '')}"><span>${esc(v.title)}<em>${esc(v.ch || '')}</em></span></button></li>`
+  ).join('') : '<li><small>Nada encontrado. Ajuste o texto da busca acima.</small></li>';
+}
+let yList = [];
+const ytEsc = s => { const d = document.createElement('textarea'); d.innerHTML = s; return d.value; };
+async function ytSearch(q) {
+  const ck = 'ce_ytq:' + norm(q);
+  try { const c = JSON.parse(store.get(ck) || 'null'); if (c?.length) return c; } catch {}
+  const r = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'snippet', type: 'video', videoEmbeddable: 'true', videoCategoryId: '10', maxResults: '6', q, key: ytKey() }));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const why = j.error?.errors?.[0]?.reason || '';
+    throw new Error(/quota/i.test(why) ? 'o limite de buscas do dia acabou (volta amanhã). Cole o link do vídeo acima' : /keyInvalid|badRequest/i.test(why) || r.status === 400 ? 'a chave de API do YouTube não foi aceita' : r.status === 403 ? 'a chave de API do YouTube não permite este site' : 'erro ' + r.status);
+  }
+  const list = (j.items || []).filter(i => i.id?.videoId).map(i => ({ id: i.id.videoId, title: ytEsc(i.snippet.title), ch: ytEsc(i.snippet.channelTitle), thumb: i.snippet.thumbnails?.default?.url || '' }));
+  if (list.length) store.set(ck, JSON.stringify(list));
+  return list;
+}
+const ytSearchLink = q => '<a style="color:var(--acc)" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + '">procure no YouTube</a>';
+function ytKeyUi() {
+  $('ytKeyState').textContent = ytKey() ? (store.get('ce_ytkey') ? 'Usando a sua chave de API.' : 'Busca automática ligada.') + ' A música da cifra é procurada sozinha.'
+    : 'Sem chave de API, a música não é procurada sozinha: cole o link do vídeo acima. Com uma chave (grátis, 100 buscas por dia), a cifra encontra a música.';
+  $('ytKeyInput').value = store.get('ce_ytkey') || '';
+}
+$('ytKeyForm').onsubmit = e => { e.preventDefault(); store.set('ce_ytkey', $('ytKeyInput').value.trim() || null); ytKeyUi(); };
+ytKeyUi();
+/* busca automática ao abrir a cifra (sem Spotify Premium) */
+async function ytAuto(g) {
+  const q = [g.title, g.artist].filter(Boolean).join(' ');
+  $('ytInput').value = q;
+  ytEnsure();
+  if (!ytKey()) { $('yInfo').innerHTML = 'Para ouvir “' + esc(q) + '”, ' + ytSearchLink(q) + ', copie o link do vídeo e cole acima.'; return; }
+  $('yInfo').textContent = 'Buscando “' + q + '” no YouTube…';
+  try {
+    const list = await ytSearch(q);
+    ytRender(list);
+    if (!list.length) { $('yInfo').textContent = 'Nada encontrado para “' + q + '”. Ajuste a busca acima.'; return; }
+    yAuto = { list, i: 0 };
+    yWantSheet = false;
+    ytLoad({ ...list[0], meta: { title: g.title, artist: g.artist }, auto: true });
+    $('yInfo').textContent = 'Encontrado. Dê play: a cifra acompanha. Não é a gravação certa? Escolha outra abaixo.';
+  } catch (err) { $('yInfo').innerHTML = 'Busca no YouTube: ' + esc(err.message) + '. Ou ' + ytSearchLink(q) + ' e cole o link acima.'; }
+}
+/* tocou um vídeo escolhido por você: abre a cifra dele, se estiver na sua pasta */
+function ytSheet(m, raw) {
+  if (!treeItems.length) return;
+  const it = findSheetIn(treeItems, m.title, m.artist) || findSheetIn(treeItems, m.artist, m.title) || findSheet(m.title, m.artist);
+  if (!it) { $('yInfo').textContent = '“' + (m.title || raw) + '” não tem cifra na sua pasta.'; return; }
+  $('yInfo').textContent = 'Cifra aberta: ' + it.path.split('/').pop().replace(/\.pdf$/i, '') + '.';
+  if (it.path === curPath) return;
+  curPath = it.path; renderTree();
+  plSkipFind = it.file.name;
+  if (it.drive && !(it.file instanceof Blob)) driveOpen(it); else openPdf(it.file);
+}
+$('ytForm').onsubmit = async e => {
+  e.preventDefault();
+  const q = $('ytInput').value.trim();
+  if (!q) return;
+  const id = ytIdOf(q);
+  if (id) { yAuto = null; yWantSheet = true; ytLoad({ id }); return; }
+  if (!ytKey()) { $('yInfo').innerHTML = 'Para buscar aqui, coloque uma chave de API em “Busca automática pela cifra” (abaixo). Ou ' + ytSearchLink(q) + ' e cole o link acima.'; return; }
+  $('ytResults').innerHTML = '<li><small>Buscando…</small></li>';
+  try { ytRender(await ytSearch(q)); }
+  catch (err) { $('ytResults').innerHTML = `<li><small>${esc(err.message)}</small></li>`; }
+};
+$('ytResults').onclick = e => {
+  const b = e.target.closest('button[data-y]'); if (!b) return;
+  const v = yList.find(x => x.id === b.dataset.y); if (!v) return;
+  yAuto = null;
+  ytLoad(v);
+  const m = ytParse(v.title, v.ch); yMeta = m; yWantSheet = false; ytSheet(m, v.title);
+};
+const yToggle = () => { if (!yReady || !yId) { flash('Escolha um vídeo do YouTube primeiro.'); return; } yPlaying ? yP.pauseVideo() : yP.playVideo(); };
+const ySeek = ms => { if (!yReady || !yId) return; yLastT = -1; yP.seekTo(Math.max(0, ms) / 1000, true); };
+$('yPlay').onclick = yToggle;
+$('yBack').onclick = () => ySeek(yPosNow() - 10000);
+$('yFwd').onclick = () => ySeek(yPosNow() + 10000);
+$('yTrack').onclick = e => { const d = yDurNow(); if (!d) return; const r = e.currentTarget.getBoundingClientRect(); ySeek((e.clientX - r.left) / r.width * d); };
+
 /* ---------- Fonte de música ativa (as três abas falam a mesma língua) ---------- */
 const now = () => performance.now();
 const SRC = {
   link: { pos: () => !eCtl ? 0 : ePaused ? ePos : Math.min(eDur || Infinity, ePos + now() - eAt), dur: () => eDur, playing: () => !!eCtl && !ePaused, seek: ms => eCtl?.seek(Math.max(0, ms) / 1000), meta: () => eMeta },
+  yt: { pos: yPosNow, dur: yDurNow, playing: () => yPlaying, seek: ySeek, meta: () => yMeta },
   prem: { pos: () => pPlaying ? Math.min(pDur, pPos + now() - pAt) : pPos, dur: () => pDur, playing: () => pPlaying, seek: ms => sdk?.seek(Math.max(0, Math.round(ms))), meta: () => pMeta },
   file: { pos: () => au.currentTime * 1000, dur: () => isFinite(au.duration) ? au.duration * 1000 : 0, playing: () => !au.paused && !au.ended, seek: ms => { au.currentTime = Math.max(0, ms) / 1000; }, meta: () => fMeta }
 };
@@ -1600,6 +1843,15 @@ const rate = () => +$('rate').value / 100;
 $('rate').value = Math.round((+store.get('ce_rate') || 1) * 100);
 function rateUi() {
   const file = curTab === 'file';
+  if (curTab === 'yt') {
+    const got = Math.round(yRate() * 100), want = +$('rate').value;
+    $('rate').disabled = false;
+    $('rateOut').textContent = (yReady && yId ? got : want) + '%';
+    $('rateNote').textContent = yReady && yId && yPlaying && got !== want
+      ? `Este vídeo só aceita algumas velocidades: tocando a ${got}%. Para qualquer velocidade, use a aba “Áudio (MP3)”.`
+      : 'Mais devagar ou mais rápido, sem mudar o tom. A rolagem da cifra acompanha.';
+    return;
+  }
   $('rate').disabled = !file;
   $('rateOut').textContent = file ? $('rate').value + '%' : '100%';
   $('rateNote').textContent = file
@@ -1608,6 +1860,7 @@ function rateUi() {
 }
 $('rate').oninput = () => {
   au.defaultPlaybackRate = au.playbackRate = rate();
+  if (yReady && yId) yP.setPlaybackRate(rate());
   store.set('ce_rate', String(rate()));
   rateUi();
 };
@@ -2943,13 +3196,13 @@ $('markBtn').onclick = () => setMarking(!marking);
 $('marksClr').onclick = () => { if (S) { S.marks = []; saveMarks(); } };
 $('scrollOn').setAttribute('aria-pressed', scrollOn);
 $('scrollOn').onclick = () => { scrollOn = !scrollOn; store.set('ce_scroll', scrollOn ? '1' : '0'); $('scrollOn').setAttribute('aria-pressed', scrollOn); holdUntil = 0; follow = now() + 1500; infoUi(); };
-/* atalhos do player (Spotify Premium e Áudio MP3): valem depois de clicar na coluna da música.
+/* atalhos do player (YouTube, Spotify Premium e Áudio MP3): valem depois de clicar na coluna da música.
    Espaço = tocar/pausar, ← → = 10 s, ↑ ↓ = volume 5%. Clicou na cifra ou em outra aba? Espaço e setas voltam a rolar a cifra.
    Em campo de texto as teclas são do campo; num controle deslizante (velocidade) as setas continuam movendo o controle. */
 let keyArea = '';
 document.addEventListener('pointerdown', e => { keyArea = e.target.closest?.('.music') ? 'music' : 'other'; }, true);
 const keyTyping = t => !!t.closest?.('textarea,select,[contenteditable]:not([contenteditable="false"]),input:not([type=range],[type=checkbox],[type=radio],[type=button],[type=submit],[type=file])');
-const keyOn = e => keyArea === 'music' && (curTab === 'prem' || curTab === 'file') && !e.metaKey && !e.ctrlKey && !e.altKey && !keyTyping(e.target);
+const keyOn = e => keyArea === 'music' && (curTab === 'prem' || curTab === 'file' || curTab === 'yt') && !e.metaKey && !e.ctrlKey && !e.altKey && !keyTyping(e.target);
 let fBump = 0;
 function auVol(d) {
   au.muted = false; au.volume = Math.round(Math.max(0, Math.min(1, au.volume + d)) * 100) / 100;
@@ -2986,7 +3239,11 @@ document.addEventListener('keydown', e => {
   if (k !== ' ' && e.target.matches?.('input[type=range]') && e.target.id !== 'pVol') return;
   e.preventDefault(); e.stopPropagation();
   if (k === ' ' && e.repeat) return;
-  if (curTab === 'prem') {
+  if (curTab === 'yt') {
+    if (vert) yVolSet((yMuted ? 0 : yVol) + (k === 'ArrowUp' ? 5 : -5), false);
+    else if (k === ' ') yToggle();
+    else ySeek(yPosNow() + (k === 'ArrowRight' ? 10000 : -10000));
+  } else if (curTab === 'prem') {
     if (vert) volSet((volMuted ? 0 : vol) + (k === 'ArrowUp' ? 5 : -5), false);
     else $(k === ' ' ? 'pPlay' : k === 'ArrowRight' ? 'pFwd' : 'pBack').click();
   } else {
@@ -3216,11 +3473,11 @@ const premUi = () => {
   const v = store.get('ce_premium');
   $('wPremY').setAttribute('aria-pressed', v === 'sim'); $('wPremN').setAttribute('aria-pressed', v === 'nao');
   $('wsPrem').classList.toggle('on', v === 'sim');
-  $('wsLink').classList.toggle('on', v === 'nao'); $('wsFile').classList.toggle('on', v === 'nao');
+  $('wsYt').classList.toggle('on', v === 'nao'); $('wsFile').classList.toggle('on', v === 'nao');
 };
-/* a resposta fica guardada (ce_premium) e escolhe a aba padrão; sem Premium, o Link rápido */
+/* a resposta fica guardada (ce_premium) e escolhe a aba padrão; sem Premium, o YouTube */
 $('wPremY').onclick = () => { store.set('ce_premium', 'sim'); tab('prem'); premUi(); };
-$('wPremN').onclick = () => { store.set('ce_premium', 'nao'); tab('link'); premUi(); };
+$('wPremN').onclick = () => { store.set('ce_premium', 'nao'); tab('yt'); premUi(); };
 function welcomeOpen() {
   premUi();
   demoLoad().then(f => { demoFiles.ready = f; }, () => {});
@@ -3247,7 +3504,10 @@ $('wDrive').onclick = () => { welcomeClose(); driveStart(); };
   }
   if (store.get('ce_tok')) { tab('prem'); startSdk(); }
   else {
-    tab(store.get('ce_tab') === 'link' || store.get('ce_premium') === 'nao' && !store.get('ce_tab') ? 'link' : 'prem');
+    /* quem disse "Não tenho" Premium antes da aba YouTube existir tinha ficado no Link rápido: passa uma vez para o YouTube */
+    if (store.get('ce_premium') === 'nao' && !store.get('ce_ytmig')) { store.set('ce_ytmig', '1'); if (store.get('ce_tab') !== 'prem') store.set('ce_tab', 'yt'); }
+    const t = store.get('ce_tab');
+    tab(t === 'link' || t === 'yt' ? t : !t && store.get('ce_premium') === 'nao' ? 'yt' : 'prem');
     if (!store.get('ce_welcome') && !q.get('code')) welcomeOpen();
   }
 })();
