@@ -426,6 +426,8 @@ body.dragging iframe{pointer-events:none}
           <p class="title" id="yTitle">Nenhum vídeo carregado</p>
           <p class="artist" id="yInfo">Abra uma cifra e a música é procurada no YouTube, ou busque acima.</p>
         </div>
+        <!-- o vídeo do YouTube já tem seus controles: estes ficam escondidos e só os atalhos de teclado valem -->
+        <div id="yCtl" hidden>
         <div class="ctrls">
           <button class="sm" id="yBack" aria-label="Voltar 10 segundos">−10s</button>
           <button class="play" id="yPlay" aria-label="Tocar"></button>
@@ -433,6 +435,7 @@ body.dragging iframe{pointer-events:none}
         </div>
         <div class="prog"><span id="yCur">0:00</span><div class="track" id="yTrack"><i id="yFill"></i></div><span id="yDur">0:00</span></div>
         <div class="vol"><button class="ic" id="yMute" type="button" aria-label="Tirar o som" title="Tirar o som"></button><input type="range" id="yVol" min="0" max="100" step="1" aria-label="Volume do YouTube"><span id="yVolOut"></span></div>
+        </div>
       </div>
       <div class="ytBox" id="ytBox" hidden><div id="yt"></div></div>
       <ul class="res" id="ytResults"></ul>
@@ -3324,7 +3327,12 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); e.stopPropagation();
   if (k === ' ' && e.repeat) return;
   if (curTab === 'yt') {
-    if (vert) yVolSet((yMuted ? 0 : yVol) + (k === 'ArrowUp' ? 5 : -5), false);
+    if (vert) {
+      /* parte do volume atual do vídeo (pode ter sido mudado no controle do próprio YouTube) */
+      const base = yReady ? (yP.isMuted() ? 0 : yP.getVolume()) : yMuted ? 0 : yVol;
+      yVolSet(base + (k === 'ArrowUp' ? 5 : -5), false);
+      flash('Volume do YouTube: ' + yVol + '%');
+    }
     else if (k === ' ') yToggle();
     else ySeek(yPosNow() + (k === 'ArrowRight' ? 10000 : -10000));
   } else if (curTab === 'prem') {
