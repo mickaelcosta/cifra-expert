@@ -11,6 +11,15 @@ O app continua sendo só arquivos estáticos, sem build: o GitHub Pages serve ex
 | `js/app.js` | o app (módulo ES, carregado com `<script type="module">`) |
 | `js/util.js` | utilidades: `$`, `fmt`, `esc`, `store` (localStorage) |
 | `js/nomes.js` | nomes de música/arquivo: normalizar, buscar e parear cifra ↔ música (funções puras) |
+| `js/youtube.js` | aba YouTube: player (IFrame API), busca (Data API), anúncios, volume |
+| `js/spotify-premium.js` | aba Spotify Premium: login PKCE, Web Playback SDK, volume, busca |
+| `js/spotify-link.js` | aba Link Spotify: player embutido (30 s sem login) |
+| `js/audio.js` | aba Áudio (MP3): arquivo, BPM do áudio/Deezer, pasta de músicas |
+
+Os módulos das abas exportam o que o resto do app usa e uma função `iniciar…()` com o que antes rodava
+direto ao carregar a página; o `app.js` chama essas funções no mesmo ponto de antes, então a ordem de
+inicialização não mudou. Um módulo não pode reatribuir uma variável importada: para isso o dono exporta
+uma função (`setCurPath`, `setPlSkipFind`, `setPendingAuto`).
 
 Importe sempre com aspas simples e caminho relativo (`import { x } from './nomes.js';`): na publicação, o
 workflow acrescenta `?v=<commit>` a esses caminhos para o navegador não misturar arquivos de versões diferentes.
