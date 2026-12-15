@@ -40,8 +40,28 @@ test.describe('memória por cifra', () => {
     await page.locator('#memBtn').click();
     await expect(page.locator('#memPop')).toBeVisible();
     await expect(page.locator('#memList li')).toHaveText(['Velocidade 80%', 'Zoom 150%', 'Cifra girada']);
+    /* pergunta antes de apagar: "Cancelar" não muda nada */
     await page.locator('#memForget').click();
     await expect(page.locator('#memPop')).toBeHidden();
+    await expect(page.locator('#memConfirm')).toBeVisible();
+    await expect(page.locator('#memConfirmName')).toHaveText('Chorinho de Boas-Vindas');
+    await expect(page.locator('#memConfirmList li')).toHaveText(['Velocidade 80%', 'Zoom 150%', 'Cifra girada']);
+    await page.locator('#memConfirm button[value=cancel]').click();
+    await expect(page.locator('#memConfirm')).toBeHidden();
+    await expect(page.locator('#rate')).toHaveValue('80');
+    expect(await mem(page, 'Chorinho de Boas-Vindas.pdf')).toEqual({ rate: 0.8, zoom: 150, rot: 270 });
+    /* Esc também cancela */
+    await page.locator('#memBtn').click();
+    await page.locator('#memForget').click();
+    await expect(page.locator('#memConfirm')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#memConfirm')).toBeHidden();
+    expect(await mem(page, 'Chorinho de Boas-Vindas.pdf')).toEqual({ rate: 0.8, zoom: 150, rot: 270 });
+    /* "Sim, esquecer" apaga */
+    await page.locator('#memBtn').click();
+    await page.locator('#memForget').click();
+    await page.locator('#memConfirmOk').click();
+    await expect(page.locator('#memConfirm')).toBeHidden();
     await expect(page.locator('#rate')).toHaveValue('100');
     await expect(page.locator('#memBtn')).not.toHaveClass(/has/);
     expect(await mem(page, 'Chorinho de Boas-Vindas.pdf')).toEqual({});
@@ -58,6 +78,7 @@ test.describe('memória por cifra', () => {
     await page.locator('#memBtn').click();
     await expect(page.locator('#memList li')).toHaveText(['1 marca na cifra', '96 BPM']);
     await page.locator('#memForget').click();
+    await page.locator('#memConfirmOk').click();
     await expect(page.locator('#bpmIn')).toHaveValue('');
     expect(await page.evaluate(() => [localStorage.getItem('ce_marks:Chorinho de Boas-Vindas.pdf'), localStorage.getItem('ce_bpm:Chorinho de Boas-Vindas.pdf')])).toEqual([null, null]);
   });
