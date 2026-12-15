@@ -315,6 +315,17 @@
 </dialog>
 
 <!-- Google Drive: configuração -->
+<!-- Memória por cifra: confirmar antes de apagar -->
+<dialog class="gd memAsk" id="memConfirm" aria-labelledby="memConfirmT">
+  <form method="dialog" class="in">
+    <h2 id="memConfirmT">Esquecer tudo desta cifra?</h2>
+    <p class="muted">Isto apaga o que o app guardou para <b id="memConfirmName"></b>:</p>
+    <ul id="memConfirmList"></ul>
+    <p class="muted">Não dá para desfazer.</p>
+    <div class="acts"><button class="sec" value="cancel" autofocus>Cancelar</button><button class="pri danger" id="memConfirmOk" value="ok">Sim, esquecer</button></div>
+  </form>
+</dialog>
+
 <dialog class="gd" id="gdSetup" aria-labelledby="gdSetupT">
   <form method="dialog" class="in" id="gdSetupForm">
     <h2 id="gdSetupT">Conectar o Google Drive</h2>

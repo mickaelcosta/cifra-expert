@@ -154,6 +154,9 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .gd .pri{background:var(--ink);color:var(--bg)}
 .gd .sec,.wl .sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .gd .err{color:#d1432f;font-size:14px}
+.gd .pri.danger{background:#d1432f;color:#fff}
+.memAsk{width:min(420px,94vw)}
+.gd.memAsk ul{list-style:disc;border:0;border-radius:0;max-height:none;margin:0;padding-left:22px;display:grid;gap:3px;font-size:15px}
 .gd .crumbs{display:flex;flex-wrap:wrap;gap:2px;font-size:14px}
 .gd .crumbs button{min-height:30px;padding:0 8px;background:transparent;color:var(--ink);text-decoration:underline;font-weight:400}
 .gd .roots{display:flex;gap:6px;flex-wrap:wrap}

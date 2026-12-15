@@ -1102,14 +1102,25 @@ const memOpen = v => { if (v) memUi(); $('memPop').hidden = !v; $('memBtn').setA
 $('memBtn').onclick = e => { e.stopPropagation(); memOpen($('memPop').hidden); };
 $('memPop').onclick = e => e.stopPropagation();
 document.addEventListener('click', () => { if (!$('memPop').hidden) memOpen(false); });
-$('memForget').onclick = async () => {
+/* "Esquecer" pergunta antes, para um toque sem querer não apagar marcas e Roteiro */
+$('memForget').onclick = () => {
   if (!S) return;
+  memOpen(false);
+  const d = $('memConfirm');
+  $('memConfirmName').textContent = S.name.replace(/\.pdf$/i, '');
+  $('memConfirmList').innerHTML = resumo(S.name).map(x => '<li>' + esc(x) + '</li>').join('');
+  d.dataset.name = S.name; d.returnValue = '';
+  d.showModal();
+};
+$('memConfirm').addEventListener('close', async () => {
+  const d = $('memConfirm');
+  if (d.returnValue !== 'ok' || !S || S.name !== d.dataset.name) return;
   const name = S.name;
-  esquecer(name); memOpen(false); loopReset(); musKey = '';
+  esquecer(name); loopReset(); musKey = '';
   const doc = await docP, tok = ++openTok;
   await showDoc(doc, name, tok);
   if (tok === openTok) flash('Pronto: esta cifra voltou ao jeito original.');
-};
+});
 export function flash(t) { infoMsg = t; infoMsgUntil = now() + 5000; infoUi(); }
 /* ajuda no canto: o × fecha. A ajuda fixa fica fechada (lembrado) até o "?"; as instruções de Roteiro/Marcar
    fecham até sair do modo; avisos curtos (flash) aparecem sempre. */
