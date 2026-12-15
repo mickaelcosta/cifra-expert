@@ -24,6 +24,7 @@ npm start                         # abre o app em http://localhost:4173/
 | Arquivo | O que cobre |
 | --- | --- |
 | `abrir.spec.mjs` | boas-vindas, cifra de exemplo, abrir PDF, zoom, pasta de cifras e busca |
+| `arrastar.spec.mjs` | PDF solto na tela ou aberto por “Abrir PDF” entra na árvore (“Enviadas pelo app”), sem duplicar, e continua lá ao recarregar |
 | `pareamento.spec.mjs` | YouTube acha a música da cifra, pasta de músicas (MP3) ↔ cifra |
 | `rolagem.spec.mjs` | rolagem automática, liga/desliga, BPM, “Toque”, Marcar |
 | `roteiro.spec.mjs` | compassos numerados, ordem com ritornelos e casas, ajuste à mão |
