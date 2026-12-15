@@ -11,7 +11,7 @@ O app continua sendo só arquivos estáticos, sem build: o GitHub Pages serve ex
 | `js/app.js` | o núcleo: abrir PDF e árvore de cifras, abas, playlist, visualizador, marcas e Roteiro da partitura, rolagem (`frame()`), modo estudo, boas-vindas |
 | `js/util.js` | utilidades: `$`, `fmt`, `esc`, `store` (localStorage) |
 | `js/nomes.js` | nomes de música/arquivo: normalizar, buscar e parear cifra ↔ música (funções puras) |
-| `js/memoria.js` | memória por cifra (`ce_cifra:<nome do PDF>`): música, velocidade, zoom, giro, trecho A–B; `esquecer` apaga também marcas, Roteiro e BPM (funções puras) |
+| `js/memoria.js` | memória por cifra (`ce_cifra:<nome do PDF>`): uma música por aba (só volta na aba aberta), velocidade, zoom, giro, trecho A–B; `esquecer` apaga também marcas, Roteiro e BPM (funções puras) |
 | `js/youtube.js` | aba YouTube: player (IFrame API), busca (Data API), anúncios, volume |
 | `js/spotify-premium.js` | aba Spotify Premium: login PKCE, Web Playback SDK, volume, busca |
 | `js/spotify-link.js` | aba Link Spotify: player embutido (30 s sem login) |

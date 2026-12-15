@@ -7,10 +7,27 @@ const K = 'ce_cifra:';
 /* o que já era guardado por cifra, cada coisa numa chave própria (ver app.js, tempo.js e roteiro-letra.js) */
 export const CHAVES = ['ce_marks:', 'ce_score:', 'ce_lscore:', 'ce_bpm:', 'ce_sig:'];
 
-/* { musica: {aba, ...}, rate, zoom, rot, lp: [A, B] } */
+/* { musicas: { yt, prem, link, file }, rate, zoom, rot, lp: [A, B] }: uma música por aba
+   (a versão anterior guardava uma só em `musica`; ela vale para a aba dela) */
 export function lembrar(nome, st = store) {
   if (!nome) return {};
   try { const m = JSON.parse(st.get(K + nome) || '{}'); return m && typeof m === 'object' ? m : {}; } catch { return {}; }
+}
+const ABAS = ['yt', 'prem', 'link', 'file'];
+const musicasDe = m => {
+  const out = { ...(m.musicas && typeof m.musicas === 'object' ? m.musicas : {}) };
+  if (m.musica?.aba && !out[m.musica.aba]) out[m.musica.aba] = m.musica;
+  return out;
+};
+/* a música guardada para a cifra nesta aba (ou null): cada aba tem a sua, e uma não muda a outra */
+export function musicaDaAba(nome, aba, st = store) { return musicasDe(lembrar(nome, st))[aba] || null; }
+/* guarda a música na aba dela, sem mexer nas das outras abas */
+export function guardarMusica(nome, m, st = store) {
+  if (!nome || !m?.aba) return {};
+  const ms = musicasDe(lembrar(nome, st));
+  if (JSON.stringify(ms[m.aba]) === JSON.stringify(m)) return lembrar(nome, st);
+  ms[m.aba] = m;
+  return guardar(nome, { musicas: ms, musica: null }, st);
 }
 /* junta as mudanças ao que já está guardado; null apaga o item */
 export function guardar(nome, mud, st = store) {
@@ -29,7 +46,8 @@ const json = (st, k, vazio) => { try { return JSON.parse(st.get(k) || vazio); } 
 export function resumo(nome, st = store) {
   if (!nome) return [];
   const m = lembrar(nome, st), out = [];
-  if (m.musica?.aba) out.push('Música: ' + ABA[m.musica.aba] + (m.musica.title ? ' · ' + m.musica.title : m.musica.nome ? ' · ' + m.musica.nome : ''));
+  const ms = musicasDe(m);
+  for (const a of ABAS) { const x = ms[a]; if (x) out.push('Música no ' + ABA[a] + (x.title ? ': ' + x.title : x.nome ? ': ' + x.nome : '')); }
   const marks = json(st, 'ce_marks:' + nome, '[]');
   if (marks.length) out.push(marks.length === 1 ? '1 marca na cifra' : marks.length + ' marcas na cifra');
   if (Object.keys(json(st, 'ce_score:' + nome, '{}')).length) out.push('Roteiro da partitura');

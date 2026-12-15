@@ -109,7 +109,7 @@ test.describe('memória da música (YouTube)', () => {
     await expect(page.locator('#yTitle')).toHaveText('Outro choro');
     await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
     await page.evaluate(() => window.__ytPlayers[0].playVideo());
-    await expect.poll(() => mem(page, 'Espelho - João Nogueira.pdf').then(m => m.musica?.id), { timeout: 10_000 }).toBe('BBBBBBBBBBB');
+    await expect.poll(() => mem(page, 'Espelho - João Nogueira.pdf').then(m => m.musicas?.yt?.id), { timeout: 10_000 }).toBe('BBBBBBBBBBB');
     await page.evaluate(() => window.__ytPlayers[0].pauseVideo());
 
     /* outra cifra: busca normal, cai no primeiro vídeo */
@@ -122,5 +122,34 @@ test.describe('memória da música (YouTube)', () => {
     await expect(page.locator('#yTitle')).toHaveText('Outro choro');
     await expect(page.locator('#yInfo')).toContainText('O vídeo que você usou com esta cifra');
     expect(buscas.length).toBe(n);
+  });
+});
+
+test.describe('memória da música não troca de aba', () => {
+  test.use({ storage: { ...VOLTOU, ce_premium: 'sim', ce_tab: 'yt' } });
+
+  test('vídeo guardado no YouTube não puxa a cifra de volta para o YouTube quando você está em outra aba', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#tabYt')).toHaveAttribute('aria-selected', 'true');
+    await page.locator('#pdfInput').setInputFiles(await pdf('Espelho - João Nogueira.pdf'));
+    await expect(page.locator('#yTitle')).toHaveText('Chorinho de Boas-Vindas');
+    await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
+    await page.evaluate(() => window.__ytPlayers[0].playVideo());
+    await expect.poll(() => mem(page, 'Espelho - João Nogueira.pdf').then(m => m.musicas?.yt?.id), { timeout: 10_000 }).toBe('AAAAAAAAAAA');
+    await page.evaluate(() => window.__ytPlayers[0].pauseVideo());
+
+    /* vai para o Link Spotify e abre a mesma cifra: fica no Link Spotify, com a busca dele */
+    await page.locator('#tabLink').click();
+    await page.locator('#pdfInput').setInputFiles(await pdf('Espelho - João Nogueira.pdf'));
+    await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
+    await expect(page.locator('#eTitle')).toHaveText('Espelho João Nogueira');
+    await expect(page.locator('#tabLink')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#tabYt')).toHaveAttribute('aria-selected', 'false');
+
+    /* de volta ao YouTube, a mesma cifra ainda traz o vídeo dela */
+    await page.locator('#tabYt').click();
+    await page.locator('#pdfInput').setInputFiles(await pdf('Espelho - João Nogueira.pdf'));
+    await expect(page.locator('#yInfo')).toContainText('O vídeo que você usou com esta cifra');
+    await expect(page.locator('#tabYt')).toHaveAttribute('aria-selected', 'true');
   });
 });

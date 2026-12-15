@@ -4,7 +4,7 @@ import { yP, yReady, yPlaying, yMeta, yId, yVol, yMuted, yRate, yPosNow, yPlayin
 import { au, fMeta, fName, loadAudio, aItems, aRender, audioForSheet, aPlay, iniciarAudio } from './audio.js';
 import { REDIRECT, login, tokenReq, api, VOL_ON, VOL_OFF, vol, volMuted, volSet, sdk, deviceId, pPlaying, pPos, pDur, pAt, pMeta, pUri, setPendingAuto, spCid, playUri, startSdk, render, searchTracks, iniciarSpotifyPremium } from './spotify-premium.js';
 import { eCtl, ePaused, ePos, eDur, eAt, eMeta, linkUri, linkAbrir, iniciarSpotifyLink } from './spotify-link.js';
-import { lembrar, guardar, esquecer, resumo } from './memoria.js';
+import { lembrar, guardar, esquecer, resumo, musicaDaAba, guardarMusica } from './memoria.js';
 import { lineModel, lineOn, lineMap, uRect, lineOrderText, drawLineEditor, openLinePop } from './roteiro-letra.js';
 import { lerp, timeMap, isScore, tempoNow, tempoUi, scoreMap, mRect, iniciarTempo } from './tempo.js';
 import { lyrCheck } from './letra.js';
@@ -36,7 +36,7 @@ export async function openPdf(file) {
   const fromMusic = plSkipFind === file.name;
   if (fromMusic) plSkipFind = null;
   /* a música que você tocou com esta cifra da última vez volta (sem nova busca) */
-  const back = !fromMusic && musicaVolta(lembrar(file.name).musica);
+  const back = !fromMusic && musicaVolta(musicaDaAba(file.name, curTab));
   /* cifra aberta à mão: procura o áudio dela (mesmo nome na pasta da cifra, ou na lista de músicas do modo Áudio) */
   let a = fromMusic || back ? null : audioByName.get(stem(file.name));
   const ai = !fromMusic && !back && !a ? audioForSheet(file.name) : null;
@@ -53,17 +53,18 @@ const isPdf = f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
 export const isAudio = f => /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|oga|flac|opus)$/i.test(f.name);
 let audioByName = new Map();
 /* ---------- Memória por cifra (js/memoria.js) ---------- */
-/* põe de volta a música guardada para a cifra; false se não der (ex.: o MP3 não está mais aberto) */
+/* põe de volta a música guardada para a cifra na aba que está aberta (nunca troca de aba);
+   false se não der (ex.: o MP3 não está mais aberto), e aí a busca normal segue */
 function musicaVolta(m) {
   if (!m?.aba) return false;
-  if (m.aba === 'yt' && m.id) { tab('yt'); ytAbrir({ id: m.id, title: m.title || '', ch: m.ch || '', meta: m.meta || null }); return true; }
-  if (m.aba === 'prem' && m.uri && store.get('ce_tok')) { tab('prem'); if (deviceId) playUri(m.uri, true); else setPendingAuto({ uri: m.uri }); return true; }
-  if (m.aba === 'link' && m.uri) { tab('link'); linkAbrir(m.uri); return true; }
+  if (m.aba === 'yt' && m.id) { ytAbrir({ id: m.id, title: m.title || '', ch: m.ch || '', meta: m.meta || null }); return true; }
+  if (m.aba === 'prem' && m.uri && store.get('ce_tok')) { if (deviceId) playUri(m.uri, true); else setPendingAuto({ uri: m.uri }); return true; }
+  if (m.aba === 'link' && m.uri) { linkAbrir(m.uri); return true; }
   if (m.aba === 'file' && m.nome) {
     const it = aItems.find(x => x.file.name === m.nome);
-    if (it) { aPlay(it, false); tab('file'); return true; }
+    if (it) { aPlay(it, false); return true; }
     const f = [...audioByName.values()].find(x => x.name === m.nome);
-    if (f) { loadAudio(f, true); tab('file'); return true; }
+    if (f) { loadAudio(f, true); return true; }
   }
   return false;
 }
@@ -81,7 +82,7 @@ setInterval(() => {
   const m = musicaAgora(); if (!m) return;
   const k = S.name + '|' + (m.id || m.uri || m.nome);
   if (k !== musKey) { musKey = k; musT = 0; }
-  if (++musT === 5 && JSON.stringify(lembrar(S.name).musica) !== JSON.stringify(m)) guardar(S.name, { musica: m });
+  if (++musT === 5) guardarMusica(S.name, m);
 }, 1000);
 const menuOpen = v => { $('pickMenu').hidden = !v; $('pickBtn').setAttribute('aria-expanded', v); };
 $('pickBtn').onclick = e => { e.stopPropagation(); menuOpen($('pickMenu').hidden); };
@@ -475,10 +476,13 @@ async function autoFind(file) {
   if (curTab === 'yt') ytAuto(g);
   else if (store.get('ce_tok')) {
     tab('prem');
+    /* indo para outra aba, a música que esta cifra já tem lá (memória por cifra) vale mais que a busca */
+    if (musicaVolta(musicaDaAba(file.name, 'prem'))) return;
     if (deviceId) runAuto(g); else { setPendingAuto(g); $('searchInput').value = q; }
   } else if (store.get('ce_premium') === 'nao' || curTab === 'file' && store.get('ce_premium') !== 'sim') {
     /* sem Spotify Premium: a música vem do YouTube */
-    tab('yt'); ytAuto(g);
+    tab('yt');
+    if (!musicaVolta(musicaDaAba(file.name, 'yt'))) ytAuto(g);
   } else {
     $('eTitle').textContent = q;
     $('eArtist').innerHTML = 'A busca automática usa o modo Spotify Premium. Aqui, <a style="color:var(--acc)" href="https://open.spotify.com/search/' + encodeURIComponent(q) + '">procure no Spotify</a> e cole o link acima.';
