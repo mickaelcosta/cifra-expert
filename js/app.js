@@ -39,6 +39,7 @@ export async function openPdf(file) {
   $('pdfName').textContent = file.name;
   loopReset();
   lastGuess = { title: '', artist: '' };
+  cifraArq = file; abasDaCifra = new Set([curTab]);
   const fromMusic = plSkipFind === file.name;
   if (fromMusic) plSkipFind = null;
   /* a música que você tocou com esta cifra da última vez volta (sem nova busca) */
@@ -300,10 +301,35 @@ export function tab(which) {
   if (which === 'yt') ytEnsure();
   rateUi();
 }
-$('tabLink').onclick = () => tab('link');
-$('tabYt').onclick = () => tab('yt');
-$('tabPrem').onclick = () => tab('prem');
-$('tabFile').onclick = () => tab('file');
+/* troca de aba feita pelo usuário (as trocas que o próprio app faz já cuidam da música) */
+function abaClicada(which) {
+  tab(which);
+  if (cifraArq && !abasDaCifra.has(which)) { abasDaCifra.add(which); musicaNaAba(which); }
+}
+/* ---------- Música da cifra em cada aba ----------
+   Ao abrir a cifra, a música é procurada só na aba aberta. Trocando de aba com a cifra aberta, a outra aba
+   também recebe a música dela, uma vez por cifra: a que ficou guardada para essa aba (memória por cifra)
+   ou, se não houver, uma busca nova. Assim cada aba tem a sua e o usuário não precisa buscar à mão. */
+let cifraArq = null, abasDaCifra = new Set();
+async function musicaNaAba(aba) {
+  const file = cifraArq, tok = openTok;
+  if (musicaVolta(musicaDaAba(file.name, aba))) return;
+  if (aba === 'file') { const ai = audioByName.get(stem(file.name)) || audioForSheet(file.name); if (ai instanceof Blob) loadAudio(ai, true); else if (ai) aPlay(ai, false); return; }
+  const g = lastGuess.title ? lastGuess : await guess(file);
+  if (tok !== openTok || curTab !== aba || !g.title) return;
+  lastGuess = g;
+  const q = [g.title, g.artist].filter(Boolean).join(' ');
+  if (aba === 'yt') ytAuto(g);
+  else if (aba === 'prem') { if (!store.get('ce_tok')) return; if (deviceId) runAuto(g); else { setPendingAuto(g); $('searchInput').value = q; } }
+  else if (aba === 'link') {
+    $('eTitle').textContent = q;
+    $('eArtist').innerHTML = 'A busca automática usa o modo Spotify Premium. Aqui, <a style="color:var(--acc)" href="https://open.spotify.com/search/' + encodeURIComponent(q) + '">procure no Spotify</a> e cole o link acima.';
+  }
+}
+$('tabLink').onclick = () => abaClicada('link');
+$('tabYt').onclick = () => abaClicada('yt');
+$('tabPrem').onclick = () => abaClicada('prem');
+$('tabFile').onclick = () => abaClicada('file');
 
 iniciarSpotifyLink();
 iniciarSpotifyPremium();
@@ -313,7 +339,7 @@ let plCur = null, plLastUri = null, plCache = null;
 let plWant = null;
 export function plNeed(t) {
   plWant = { name: t.name, artist: (t.artists || []).map(a => a.name).join(', '), uri: t.uri };
-  ++openTok; S = null; curPath = null; docP = null;
+  ++openTok; S = null; curPath = null; docP = null; cifraArq = null;
   if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
   $('pdfName').textContent = 'Sem cifra: ' + t.name;
   $('thumbs').hidden = true; $('thumbs').dataset.tok = '';
@@ -498,13 +524,13 @@ async function autoFind(file) {
   /* a música é procurada na aba que está aberta: no YouTube, mesmo com o Spotify Premium conectado */
   if (curTab === 'yt') ytAuto(g);
   else if (store.get('ce_tok')) {
-    tab('prem');
+    abasDaCifra.add('prem'); tab('prem');
     /* indo para outra aba, a música que esta cifra já tem lá (memória por cifra) vale mais que a busca */
     if (musicaVolta(musicaDaAba(file.name, 'prem'))) return;
     if (deviceId) runAuto(g); else { setPendingAuto(g); $('searchInput').value = q; }
   } else if (store.get('ce_premium') === 'nao' || curTab === 'file' && store.get('ce_premium') !== 'sim') {
     /* sem Spotify Premium: a música vem do YouTube */
-    tab('yt');
+    abasDaCifra.add('yt'); tab('yt');
     if (!musicaVolta(musicaDaAba(file.name, 'yt'))) ytAuto(g);
   } else {
     $('eTitle').textContent = q;

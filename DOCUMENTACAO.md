@@ -154,6 +154,10 @@ cur().meta()     // { title, artist } da música
    começa a leitura do texto (`readRows`) e desenha as páginas (`renderPages`, que também roda
    `findStaves` numa imagem de 1400 px de largura).
 3. A música que toca 5 s com a cifra aberta vira a música dela naquela aba (`guardarMusica`).
+4. **Trocando de aba com a cifra aberta** (clique na aba, `abaClicada`), a nova aba também recebe a música da
+   cifra, uma vez por cifra (`musicaNaAba`): a que está guardada para essa aba ou, se não houver, uma busca
+   nova (YouTube, Spotify Premium, link de busca no Link Spotify, ou o MP3 de mesmo nome). As trocas de aba
+   que o próprio app faz (`tab()`) não disparam isso, porque já cuidam da música.
 
 ### Árvore de cifras
 
