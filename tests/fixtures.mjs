@@ -49,7 +49,10 @@ export const YT_RESULTS = {
 export const test = base.extend({
   /* primeiro acesso por padrão; use `storage` para começar com algo no localStorage */
   storage: [{}, { option: true }],
-  page: async ({ page, storage }, use) => {
+  /* convite para instalar o app (celular/tablet): desligado, porque cobriria botões no projeto tablet */
+  convite: [false, { option: true }],
+  page: async ({ page, storage, convite }, use) => {
+    if (!convite) await page.addInitScript(() => { try { localStorage.setItem('ce_instalar', 'ok'); } catch {} });
     const [pdfJs, pdfWorker] = await Promise.all([readFile(pdfBuild('pdf.min.js'), 'utf8'), readFile(pdfBuild('pdf.worker.min.js'), 'utf8')]);
     await page.route(u => !/^http:\/\/localhost[:/]/.test(u.href), route => {
       const url = route.request().url();
