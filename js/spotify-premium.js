@@ -1,6 +1,10 @@
 // Aba Spotify Premium: login PKCE, Web Playback SDK, volume e busca.
 import { $, PLAY, PAUSE, fmt, store, esc, trackId } from './util.js';
-import { treeSaveJump, APP_SPOTIFY_CID, spCid, plStop, plTrack, runAuto } from './app.js';
+import { treeSaveJump, plStop, plTrack, runAuto } from './app.js';
+
+/* ID público do app no Spotify (não é segredo); quem quiser usa o seu em "Usar meu próprio…" */
+const APP_SPOTIFY_CID = 'bd64e3bb083347298444453aa478ac12';
+export const spCid = () => store.get('ce_cid') || APP_SPOTIFY_CID;
 
 /* ---------- Modo 2: Premium (PKCE + Web Playback SDK) ---------- */
 export const REDIRECT = location.origin + location.pathname;

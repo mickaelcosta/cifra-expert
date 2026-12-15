@@ -1,7 +1,8 @@
 // Aba YouTube: IFrame Player API + busca pela YouTube Data API.
 import { $, PLAY, PAUSE, fmt, store, esc } from './util.js';
 import { findSheetIn, ytIdOf, isoMs, ytParse, norm } from './nomes.js';
-import { setPlSkipFind, openPdf, curPath, setCurPath, treeItems, renderTree, driveOpen, curTab, findSheet, now, rate, rateUi, flash } from './app.js';
+import { setPlSkipFind, openPdf, curPath, setCurPath, treeItems, renderTree, curTab, findSheet, now, rate, rateUi, flash } from './app.js';
+import { driveOpen } from './drive.js';
 import { VOL_ON, VOL_OFF } from './spotify-premium.js';
 
 /* ---------- Modo YouTube (IFrame Player API): música inteira sem Spotify Premium ----------
