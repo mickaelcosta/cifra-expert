@@ -49,6 +49,8 @@ function songMeta() {
   const title = (m.title || lastGuess.title || '').replace(/\s+-\s+.*$/, '').replace(/\([^)]*\)|\[[^\]]*\]/g, '').trim();
   return { title, artist: m.artist || lastGuess.artist || '' };
 }
+/* chamada a cada segundo: quando a música (título/artista) muda, busca a letra e guarda em S.lyr os pontos
+   { t, pf } que o timeMap usa; S.lyrState diz o que aconteceu (busca, ok, nao-casou, sem-letra) */
 export function lyrCheck() {
   if (!S || !S.lyric.length) return;
   const { title, artist } = songMeta();

@@ -1,0 +1,324 @@
+# Cifra Expert: documentação do código
+
+Este é o mapa do código para quem vai ler, corrigir ou acrescentar algo no app.
+Ele explica **como as partes se encaixam**; o detalhe de cada função está nos comentários do próprio código.
+
+> **Mantenha este arquivo atualizado.** Todo PR que cria, muda ou remove uma função visível, um módulo,
+> uma chave guardada no navegador ou um serviço externo atualiza a seção correspondente aqui
+> (veja [Como manter esta documentação](#como-manter-esta-documentação)).
+
+Sumário
+
+1. [O que é o app](#o-que-é-o-app)
+2. [Como rodar](#como-rodar)
+3. [Arquivos do repositório](#arquivos-do-repositório)
+4. [Módulos JavaScript](#módulos-javascript)
+5. [Estado compartilhado](#estado-compartilhado)
+6. [Fluxos principais](#fluxos-principais)
+7. [Rolagem automática: tempo → posição na cifra](#rolagem-automática-tempo--posição-na-cifra)
+8. [Leitura da cifra e da partitura](#leitura-da-cifra-e-da-partitura)
+9. [O que fica guardado no navegador](#o-que-fica-guardado-no-navegador)
+10. [Serviços externos](#serviços-externos)
+11. [Testes e publicação](#testes-e-publicação)
+12. [Convenções do código](#convenções-do-código)
+13. [Como manter esta documentação](#como-manter-esta-documentação)
+
+---
+
+## O que é o app
+
+O Cifra Expert roda no navegador e serve para estudar cifras e partituras com a música tocando junto:
+você abre o PDF da cifra, o app acha a música (YouTube, Spotify ou um MP3 seu) e a cifra rola sozinha no
+ritmo da gravação. Por cima disso há loop A–B, velocidade reduzida, marcas de sincronia, Roteiro
+(ordem de execução com ritornelos e repetições), modo estudo, playlist do Spotify que abre a cifra de cada
+música e uma memória por cifra que reabre tudo do jeito que você deixou.
+
+Não há servidor nem build: são arquivos estáticos (HTML, CSS e módulos ES) publicados no GitHub Pages
+em https://mickaelcosta.github.io/cifra-expert/. Tudo o que o usuário faz fica no próprio navegador
+(localStorage, sessionStorage e IndexedDB).
+
+## Como rodar
+
+```sh
+npm install
+npx playwright install chromium   # só na primeira vez, para os testes
+npm start                         # abre o app em http://localhost:4173/
+npm test                          # unitários (Node) + ponta a ponta (Playwright)
+```
+
+Os módulos ES precisam de um servidor: abrir o `index.html` direto (file://) não funciona.
+Os logins do Spotify e do Google só aceitam os endereços cadastrados nos apps deles
+(o site publicado; localhost só se você cadastrar no seu próprio app, em "Usar meu próprio…").
+
+## Arquivos do repositório
+
+| Caminho | O que é |
+| --- | --- |
+| `index.html` | a página inteira: cabeçalho, coluna da cifra, barra lateral, coluna da música (abas), diálogos (boas-vindas, Google Drive, "Esquecer") |
+| `css/app.css` | todo o estilo, incluindo o modo estudo (`html.estudo`) e o layout de celular/tablet |
+| `js/*.js` | o app, em módulos ES (ver abaixo) |
+| `demo/` | a cifra de exemplo das boas-vindas ("Chorinho de Boas-Vindas", CC0) e o script que a gera; ver `demo/LEIA-ME.md` |
+| `tests/` | testes de ponta a ponta (Playwright) e unitários (Node); ver `tests/LEIA-ME.md` |
+| `.github/workflows/testes-e-publicacao.yml` | roda os testes em todo push/PR e publica no Pages a partir da `main` |
+| `package.json` | só ferramentas de teste (`@playwright/test`, `pdfjs-dist`); o app não tem dependências npm |
+| `DOCUMENTACAO.md` | este arquivo |
+| `README.md`, `CLAUDE.md` | apresentação do repositório; regras para quem (pessoa ou Claude) muda o código |
+| `.github/pull_request_template.md` | checklist do PR, inclusive atualizar esta documentação |
+
+## Módulos JavaScript
+
+O `index.html` carrega um único script, `js/app.js` (`type="module"`), que importa os outros.
+
+| Arquivo | Responsabilidade |
+| --- | --- |
+| `js/app.js` | o núcleo: abrir PDF, árvore de cifras (pasta, Drive, cifras enviadas), abas, playlist do Spotify, busca automática da música, velocidade, loop A–B, visualizador (zoom, giro, páginas, miniaturas), marcas, Roteiro da partitura, atalhos de teclado, modo estudo, ajuda no canto, laço de rolagem `frame()`, colunas ajustáveis, boas-vindas e volta do login do Spotify |
+| `js/util.js` | utilidades sem estado: `$` (getElementById), `fmt` (ms → m:ss), `esc` (HTML), `store` (localStorage que não quebra em modo privado), `stem`, `byName`, `trackId` |
+| `js/nomes.js` | funções puras sobre nomes: busca sem acento da árvore (`fold`, `hiName`), limpeza de nomes de arquivo (`tidyName`, `clean`), pareamento cifra ↔ música (`nameScore`, `bestMatch`, `findSheetIn`), YouTube (`ytIdOf`, `ytParse`, `isoMs`) |
+| `js/memoria.js` | funções puras da memória por cifra (`lembrar`, `guardar`, `guardarMusica`, `musicaDaAba`, `esquecer`, `resumo`) |
+| `js/youtube.js` | aba YouTube: IFrame Player API, busca pela Data API (com cache), detecção de anúncio, volume |
+| `js/spotify-premium.js` | aba Spotify Premium: login PKCE, renovação do token, Web Playback SDK, volume, busca de faixas |
+| `js/spotify-link.js` | aba Link Spotify: player embutido (iFrame API do Spotify, prévia de 30 s, sem login) |
+| `js/audio.js` | aba Áudio (MP3): arquivo de áudio, medição de BPM do áudio, BPM público do Deezer, pasta de músicas pareada com as cifras |
+| `js/drive.js` | Google Drive: login (Google Identity Services), escolher pasta, listar PDFs recursivamente, baixar a cifra |
+| `js/partitura.js` | leitura do PDF: linhas de texto, OCR de páginas escaneadas (Tesseract), pautas e barras de compasso lidas da imagem, fórmula de compasso e andamento escritos, modelo da partitura com ritornelos/casas/D.C./D.S./Coda/Fine |
+| `js/letra.js` | letra sincronizada (LRCLIB) e alinhamento das linhas da letra com as linhas do PDF |
+| `js/tempo.js` | mapas tempo → posição (`timeMap`, `scoreMap`), BPM e fórmula de compasso (digitados, escritos, medidos ou do Deezer), botão "Toque" |
+| `js/roteiro-letra.js` | Roteiro das cifras com letra (sem compassos): linhas, repetições, pulos e o mapa tempo → linha (`lineMap`) |
+
+### Como os módulos conversam
+
+- **Imports circulares de propósito.** Os módulos importam estado e funções do `app.js`, e o `app.js`
+  importa deles. Funciona porque nada é usado no momento do import: cada módulo de aba exporta uma função
+  `iniciar…()` com o código que roda ao carregar a página, e o `app.js` a chama no mesmo ponto em que esse
+  código ficava antes (ordem de inicialização: `iniciarDrive` → abas → `iniciarSpotifyLink` →
+  `iniciarSpotifyPremium` → `iniciarAudio` → `iniciarYouTube` → `iniciarTempo`).
+- **Escrita em variável de outro módulo.** Um `import` não pode ser reatribuído, então o dono exporta um
+  setter: `setCurPath`, `setPlSkipFind`, `setFollow`, `setPopId` (app.js), `setPendingAuto`
+  (spotify-premium.js), `setGFolder` (drive.js).
+- **Funções puras** (`nomes.js`, `memoria.js`) não tocam no DOM e recebem o `store` como parâmetro
+  opcional, para os testes unitários passarem um armazenamento falso.
+
+## Estado compartilhado
+
+### `S`: a cifra aberta (`app.js`)
+
+`S` é `null` sem cifra e é recriado a cada `showDoc()`. Os campos principais:
+
+| Campo | O que guarda |
+| --- | --- |
+| `doc`, `name`, `tok` | documento do pdf.js, nome do arquivo (chave de tudo que é guardado por cifra) e o número da abertura (`openTok`); trabalho assíncrono de uma cifra antiga compara `tok` e desiste |
+| `el`, `box`, `cursor`, `mbox`, `mbar` | elementos da cifra: área com rolagem, contêiner das páginas, linha-cursor (cifra com letra) e quadro do compasso atual (partitura) |
+| `pages[]` | `{ page, el, w, h, staves, canvas }` por página; `staves` vem de `findStaves()` |
+| `rows[]`, `items[]`, `lyric[]` | linhas de texto do PDF (`{ pf, fx, text }`), palavras soltas e as linhas que parecem letra (`readRows()`) |
+| `lyr`, `lyrLines`, `lyrKey`, `lyrState` | letra sincronizada alinhada (`[{ t, pf }]`) e o estado da busca (`busca`, `ok`, `nao-casou`, `sem-letra`) |
+| `marks[]` | marcas de sincronia do usuário: `{ t, pf }` (cifra), `{ t, li }` (linha do Roteiro da letra) ou `{ t, mi }` (compasso) |
+| `edits`, `ledits` | ajustes à mão do Roteiro da partitura (por id de compasso) e da letra (por id de linha) |
+| `bpm`, `sig` | BPM e fórmula de compasso digitados pelo usuário (0/'' = automático) |
+| `ver` | contador de versão: sobe sempre que algo que muda os modelos muda (texto lido, pautas, marcas, edições, letra) |
+| `score`/`scoreVer`, `line`/`lineVer` | cache de `scoreModel()` e `lineModel()`; são recalculados só quando `ver` muda |
+
+**Posição na cifra (`pf`)**: número da página (0, 1, …) mais a fração da altura dela. Não muda com zoom
+nem com a largura da tela; `pxOf(pf)` converte para pixels.
+
+### A fonte de música ativa: `cur()` (`app.js`)
+
+As quatro abas expõem a mesma interface em `SRC[curTab]`, e o resto do app só usa `cur()`:
+
+```js
+cur().pos()      // posição atual em ms (interpolada entre os eventos do player)
+cur().dur()      // duração em ms (0 = nada carregado)
+cur().playing()  // tocando agora?
+cur().seek(ms)
+cur().meta()     // { title, artist } da música
+```
+
+`curTab` é `'yt'`, `'prem'`, `'link'` ou `'file'`; `tab(qual)` troca de aba e pausa as outras.
+
+## Fluxos principais
+
+### Abrir uma cifra (`openPdf` → `showDoc`)
+
+1. `openPdf(file)` cria um novo `openTok`, zera o loop A–B e decide de onde vem a música, nesta ordem:
+   - a cifra foi aberta **por causa** de uma música (playlist, YouTube, pasta de MP3): `plSkipFind` evita uma nova busca;
+   - a **memória por cifra** tem uma música para a aba aberta (`musicaDaAba` → `musicaVolta`);
+   - um **MP3 com o mesmo nome** na pasta da cifra, ou na pasta de músicas do modo Áudio (`audioForSheet`);
+   - senão, a **busca automática** (`autoFind`): adivinha título e artista pelo nome do arquivo ou pelas
+     primeiras linhas do PDF (`guess`) e procura na aba certa (YouTube, Spotify Premium, ou mostra o link
+     de busca no Link Spotify).
+2. `showDoc()` monta as páginas, aplica a memória da cifra (giro, zoom, velocidade, trecho A–B), cria `S`,
+   começa a leitura do texto (`readRows`) e desenha as páginas (`renderPages`, que também roda
+   `findStaves` numa imagem de 1400 px de largura).
+3. A música que toca 5 s com a cifra aberta vira a música dela naquela aba (`guardarMusica`).
+
+### Árvore de cifras
+
+- Origem: arquivo avulso, pasta do aparelho (`#dirInput` ou arrastar), Google Drive (`drive.js`) ou as
+  cifras enviadas pelo app (pasta virtual "Enviadas pelo app", guardadas no IndexedDB, store `up`).
+- `buildTree(items)` separa PDFs e áudios (os áudios viram `audioByName`, para parear pelo nome) e
+  `renderTree()` desenha e filtra (busca sem acento, palavras em qualquer ordem).
+- **Sobrevive ao login do Spotify**, que troca de página: `treeSave(jump)` guarda a árvore no IndexedDB
+  (store `tree`, chave `cur`). Do Drive guarda só nomes e ids (sempre); da pasta local guarda os PDFs, mas
+  só na hora de sair para o login, e eles voltam uma única vez em até 15 min (`treeRestore`).
+  **Qualquer estado novo que precise sobreviver ao login do Spotify precisa do mesmo tratamento.**
+
+### Playlist do Spotify
+
+Com o Premium conectado, "Escolher playlist" toca uma playlist sua; a cada troca de faixa
+(`plTrack`) o app procura a cifra na árvore (`findSheet`) e abre. Música sem cifra mostra o convite
+"Faça o upload da cifra" (`plNeed`); o PDF enviado é renomeado para "Música - Artista.pdf" se o nome não
+lembrar a música, e fica guardado no IndexedDB.
+
+### Memória por cifra
+
+Ver `js/memoria.js`. Cada cifra (pelo nome do arquivo) guarda em `ce_cifra:<nome>` uma música por aba,
+velocidade, zoom, giro e trecho A–B; marcas, Roteiro e BPM ficam em chaves próprias (tabela abaixo).
+O botão do relógio mostra o resumo, e "Esquecer" (com confirmação) apaga tudo e reabre a cifra.
+
+### Modo estudo
+
+`zSet(true)` põe a classe `estudo` no `<html>`: esconde cabeçalho, barra do PDF e árvore e mostra o menu
+flutuante `#zbar` (para onde os botões `#toggles` são movidos enquanto o modo está ligado). Entra sozinho
+quando a música começa a tocar; sair à mão (botão ou Esc) impede a entrada automática nessa cifra (`zSkip`).
+
+### Atalhos de teclado do player
+
+Valem depois de um clique na coluna da música (ou no menu do modo estudo): Espaço toca/pausa, ← → pulam
+10 s, ↑ ↓ mudam o volume em 5%. Um clique na cifra devolve as teclas para a rolagem da cifra.
+Ver o comentário antes de `keyArea` em `app.js`.
+
+### Boas-vindas e login do Spotify
+
+No fim do `app.js`, um bloco assíncrono trata a volta do login do Spotify (`?code=` na URL), escolhe a aba
+inicial (`ce_tab`, `ce_premium`) e abre as boas-vindas no primeiro acesso (`ce_welcome`).
+
+## Rolagem automática: tempo → posição na cifra
+
+O laço `frame()` (`requestAnimationFrame`) pega `cur().pos()` e converte em posição na cifra usando um de
+três modelos, nesta prioridade:
+
+| Tipo de cifra | Modelo | Como o tempo vira posição |
+| --- | --- | --- |
+| **Partitura** (`isScore()`: pautas com 4+ compassos na ordem) | `scoreMap(dur)` em `tempo.js` | tempo → `k` = compasso nº k da ordem de execução (com fração). Com BPM, anda um compasso a cada `D` ms a partir da marca mais recente; sem BPM, reparte a duração da música pelos compassos tocados, entortado pelas marcas `{ t, mi }` |
+| **Cifra com letra e Roteiro da letra** (`lineOn()`) | `lineMap(dur)` em `roteiro-letra.js` | tempo → linha nº k da ordem do Roteiro da letra, usando letra sincronizada e marcas `{ t, li }` |
+| **Qualquer outra** | `timeMap(dur)` em `tempo.js` | pontos `{ t, pf }`: a letra sincronizada alinhada (LRCLIB), ou uma reta do início ao fim; as marcas `{ t, pf }` entortam esses pontos |
+
+A partitura mostra o quadro do compasso (`mbox`) com uma barrinha de progresso; as outras, a
+linha-cursor. A rolagem pausa por 3–4 s quando o usuário rola à mão (`holdUntil`) e continua seguindo por
+1,5 s depois de um salto ou de uma pausa (`follow`).
+
+**BPM** (`tempoNow` em `tempo.js`), nesta ordem: o do usuário (digitado ou "Toque"), o escrito na
+partitura, o medido no MP3, o da base pública do Deezer; meio ou dobro são corrigidos pela duração.
+
+## Leitura da cifra e da partitura
+
+Tudo em `js/partitura.js`, a partir do PDF já aberto:
+
+- `readRows(tok)`: texto de cada página agrupado em linhas (`S.rows`); páginas sem texto passam por OCR
+  (Tesseract, resultado guardado em `ce_ocr:`); separa as linhas de letra (`S.lyric`) das de acordes.
+- `findStaves(canvas)`: acha pautas (5 linhas), barras de compasso, barras de ritornelo e a fórmula de
+  compasso desenhada, direto nos pixels da página.
+- `scoreModel()`: junta as pautas em compassos (`M[]`, com id `página.pauta.n`), aplica os sinais lidos
+  (ritornelos, casas 1./2., "2x", D.C., D.S., Segno, Coda, Fine) e as edições do usuário (`S.edits`), e
+  calcula `order`: a lista de compassos na ordem em que são tocados.
+
+## O que fica guardado no navegador
+
+Toda leitura e escrita de localStorage passa por `store` (`util.js`). Chaves terminadas em `:` são por
+cifra (`<prefixo><nome do PDF>`).
+
+### localStorage: preferências
+
+| Chave | Valor |
+| --- | --- |
+| `ce_tab` | última aba de música (`yt`, `prem`, `link`) |
+| `ce_premium` | resposta das boas-vindas: `sim` / `nao` (sem Premium o YouTube é o padrão) |
+| `ce_welcome` | boas-vindas já vistas |
+| `ce_ytmig` | migração única para o YouTube de quem tinha respondido "não tenho Premium" antes da aba existir |
+| `ce_help` | `off` = ajuda fixa do canto fechada |
+| `ce_side`, `ce_sw`, `ce_mw` | barra lateral aberta; largura da barra lateral e da coluna da música |
+| `ce_zoom2`, `ce_thumbs`, `ce_scroll`, `ce_rate` | zoom padrão, miniaturas, rolagem automática ligada, velocidade padrão |
+| `ce_vol`, `ce_mute` | volume do Spotify Premium |
+| `ce_yvol`, `ce_ymute` | volume do YouTube |
+| `ce_fvol` | volume do Áudio (MP3) |
+| `ce_link`, `ce_ytlast` | último link da aba Link Spotify e último vídeo do YouTube (voltam ao abrir a aba) |
+| `ce_tok` | token do Spotify Premium: `{ a: access, r: refresh, x: expira em }` |
+| `ce_cid`, `ce_gcid`, `ce_ytkey` | IDs/chave próprios do usuário ("Usar meu próprio…"); sem eles valem os do app |
+| `ce_gdir` | pasta do Google Drive escolhida (`{ id, name }`) |
+| `ce_ytq:<busca>` | cache das buscas no YouTube (a Data API tem cota diária) |
+
+### localStorage: por cifra
+
+| Prefixo | Valor |
+| --- | --- |
+| `ce_cifra:` | memória por cifra (`memoria.js`): `{ musicas: { yt, prem, link, file }, rate, zoom, rot, lp }` |
+| `ce_marks:` | marcas de sincronia (`S.marks`) |
+| `ce_score:` | Roteiro da partitura (`S.edits`) |
+| `ce_lscore:` | Roteiro da letra (`S.ledits`) |
+| `ce_bpm:`, `ce_sig:` | BPM e fórmula de compasso digitados |
+| `ce_ocr:` | texto lido por OCR (não é apagado por "Esquecer": é só um atalho) |
+
+Uma chave nova por cifra que deve ser apagada por "Esquecer" entra em `CHAVES` (`memoria.js`) e no `resumo()`.
+
+### sessionStorage e IndexedDB
+
+| Onde | O quê |
+| --- | --- |
+| sessionStorage `ce_ver` | `code_verifier` do login PKCE do Spotify, durante o redirecionamento |
+| sessionStorage `ce_gtok` | token do Google Drive (dura ~1 h; some ao fechar a aba) |
+| IndexedDB `cifra-expert` (v2), store `up` | PDFs enviados pelo app (`{ name, blob, at }`) |
+| IndexedDB `cifra-expert` (v2), store `tree` | a árvore de cifras guardada (chave `cur`), ver [Árvore de cifras](#árvore-de-cifras) |
+
+## Serviços externos
+
+| Serviço | Para quê | Onde |
+| --- | --- | --- |
+| pdf.js 3.11.174 (cdnjs) | ler e desenhar o PDF | `pdfjs()` em `app.js` |
+| Tesseract.js 5 (jsDelivr) | OCR de cifras escaneadas | `partitura.js` |
+| YouTube IFrame API + Data API v3 | tocar e buscar vídeos (chave `APP_YT_KEY`, restrita ao domínio do site) | `youtube.js` |
+| Spotify Web API, Web Playback SDK, login PKCE | aba Premium e playlists (ID `APP_SPOTIFY_CID`) | `spotify-premium.js`, playlist em `app.js` |
+| Spotify iFrame API | aba Link Spotify | `spotify-link.js` |
+| Google Identity Services + Drive API v3 (`drive.readonly`) | pasta de cifras no Drive (ID `APP_GOOGLE_CID`) | `drive.js` |
+| LRCLIB | letra sincronizada | `letra.js` |
+| Deezer (JSONP) | BPM público da música | `audio.js` |
+| Google Fonts | fonte Schibsted Grotesk | `index.html` |
+
+Os IDs públicos do Spotify e do Google e a chave do YouTube não são segredo (são de cliente web);
+o usuário pode trocar pelos seus em "Usar meu próprio…".
+
+## Testes e publicação
+
+- `npm run test:unit`: testes de Node em `tests/unit/` para as funções puras (`nomes.js`, `memoria.js`).
+- `npm run test:e2e`: Playwright em `tests/*.spec.mjs`, sem internet: `tests/fixtures.mjs` troca pdf.js
+  pelo pacote npm e simula YouTube, Spotify, Google, Deezer e LRCLIB.
+- O que cada arquivo de teste cobre está em `tests/LEIA-ME.md`.
+- O workflow `.github/workflows/testes-e-publicacao.yml` roda tudo em cada push e PR; na `main`, só
+  publica no GitHub Pages se os testes passarem. Na publicação ele acrescenta `?v=<commit>` aos caminhos de
+  js/css e aos imports, para o navegador não misturar arquivos de versões diferentes.
+  Testes, ferramentas e arquivos `.md` (como este) não vão para o site.
+
+## Convenções do código
+
+- **Português** em nomes novos, comentários, textos da interface e mensagens de commit/PR.
+- Comentários em bloco `/* … */` acima do trecho explicam o **porquê** e as regras de negócio; o quê é
+  evidente pelo código não precisa de comentário. Cada módulo começa com uma linha `//` dizendo o que ele faz.
+- Seções grandes de um arquivo começam com `/* ---------- Título ---------- */`.
+- **Imports com aspas simples e caminho relativo** (`import { x } from './nomes.js';`): o workflow de
+  publicação depende desse formato para acrescentar `?v=`.
+- IDs de elementos do HTML são curtos e acessados com `$('id')`; o prefixo indica a área
+  (`y…` YouTube, `p…` Premium, `e…` Link/embed, `f…` Áudio MP3, `pl…` playlist, `lp…` loop A–B,
+  `z…` modo estudo, `w…` boas-vindas, `mem…` memória, `gd…`/`drive…` Google Drive, `pick…` menu "Abrir").
+- Trabalho assíncrono que depende da cifra aberta guarda o `tok` (ou o próprio `S`) e confere antes de
+  escrever, porque o usuário pode abrir outra cifra no meio.
+- Tudo o que for guardado por cifra usa o nome do arquivo como chave, igual às chaves que já existem.
+
+## Como manter esta documentação
+
+A cada PR, antes de abrir, confira:
+
+- [ ] Função nova ou mudada para o usuário: o fluxo dela está em [Fluxos principais](#fluxos-principais)?
+- [ ] Módulo novo, renomeado ou com outra responsabilidade: tabela de [Módulos](#módulos-javascript)
+      (e `tests/LEIA-ME.md` se ganhou testes).
+- [ ] Chave nova no localStorage, sessionStorage ou IndexedDB: tabela de
+      [O que fica guardado](#o-que-fica-guardado-no-navegador).
+- [ ] Serviço externo novo: tabela de [Serviços externos](#serviços-externos).
+- [ ] Trecho com regra que não é óbvia pelo código: comentário curto em cima dele, dizendo o porquê.

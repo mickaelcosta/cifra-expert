@@ -1,3 +1,6 @@
+// Núcleo do app: abrir a cifra (PDF) e a árvore de cifras, abas de música, playlist, visualizador,
+// marcas e Roteiro da partitura, rolagem automática (frame()), modo estudo e boas-vindas.
+// Mapa do código, estado compartilhado (S, cur()) e o que fica guardado: DOCUMENTACAO.md.
 import { $, PLAY, PAUSE, fmt, store, esc, stem, byName } from './util.js';
 import { fold, hiName, tidyName, bestMatch, findSheetIn, clean, GENERIC } from './nomes.js';
 import { yP, yReady, yPlaying, yMeta, yId, yVol, yMuted, yRate, yPosNow, yPlayingNow, yDurNow, yVolSet, ytEnsure, ytAuto, ytAbrir, yToggle, ySeek, iniciarYouTube } from './youtube.js';
@@ -13,6 +16,9 @@ import { gTok, gExp, gFolder, setGFolder, driveSrc, driveOpen, driveStart, inici
 
 
 /* ---------- PDF ---------- */
+/* S = a cifra aberta (criada em showDoc; campos descritos em DOCUMENTACAO.md). openTok sobe a cada cifra aberta:
+   trabalho assíncrono de uma cifra anterior compara o tok e desiste. plSkipFind = nome do PDF aberto por causa de
+   uma música (playlist, YouTube, pasta de MP3), que por isso não deve disparar a busca automática da música. */
 export let pdfUrl = null, docP = null, S = null, openTok = 0, plSkipFind = null;
 /* para os módulos (um import não pode ser reatribuído de fora) */
 export const setPlSkipFind = v => { plSkipFind = v; };
@@ -492,7 +498,9 @@ $('results').onclick = e => { const b = e.target.closest('button[data-uri]'); if
 
 iniciarAudio();
 iniciarYouTube();
-/* ---------- Fonte de música ativa (as três abas falam a mesma língua) ---------- */
+/* ---------- Fonte de música ativa (as quatro abas falam a mesma língua) ----------
+   pos()/dur() em ms, playing(), seek(ms) e meta() { title, artist }. O resto do app só usa cur(), nunca o player direto.
+   Spotify (embed e Premium) só avisam a posição de tempos em tempos: entre um aviso e outro ela é estimada pelo relógio. */
 export const now = () => performance.now();
 const SRC = {
   link: { pos: () => !eCtl ? 0 : ePaused ? ePos : Math.min(eDur || Infinity, ePos + now() - eAt), dur: () => eDur, playing: () => !!eCtl && !ePaused, seek: ms => eCtl?.seek(Math.max(0, ms) / 1000), meta: () => eMeta },
@@ -647,6 +655,8 @@ function sizePages() {
   $('fitBtn').title = $('fitBtn').getAttribute('aria-label');
   return s;
 }
+/* desenha as páginas no zoom atual (S.rendering cancela um desenho antigo se o zoom mudar no meio);
+   na primeira vez, sem giro, também procura as pautas da partitura (findStaves) */
 async function renderPages() {
   if (!S) return;
   const my = ++S.rendering, s = S, dpr = Math.min(3, devicePixelRatio || 1);
@@ -683,6 +693,7 @@ function pfAtPx(y) {
   for (let i = 0; i < S.pages.length; i++) { const p = S.pages[i].el; if (y < p.offsetTop + p.offsetHeight + 6) return i + Math.max(0, (y - p.offsetTop) / p.offsetHeight); }
   return S.pages.length;
 }
+/* muda zoom ou giro sem perder o lugar: guarda a posição (pf) do topo da tela e volta para ela depois */
 function keepPlace(fn) {
   if (!S) return;
   const top = pfAtPx(S.el.scrollTop - S.box.offsetTop + 12);
@@ -776,7 +787,10 @@ new ResizeObserver(() => {
 }).observe($('view'));
 
 iniciarTempo();
-/* ---------- Marcas de correção ---------- */
+/* ---------- Marcas de correção ----------
+   Marca = "neste tempo (t, em ms) a música está aqui". Três tipos, conforme o modelo da cifra:
+   { t, pf } posição na cifra; { t, li } linha do Roteiro da letra; { t, mi } id de compasso da partitura.
+   Os mapas de tempo (tempo.js, roteiro-letra.js) usam as marcas para acertar a rolagem com a gravação. */
 function loadMarks(name) { try { return JSON.parse(store.get('ce_marks:' + name) || '[]'); } catch { return []; } }
 function saveMarks() { store.set('ce_marks:' + S.name, S.marks.length ? JSON.stringify(S.marks) : null); S.ver++; drawMarks(); }
 function loadEdits(name) { try { return JSON.parse(store.get('ce_score:' + name) || '{}'); } catch { return {}; } }
@@ -1023,8 +1037,12 @@ setInterval(() => {
 }, 250);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (popId) { closePop(); drawMarks(); } else if (marking) setMarking(false); else if (editing) setEditing(false); else if (zOn && !keyTyping(e.target)) zSet(false, true); } });
 
+/* holdUntil: até quando a rolagem automática espera porque o usuário rolou a cifra à mão.
+   follow: até quando a rolagem continua seguindo mesmo com a música parada (depois de um salto, de uma marca…).
+   infoMsg/infoMsgUntil: aviso curto (flash) mostrado na ajuda do canto por 5 s. */
 let holdUntil = 0, follow = 0, lastPos = 0, infoMsg = '', infoMsgUntil = 0;
 export const setFollow = v => { follow = v; };
+/* compasso da partitura mais perto do clique (ou null): conta mais a distância vertical, para não pegar a pauta de cima/baixo */
 function measureAt(e) {
   const sc = isScore(); if (!sc) return null;
   const pg = e.target.closest('.pg'), pi = S.pages.findIndex(p => p.el === pg); if (pi < 0) return null;
@@ -1038,6 +1056,8 @@ function measureAt(e) {
   }
   return bd < 0.05 ? best : null;
 }
+/* eventos da cifra: rolar à mão pausa a rolagem automática; clique apaga uma marca, abre o ajuste de um compasso
+   do Roteiro ou, com "Marcar" ligado, cria uma marca no que está tocando agora */
 function bindSheet(el) {
   const hold = () => { if (cur().playing()) holdUntil = now() + 3000; };
   el.addEventListener('wheel', hold, { passive: true });
@@ -1063,6 +1083,7 @@ function bindSheet(el) {
       if (!occ.length) { flash('Esse compasso não é tocado na ordem atual. Confira o roteiro.'); return; }
       const k = occ.reduce((a, b) => Math.abs(b - kb) < Math.abs(a - kb) ? b : a);
       const kOf = mk => { const o = []; sc.order.forEach((mi, j) => { if (sc.M[mi].id === mk.mi) o.push(j); }); return o; };
+      /* tira marcas que ficariam fora de ordem com a nova (antes no tempo e depois na música, ou o contrário) */
       S.marks = S.marks.filter(x => x.mi == null || (Math.abs(x.t - t) > 1500 && !kOf(x).every(j => (x.t < t && j >= k) || (x.t > t && j <= k))));
       S.marks.push({ t: Math.round(t), mi: m.id });
       S.marks.sort((a, b) => a.t - b.t);
@@ -1175,6 +1196,10 @@ $('statusX').onclick = () => {
 $('helpBtn').onclick = () => { helpOff = false; modeX = ''; store.set('ce_help', null); infoUi(); };
 setInterval(() => { lyrCheck(); infoUi(); }, 1000);
 
+/* ---------- Laço da rolagem automática (a cada quadro de vídeo) ----------
+   Pega o tempo da música (cur().pos()) e o converte em posição na cifra com um de três modelos:
+   partitura → scoreMap (compasso), cifra com Roteiro da letra → lineMap (linha), outras → timeMap (pf).
+   Depois rola suavemente para deixar essa posição a 30% do topo da tela. */
 let lastScoreSig = '';
 function frame() {
   requestAnimationFrame(frame);
@@ -1305,7 +1330,8 @@ $('wFile').onclick = () => { welcomeClose(); $('pdfInput').click(); };
 $('wDir').onclick = () => { welcomeClose(); $('dirInput').click(); };
 $('wDrive').onclick = () => { welcomeClose(); driveStart(); };
 
-/* volta do login do Spotify */
+/* ---------- Início: volta do login do Spotify, aba inicial e boas-vindas ----------
+   O login do Spotify troca de página e volta com ?code=… (ou ?error=…) na URL. */
 (async () => {
   const q = new URLSearchParams(location.search);
   if (q.get('error')) { tab('prem'); $('premMsg').textContent = 'Login cancelado: ' + q.get('error'); history.replaceState(null, '', REDIRECT); return; }

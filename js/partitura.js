@@ -51,6 +51,8 @@ async function ocrPage(page, vp, name, i, n, tok) {
 
 /* linhas de texto do PDF (para casar com a letra) */
 const CHORD = /^\(?[A-G][#b♯♭]?(m|M|maj|min|dim|aug|sus|add|°|º|ø|\+|-)?[0-9]*(\([^)]*\))?(M|maj|sus|add)?[0-9]*(\/[A-G][#b♯♭]?)?\)?$/;
+/* lê o texto de todas as páginas e preenche S.rows (linhas: { pf, fx, text }), S.items (palavras com posição
+   na página) e S.lyric (as linhas que parecem letra, não acordes). Sobe S.ver para os modelos recalcularem. */
 export async function readRows(tok) {
   const rows = [], items = [];
   for (let i = 0; i < S.pages.length; i++) {
@@ -94,7 +96,10 @@ export async function readRows(tok) {
   S.read = true; S.ver++;
 }
 
-/* linhas de pauta e compassos (partituras), lidos da imagem da página */
+/* linhas de pauta e compassos (partituras), lidos da imagem da página.
+   Devolve { W, H, staves: [{ top, bot, l, r, sp, bars: [{ x0, x1, thick, dl, dr }], brk, ts }], syms } em pixels da imagem:
+   sp = espaço entre as linhas da pauta, dl/dr = pontos de ritornelo à esquerda/direita de uma barra grossa,
+   brk = colchetes de casa (1., 2.), ts = fórmula de compasso desenhada, syms = Segno e Coda desenhados. */
 export function findStaves(c) {
   const W = c.width, H = c.height;
   let d; try { d = c.getContext('2d').getImageData(0, 0, W, H).data; } catch { return { W, H, staves: [] }; }
@@ -397,6 +402,11 @@ function scoreTempo() {
 /* ---------- Partitura: compassos, ritornelos, casas, D.C./D.S. ---------- */
 const VOLTA = /^\s*\[?\s*(\d)\s*([.,]\s*\d\s*)*\.?\s*\]?\s*$/;
 const TIMES = /^\s*(\d{1,2})\s*[xX×]\s*$|^\s*[xX×]\s*(\d{1,2})\s*$/;
+/* modelo da partitura (com cache em S.score até S.ver mudar), ou null se não houver pautas suficientes:
+   { M: compassos [{ id, pi, fx0, fx1, fy0, fy1, repStart, repEnd, nTimes, vol, ds, dc, segno, coda, toCoda, fine… }],
+     order: índices de M na ordem de execução, sigAuto/sigSrc: fórmula de compasso lida e de onde,
+     ignored: compassos fora da contagem, tempoTxt: BPM escrito na partitura }.
+   Posições em fração da página (fx/fy), então valem em qualquer zoom. */
 export function scoreModel() {
   if (S.scoreVer === S.ver) return S.score;
   S.scoreVer = S.ver;
@@ -597,6 +607,7 @@ export function scoreModel() {
   S.score = { M, order, sigAuto, sigSrc, ignored, tempoTxt: scoreTempo() };
   return S.score;
 }
+/* ordem de execução em texto curto, para a ajuda: "1–8, 1–6, 9–16" */
 export function orderText(sc) {
   const out = [];
   let a = null, b = null;
