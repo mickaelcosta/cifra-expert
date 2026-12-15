@@ -42,6 +42,7 @@
         <button id="roteiro" aria-pressed="false" hidden title="Mostra os compassos numerados e a ordem em que são tocados (ritornelos, casas, D.S., Coda). Clique num compasso para corrigir.">Roteiro</button>
         <button id="zHead" type="button" title="Só a cifra na tela, com as funções num menu flutuante (abre sozinho quando a música começa)"><svg viewBox="0 0 24 24"><path d="M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5z"/></svg>Modo estudo</button>
       </span>
+      <button class="afBtn" id="afBtn" type="button" aria-label="Afinador" title="Afinador pelo microfone (violão, cavaquinho, bandolim)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h2v8a3 3 0 0 0 6 0V2h2v8a5 5 0 0 1-4 4.9V22h-2v-7.1A5 5 0 0 1 7 10z"/></svg><span>Afinador</span></button>
       <span class="menu">
         <button class="pick" id="pickBtn" aria-haspopup="true" aria-expanded="false">Abrir arquivo ou pasta</button>
         <div id="pickMenu" hidden>
@@ -364,6 +365,22 @@
     </ol>
     <div class="acts"><button class="sec" value="close" id="wClose">Começar sem o exemplo</button></div>
   </form>
+</dialog>
+
+<!-- Afinador pelo microfone (js/afinador.js) -->
+<dialog class="gd afin mudo" id="afin" aria-labelledby="afinT">
+  <div class="in">
+    <div class="afTop"><h2 id="afinT">Afinador</h2><button type="button" class="afX" id="afX" aria-label="Fechar o afinador" title="Fechar (o microfone desliga)">×</button></div>
+    <div class="afOpc">
+      <select id="afInst" aria-label="Instrumento"></select>
+      <span class="afLaBox" role="group" aria-label="Lá de referência" title="Frequência do Lá de referência (normalmente 440 Hz)"><button type="button" id="afLaMenos" aria-label="Lá 1 Hz mais grave">−</button><span id="afLa"></span><button type="button" id="afLaMais" aria-label="Lá 1 Hz mais agudo">+</button></span>
+    </div>
+    <div class="afNota"><b id="afNome">–</b><small id="afSub"></small></div>
+    <div class="afMedidor" id="afMedidor"></div>
+    <div class="afLinha"><span class="afMsg" id="afMsg" aria-live="polite"></span><span class="afCents" id="afCents"></span></div>
+    <div class="afCordas" id="afCordas" role="group" aria-label="Cordas"></div>
+    <small class="muted" id="afDica"></small>
+  </div>
 </dialog>
 
 <!-- Google Drive: configuração -->

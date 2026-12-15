@@ -35,8 +35,10 @@ npm start                         # abre o app em http://localhost:4173/
 | `pwa.spec.mjs` | app instalável: manifesto e ícones, abrir e ler um PDF sem internet, versão nova aparece na hora (o único com o service worker ligado) |
 | `tabs.spec.mjs` | tabs do Guitar Pro e MusicXML: abrir por “Abrir arquivo”, pela pasta e arrastando, ícone na árvore, faixas, som do próprio arquivo, faixa e zoom lembrados, trocar entre PDF e tab, excluir a tab aberta, arquivo estragado. As tabs de teste ficam em `tests/tabs/` (geradas por `node tests/tabs/gerar.mjs`) |
 | `tabs-estudo.spec.mjs` | estudar com as tabs: velocidade, metrônomo e trecho repetido guardados, modo estudo, “Com a música” seguindo o MP3 da pasta e “Marcar”, “Ver a tab”/“Ver a cifra” |
+| `afinador.spec.mjs` | afinador: só pede o microfone ao abrir, acha a corda (violão, cavaquinho, bandolim, qualquer nota), baixa/alta/afinada, corda travada, Lá de referência guardado, microfone negado, pausa a música e desliga o microfone ao fechar. O microfone é um oscilador falso (`getUserMedia` trocado no teste) |
 | `memoria.spec.mjs` | a cifra reabre do jeito que ficou (velocidade, zoom, giro, A–B, vídeo do YouTube) e “Esquecer” |
 | `unit/nomes.test.mjs` | pareamento por nome, busca sem acento, links e títulos do YouTube, tipos de arquivo da árvore (PDF/tab) e o par cifra ↔ tab (`parDe`) |
+| `unit/afinacao.test.mjs` | afinador: notas, cents, corda mais perto e a detecção da frequência em sons de corda sintéticos (todas as cordas, 44,1 e 48 kHz, menos de 2 cents de erro), silêncio e ruído |
 | `unit/memoria.test.mjs` | memória por cifra: guardar, esquecer, resumo do que está guardado |
 
 No GitHub, o workflow `.github/workflows/testes-e-publicacao.yml` roda tudo a cada push e em cada PR.

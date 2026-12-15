@@ -402,3 +402,45 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 .inst .pri{background:var(--acc);color:#000;border:0}
 .inst .sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .inst .acts button[hidden]{display:none}
+/* ---------- Afinador pelo microfone (js/afinador.js) ---------- */
+.afBtn{display:flex;align-items:center;gap:6px;background:transparent;color:var(--ink);border:1px solid var(--line);padding:0 14px 0 10px}
+.afBtn svg{width:20px;height:20px;fill:currentColor}
+@media(max-width:520px){.afBtn{padding:0 10px}.afBtn span{display:none}}
+.afin{width:min(440px,96vw);max-height:96vh;max-height:96svh}
+.afin .in{max-height:96vh;max-height:96svh}
+.afin .in{gap:10px;padding:14px 18px 18px}
+.afTop{display:flex;align-items:center;justify-content:space-between}
+.afX{width:44px;height:44px;padding:0;font-size:26px;line-height:1;background:transparent;color:var(--ink)}
+.afOpc{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.afOpc select{flex:1 1 150px;text-overflow:ellipsis;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:0 10px}
+.afLaBox{display:flex;align-items:center;border:1px solid var(--line);border-radius:999px;height:44px;padding:0 3px;font-size:14px;white-space:nowrap}
+.afLaBox button{width:38px;min-height:38px;padding:0;background:transparent;color:var(--ink);font-size:18px}
+.afNota{display:grid;justify-items:center;line-height:1.1;margin-top:4px}
+.afNota b{font-size:64px;font-weight:800;letter-spacing:-.02em}
+.afNota small{color:var(--mute);font-size:15px;min-height:1.3em}
+.afMedidor svg{display:block;width:100%;max-width:340px;margin:0 auto}
+.afArco{fill:none;stroke:var(--line);stroke-width:10;stroke-linecap:round}
+.afFaixa{fill:none;stroke-width:10}.afFaixa.alto{stroke:#e5484d}.afFaixa.baixo{stroke:#2f7fe0}
+.afVerde{fill:none;stroke:var(--acc);stroke-width:10}
+.afTracos line{stroke:var(--mute);stroke-width:2}
+.afMedidor text{fill:var(--mute);font-size:10px}
+.afAgulha{stroke:var(--ink);stroke-width:4;stroke-linecap:round;transform-origin:100px 100px;transition:transform .12s linear,stroke .2s}
+.afEixo{fill:var(--ink)}
+.afin.mudo .afAgulha{stroke:var(--line)}
+.afLinha{display:grid;justify-items:center;min-height:48px;text-align:center;line-height:1.25}
+.afMsg{font-weight:700;font-size:18px}
+.afMsg.ok{color:#14a44d}.afMsg.alto{color:#e5484d}.afMsg.baixo{color:#2f7fe0}.afMsg.erro{color:#d1432f;font-weight:600;font-size:15px}
+.afin:has(.afMsg.ok) .afAgulha{stroke:#14a44d}
+.afCents{color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
+.afCordas{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.afCordas[hidden]{display:none}
+.afCordas button{display:grid;justify-items:center;align-content:center;gap:0;min-width:52px;min-height:58px;padding:4px 8px;border-radius:14px;background:var(--bg);color:var(--ink);border:2px solid var(--line);line-height:1.1}
+.afCordas button b{font-size:20px}
+.afCordas button small{font-size:11px;color:var(--mute);font-weight:600}
+.afCordas button.alvo{border-color:var(--ink)}
+.afCordas button.ok{background:color-mix(in srgb,var(--acc) 22%,var(--bg))}
+.afCordas button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.afCordas button[aria-pressed=true] small{color:inherit}
+.afin #afDica{text-align:center}
+/* celular: tudo cabe na tela sem rolar (nota, agulha e cordas juntas) */
+@media(max-width:520px),(max-height:700px){.afNota b{font-size:48px}.afMedidor svg{max-width:250px}.afin .in{gap:8px}.afCordas button{min-width:46px;min-height:52px}}
