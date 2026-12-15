@@ -15,6 +15,13 @@ export const isCifra = f => isPdf(f) || isTab(f);
 export const tipoDe = nome => /\.pdf$/i.test(nome) ? 'application/pdf' : TAB_EXT.test(nome) ? 'application/octet-stream' : '';
 /* nome sem a extensão de cifra, para mostrar e para comparar */
 export const semExt = nome => String(nome).replace(/\.(pdf|gp|gp3|gp4|gp5|gpx|musicxml|mxl|xml)$/i, '');
+/* a cifra e a tab da mesma música: mesmo nome de arquivo (sem extensão, acento, maiúsculas ou pontuação),
+   uma PDF e a outra tab. Devolve o item da lista ({ path, file }) que faz par com `nome`, ou null. */
+export function parDe(lista, nome) {
+  const k = fold(semExt(nome)).trim().replace(/ +/g, ' '), tab = isTab({ name: nome });
+  if (!k) return null;
+  return lista.find(i => isTab(i.file) !== tab && isCifra(i.file) && fold(semExt(i.path.split('/').pop() || i.file.name)).trim().replace(/ +/g, ' ') === k) || null;
+}
 
 /* busca na árvore: sem acento, sem maiúsculas e sem pontuação; todas as palavras precisam aparecer (no nome ou nas pastas), em qualquer ordem; palavras de 1 ou 2 letras ("C", "ca") só valem no começo de uma palavra */
 export const foldCh = c => c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ' ').charAt(0) || ' ';

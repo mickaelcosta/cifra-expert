@@ -8,7 +8,7 @@ test.use({ storage: VOLTOU });
 const abrirGp = async (page, name = 'Tab de Teste.gp') =>
   page.locator('#pdfInput').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: await readFile(GP) });
 /* a tab terminou de ser desenhada (o alphaTab desenha em SVG) */
-const desenhada = page => expect(page.locator('.tabsheet[data-pronto="1"] .at svg').first()).toBeVisible({ timeout: 30_000 });
+const desenhada = page => expect(page.locator('.tabsheet[data-pronto="1"] .tabarea svg').first()).toBeVisible({ timeout: 30_000 });
 
 test('"Abrir arquivo" abre uma tab do Guitar Pro: desenho, faixas, som e árvore', async ({ page }) => {
   await page.goto('/');
@@ -29,7 +29,9 @@ test('"Abrir arquivo" abre uma tab do Guitar Pro: desenho, faixas, som e árvore
   await page.locator('#tabPlay').click();
   await expect(page.locator('#tabPlay')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#tabTime')).toHaveText(/^0:0[1-9] \/ 0:\d\d$/, { timeout: 15_000 });
-  await page.locator('#tabPlay').click();
+  /* tocando, a tab entra no modo estudo e o botão de tocar passa a ser o do menu flutuante */
+  await expect(page.locator('html')).toHaveClass(/\bestudo\b/);
+  await page.locator('#zPlay').click();
   await expect(page.locator('#tabPlay')).toHaveAttribute('aria-pressed', 'false');
 });
 

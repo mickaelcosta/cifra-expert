@@ -1,7 +1,7 @@
 // Testes unitários do pareamento por nome (js/nomes.js). Rodam no Node, sem navegador: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fold, hiName, tidyName, segCounts, nameScore, bestMatch, findSheetIn, clean, ytIdOf, isoMs, ytParse, norm, toks, isPdf, isTab, isCifra, tipoDe, semExt } from '../../js/nomes.js';
+import { fold, hiName, tidyName, segCounts, nameScore, bestMatch, findSheetIn, clean, ytIdOf, isoMs, ytParse, norm, toks, isPdf, isTab, isCifra, tipoDe, semExt, parDe } from '../../js/nomes.js';
 
 test('fold/norm: sem acento, sem maiúsculas, sem pontuação', () => {
   assert.equal(fold('Coração-Já'), 'coracao ja');
@@ -76,4 +76,13 @@ test('tipos de arquivo da árvore: PDF, tabs do Guitar Pro e MusicXML', () => {
   assert.equal(semExt('Choro.musicxml'), 'Choro');
   assert.equal(semExt('Cifra.PDF'), 'Cifra');
   assert.equal(semExt('Sem.mp3'), 'Sem.mp3');
+});
+
+test('parDe acha a tab da cifra e a cifra da tab (mesmo nome, outro tipo)', () => {
+  const it = p => ({ path: p, file: { name: p.split('/').pop() } });
+  const lista = [it('C/Choro/Carinhoso - Pixinguinha.pdf'), it('C/Tabs/CARINHOSO – pixinguinha.gp5'), it('C/Outra.pdf'), it('C/Outra.pdf.txt')];
+  assert.equal(parDe(lista, 'Carinhoso - Pixinguinha.pdf'), lista[1]);
+  assert.equal(parDe(lista, 'Carinhoso - Pixinguinha.gp'), lista[0]);
+  assert.equal(parDe(lista, 'Outra.pdf'), null);
+  assert.equal(parDe(lista, 'Outra.gpx'), lista[2]);
 });

@@ -79,7 +79,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/instalar.js` | registra o `sw.js` (e manda para ele a lista dos arquivos já carregados, para a primeira visita já ficar guardada) e mostra o convite para instalar no celular/tablet (`#instalar`) |
 | `js/util.js` | utilidades sem estado: `$` (getElementById), `fmt` (ms → m:ss), `esc` (HTML), `store` (localStorage que não quebra em modo privado), `stem`, `byName`, `trackId` |
 | `js/nomes.js` | funções puras sobre nomes: tipos de arquivo da árvore (`isPdf`, `isTab`, `isCifra`, `tipoDe`, `semExt`), busca sem acento da árvore (`fold`, `hiName`), limpeza de nomes de arquivo (`tidyName`, `clean`), pareamento cifra ↔ música (`nameScore`, `bestMatch`, `findSheetIn`), YouTube (`ytIdOf`, `ytParse`, `isoMs`) |
-| `js/tab.js` | tabs do Guitar Pro (3 a 8) e MusicXML: carrega o alphaTab, desenha tab e partitura no `#view`, barra `#tabbar` (tocar/parar, tempo, faixa, zoom, baixar), memória da faixa e do zoom; estado próprio `T` |
+| `js/tab.js` | tabs do Guitar Pro (3 a 8) e MusicXML: carrega o alphaTab, desenha tab e partitura no `#view`, barra `#tabbar` (tocar/parar, tempo, faixa, zoom, som do arquivo ou "Com a música", velocidade, metrônomo, trecho repetido, marcas de sincronia, baixar), memória por cifra; estado próprio `T` |
 | `js/memoria.js` | funções puras da memória por cifra (`lembrar`, `guardar`, `guardarMusica`, `musicaDaAba`, `esquecer`, `resumo`) |
 | `js/youtube.js` | aba YouTube: IFrame Player API, busca pela Data API (com cache), detecção de anúncio, volume |
 | `js/spotify-premium.js` | aba Spotify Premium: login PKCE, renovação do token, Web Playback SDK, volume, busca de faixas |
@@ -125,7 +125,9 @@ registra o service worker (fica separado para a instalação e as atualizações
 
 Com uma **tab** aberta (Guitar Pro/MusicXML), `S` fica `null`: tudo o que lê o PDF (páginas, marcas, Roteiro,
 rolagem, modo estudo) não vale para ela. A tab tem o seu próprio estado, `T` em `js/tab.js`
-(`{ name, file, api, score, el, faixa }`).
+(`{ name, file, api, score, el, faixa, som, sinc, marcando, rate, metro }`). O `app.js` pergunta a ela por
+`tabTocando()` (modo estudo, tela acesa) e usa `tabPlayPause()`/`tabZoom()` no menu do modo estudo; a tab usa do
+`app.js` `cur()`, `musicaTocar(on)` e `musicaDaTab(file, g)`.
 
 **Posição na cifra (`pf`)**: número da página (0, 1, …) mais a fração da altura dela. Não muda com zoom
 nem com a largura da tela; `pxOf(pf)` converte para pixels.
@@ -197,17 +199,31 @@ cur().meta()     // { title, artist } da música
 ### Tabs do Guitar Pro e MusicXML (`js/tab.js`)
 
 1. `openPdf(file)` vê que é tab (`isTab`) e chama `abrirTabAqui`: solta o PDF que estava aberto (`soltarPdf`),
-   sobe o `openTok` e chama `abrirTab(file, tok, atual)`. A música da coluna da direita não muda e não há busca
-   automática (a ligação com YouTube/Spotify/MP3 fica para a etapa 2).
+   sobe o `openTok` e chama `abrirTab(file, tok, atual)`. Abrir uma tab não busca música sozinho: isso só
+   acontece no som "Com a música" (passo 4).
 2. `abrirTab` carrega o alphaTab do jsDelivr (uma vez), lê o arquivo com `ScoreLoader.loadScoreFromBytes`
    (arquivo estragado vira o aviso "Não deu para abrir a tablatura"), cria o `AlphaTabApi` dentro de
-   `.tabsheet` e desenha só a faixa escolhida. O som é o do próprio arquivo, pelo sintetizador do alphaTab
-   (soundfont `sonivox.sf2`), com cursor nas notas, compasso destacado e clique na nota para pular até ela.
-3. Barra `#tabbar` (mesmo estilo da barra do PDF): tocar/pausar (`#tabPlay`, também Espaço com o foco na tab),
-   parar (`#tabStop`), tempo, faixa (`#tabTrack`), zoom (`#tabZoomOut`/`#tabZoomIn`, de 50% a 200%) e baixar.
-4. A faixa (`faixa: { i, nome }`) e o zoom ficam na memória por cifra (`ce_cifra:`); a faixa volta pelo nome, ou pela
-   posição se o nome mudou.
-5. Abrir outra cifra, ou excluir a tab aberta, chama `fecharTab()`, que para o som e destrói o alphaTab.
+   `.tabsheet > .tabarea` (não use a classe `at`: o alphaTab usa nos desenhos dele) e desenha só a faixa
+   escolhida, com cursor nas notas, compasso destacado e clique na nota para pular até ela.
+3. **Som do arquivo** (padrão): o sintetizador do alphaTab (soundfont `sonivox.sf2`). Velocidade (`#tabRate`,
+   50% a 120%, sem mudar o tom), metrônomo (`#tabMetro`) e "Repetir" (`#tabLoop`): arrastar sobre as notas marca
+   o trecho (`playbackRange`, em ticks); sem trecho, repete a música inteira.
+4. **Com a música** (`#tabSom`): o alphaTab passa para `PlayerMode.EnabledExternalMedia` e não toca nada; a cada
+   quadro recebe `cur().pos()` (`updatePosition`) e manda tocar, pausar e pular pela música da aba aberta
+   (`musicaTocar`, `cur().seek`). A música vem de `musicaDaTab` no `app.js`, igual a uma cifra: a guardada para a
+   aba, o MP3 de mesmo nome da pasta (abre a aba Áudio) ou a busca automática pelo título e artista escritos no
+   arquivo. Velocidade e loop são os da coluna da música.
+   **Marcar** (`#tabMark`): com a música tocando, clicar na nota que soa agora grava uma marca de sincronia
+   (`{ barIndex, barPosition, barOccurence: 0, millisecondOffset }`, `score.applyFlatSyncPoints` +
+   `api.updateSyncPoints`); o alphaTab ajusta o andamento entre as marcas. Sem marca, a tab anda no andamento
+   escrito, começando junto com a música. Numa parte com repetição, a marca vale para a primeira vez.
+5. **Modo estudo**: igual ao das cifras (`zSet` aceita `S` ou `T`); os botões `#tabMid` e `#tabCtl` vão para o
+   menu flutuante e o `#zPlay` toca a tab. Entra sozinho quando a tab começa a tocar.
+6. **Cifra e tab da mesma música** (`parDe` em `nomes.js`): se a árvore tem um PDF e uma tab com o mesmo nome,
+   aparece "Ver a tab" (`#pdfPar`) na barra do PDF e "Ver a cifra" (`#tabPar`) na da tab (`parUi`, `abrirItem`).
+7. Memória por cifra (`ce_cifra:`): faixa, zoom, velocidade, metrônomo, trecho, som e marcas de sincronia
+   voltam ao abrir a tab de novo; com som "Com a música", a música tocada 5 s também fica guardada para a aba.
+8. Abrir outra cifra, ou excluir a tab aberta, chama `fecharTab()`, que para o som e destrói o alphaTab.
 
 ### Playlist do Spotify
 
@@ -338,7 +354,7 @@ cifra (`<prefixo><nome do PDF>`).
 
 | Prefixo | Valor |
 | --- | --- |
-| `ce_cifra:` | memória por cifra (`memoria.js`): `{ musicas: { yt, prem, link, file }, rate, zoom, rot, lp, faixa }` (nas tabs: `zoom` em % e `faixa: { i, nome }`) |
+| `ce_cifra:` | memória por cifra (`memoria.js`): `{ musicas: { yt, prem, link, file }, rate, zoom, rot, lp }`; nas tabs também `faixa: { i, nome }`, `metro`, `trecho: [tick início, tick fim]`, `som: 'musica'` e `sinc: [marcas de sincronia]` (zoom em %) |
 | `ce_marks:` | marcas de sincronia (`S.marks`) |
 | `ce_score:` | Roteiro da partitura (`S.edits`) |
 | `ce_lscore:` | Roteiro da letra (`S.ledits`) |
