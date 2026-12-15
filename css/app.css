@@ -39,6 +39,22 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .tree .empty{color:var(--mute);padding:8px}
 .tree mark{background:#f2d25c;color:#1b1b1b;border-radius:3px;padding:0 1px}
 .tree .f:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+/* lixeira na linha da cifra: aparece ao passar o mouse; em tela de toque fica sempre à vista */
+.tree .fi{position:relative}
+.tree .fi>.f{padding-right:34px}
+.tree .fx{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:30px;height:30px;min-height:0;padding:0;border-radius:6px;background:transparent;color:var(--mute);display:grid;place-content:center;opacity:0}
+.tree .fx svg{width:17px;height:17px;fill:currentColor}
+.tree .fi:hover>.fx,.tree .fx:focus-visible,.tree .f.on+.fx{opacity:1}
+.tree .f.on+.fx{color:var(--bg)}
+.tree .fx:hover{color:#fff;background:#d1432f}
+@media (hover:none){.tree .fx{opacity:.6}}
+.side .tfHid{font-size:12px;color:var(--mute);margin-top:-2px}
+.side .tfHid[hidden]{display:none}
+.side .tfHid button{background:none;border:0;padding:0;min-height:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}
+.gd .delMem{display:grid;gap:6px}
+.gd .delMem[hidden]{display:none}
+.gd .delMem label{display:flex;gap:8px;align-items:center;font-size:15px}
+.gd .delMem input{width:18px;height:18px;min-height:0}
 .tfWrap{position:relative;display:flex;align-items:center}
 .tfWrap input{padding-right:40px}
 .tfWrap input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
