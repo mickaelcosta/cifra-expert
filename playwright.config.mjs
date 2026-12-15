@@ -14,6 +14,8 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}/`,
     trace: 'retain-on-failure',
     locale: 'pt-BR',
+    /* o service worker do app (sw.js) busca arquivos por fora das rotas falsas da página; só o pwa.spec.mjs o liga */
+    serviceWorkers: 'block',
     launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] }
   },
   projects: [
