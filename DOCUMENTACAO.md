@@ -284,8 +284,11 @@ toque e ele cobriria botões), menos em `tests/instalar.spec.mjs`. O service wor
    música ou a tab que estiver tocando (o som da caixa confundiria o afinador).
 2. Só então pede o microfone (`getUserMedia`, sem cancelamento de eco, redução de ruído e ganho automático, que
    distorcem a nota). O `AudioContext` nasce dentro do clique, porque o Safari do iPhone exige um gesto.
-3. Um `AnalyserNode` (4096 amostras) é lido ~20 vezes por segundo; `detectar()` (`afinacao.js`) acha a frequência
-   pela autocorrelação normalizada (McLeod) e a tela usa a mediana das últimas 5 leituras.
+3. Um `AnalyserNode` (4096 amostras) é lido a cada quadro da tela (~60 vezes por segundo); `detectar()` (`afinacao.js`)
+   acha a frequência pela autocorrelação normalizada (McLeod). `suavizar()` segue a nota aos poucos e ignora uma
+   leitura solta muito longe (pula só quando duas seguidas concordam, ou seja, trocou de corda), e `mola()` move a
+   agulha como um ponteiro analógico (desliza, passa um pouquinho e assenta; sem `transition` no CSS). Os textos
+   (nota, Hz, cents, aviso) mudam só ~10 vezes por segundo, para dar para ler.
 4. Instrumentos (`AFINACOES`): violão, violão 7 cordas (Dó grave), cavaquinho (D G B D), bandolim (G D A E) e
    "Qualquer nota" (cromático). A corda-alvo é a mais perto em cents; tocar num botão de corda trava nela
    (tocar de novo volta ao automático). Até ±5 cents conta como afinada (botão fica verde na sessão).

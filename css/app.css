@@ -424,7 +424,8 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 .afVerde{fill:none;stroke:var(--acc);stroke-width:10}
 .afTracos line{stroke:var(--mute);stroke-width:2}
 .afMedidor text{fill:var(--mute);font-size:10px}
-.afAgulha{stroke:var(--ink);stroke-width:4;stroke-linecap:round;transform-origin:100px 100px;transition:transform .12s linear,stroke .2s}
+/* sem transição no giro: quem move a agulha é a mola em js/afinador.js, a cada quadro */
+.afAgulha{stroke:var(--ink);stroke-width:4;stroke-linecap:round;transform-origin:100px 100px;transition:stroke .2s}
 .afEixo{fill:var(--ink)}
 .afin.mudo .afAgulha{stroke:var(--line)}
 .afLinha{display:grid;justify-items:center;min-height:48px;text-align:center;line-height:1.25}
