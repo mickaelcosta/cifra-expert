@@ -113,6 +113,7 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .track i{position:absolute;inset:0 auto 0 0;background:var(--acc);border-radius:3px;width:0}
 .row{display:flex;gap:8px}
 .row button{flex:none}
+.row.col{flex-direction:column;align-items:flex-start}
 .go{background:var(--acc);color:#000}
 .ghost{background:transparent;color:var(--sideink);border:1px solid #444}
 .res{display:grid;gap:4px;list-style:none;margin:0;padding:0}
@@ -563,7 +564,7 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
           <div class="fv" id="fVolBox"><span id="fVolOut"></span><input type="range" id="fVol" min="0" max="100" step="1" aria-label="Volume do áudio"><button class="ic" id="fMute" type="button" aria-label="Tirar o som" title="Tirar o som"></button></div>
         </div>
       </div>
-      <div class="row"><button class="go" id="fPick">Escolher arquivo de áudio</button><button class="ghost" id="fDirPick" type="button">Abrir pasta de músicas</button></div>
+      <div class="row col"><button class="go" id="fPick">Escolher arquivo de áudio</button><button class="ghost" id="fDirPick" type="button">Abrir pasta de músicas</button></div>
       <input type="file" id="fInput" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac,.opus" multiple hidden>
       <input type="file" id="fDir" webkitdirectory multiple hidden>
       <div class="pl" id="aBox" hidden>
