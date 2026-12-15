@@ -41,7 +41,8 @@ jobs:
 
   publicar:
     needs: testes
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # push na main, ou "Run workflow" manual na main (para publicar de novo sem commit)
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -66,8 +67,12 @@ jobs:
           grep -n "?v=" _site/index.html _site/js/*.js
           ls -R _site | head -50
       - uses: actions/configure-pages@v5
+      # nome por tentativa: num "Re-run" o deploy não acha dois artefatos com o mesmo nome e falha
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+          name: github-pages-${{ github.run_attempt }}
       - id: deploy
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
