@@ -1,7 +1,7 @@
 {
   "name": "cifra-expert",
   "private": true,
-  "description": "Cifra Expert: o app são arquivos estáticos (sem build); aqui ficam só as ferramentas de teste",
+  "description": "Cifra Expert: o app são arquivos estáticos (sem build); aqui ficam só as ferramentas de teste (alphaTab e pdf.js na mesma versão que o app carrega do CDN)",
   "scripts": {
     "start": "node tests/server.mjs",
     "test": "npm run test:unit && npm run test:e2e",
@@ -9,6 +9,7 @@
     "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@coderline/alphatab": "1.9.0",
     "@playwright/test": "1.63.0",
     "pdfjs-dist": "3.11.174"
   }

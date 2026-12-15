@@ -7,7 +7,8 @@ const K = 'ce_cifra:';
 /* o que já era guardado por cifra, cada coisa numa chave própria (ver app.js, tempo.js e roteiro-letra.js) */
 export const CHAVES = ['ce_marks:', 'ce_score:', 'ce_lscore:', 'ce_bpm:', 'ce_sig:'];
 
-/* { musicas: { yt, prem, link, file }, rate, zoom, rot, lp: [A, B] }: uma música por aba
+/* { musicas: { yt, prem, link, file }, rate, zoom, rot, lp: [A, B], faixa: { i, nome } }: uma música por aba
+   (faixa e zoom em % também valem para as tabs do Guitar Pro/MusicXML, ver tab.js)
    (a versão anterior guardava uma só em `musica`; ela vale para a aba dela) */
 export function lembrar(nome, st = store) {
   if (!nome) return {};
@@ -57,6 +58,7 @@ export function resumo(nome, st = store) {
   if (m.rate && m.rate !== 1) out.push('Velocidade ' + Math.round(m.rate * 100) + '%');
   if (m.zoom != null) out.push('Zoom ' + (m.zoom === 'width' ? 'na largura' : m.zoom === 'page' ? 'na página inteira' : m.zoom + '%'));
   if (m.rot) out.push('Cifra girada');
+  if (m.faixa?.nome != null) out.push('Faixa da tab: ' + (m.faixa.nome || 'nº ' + (m.faixa.i + 1)));
   if (Array.isArray(m.lp) && m.lp.length === 2) out.push('Trecho A–B: ' + fmt(m.lp[0]) + ' a ' + fmt(m.lp[1]));
   return out;
 }

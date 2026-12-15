@@ -28,7 +28,7 @@ Sumário
 ## O que é o app
 
 O Cifra Expert roda no navegador e serve para estudar cifras e partituras com a música tocando junto:
-você abre o PDF da cifra, o app acha a música (YouTube, Spotify ou um MP3 seu) e a cifra rola sozinha no
+você abre o PDF da cifra (ou uma tab do Guitar Pro/MusicXML, que o app desenha e toca), o app acha a música (YouTube, Spotify ou um MP3 seu) e a cifra rola sozinha no
 ritmo da gravação. Por cima disso há loop A–B, velocidade reduzida, marcas de sincronia, Roteiro
 (ordem de execução com ritornelos e repetições), modo estudo, playlist do Spotify que abre a cifra de cada
 música e uma memória por cifra que reabre tudo do jeito que você deixou.
@@ -63,7 +63,7 @@ Os logins do Spotify e do Google só aceitam os endereços cadastrados nos apps 
 | `demo/` | a cifra de exemplo das boas-vindas ("Chorinho de Boas-Vindas", CC0) e o script que a gera; ver `demo/LEIA-ME.md` |
 | `tests/` | testes de ponta a ponta (Playwright) e unitários (Node); ver `tests/LEIA-ME.md` |
 | `.github/workflows/testes-e-publicacao.yml` | roda os testes em todo push/PR e publica no Pages a partir da `main` |
-| `package.json` | só ferramentas de teste (`@playwright/test`, `pdfjs-dist`); o app não tem dependências npm |
+| `package.json` | só ferramentas de teste (`@playwright/test`, `pdfjs-dist`, `@coderline/alphatab`); o app não tem dependências npm (pdf.js e alphaTab vêm de CDN) |
 | `DOCUMENTACAO.md` | este arquivo |
 | `README.md`, `CLAUDE.md` | apresentação do repositório; regras para quem (pessoa ou Claude) muda o código |
 | `.github/pull_request_template.md` | checklist do PR, inclusive atualizar esta documentação |
@@ -78,13 +78,14 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/app.js` | o núcleo: abrir PDF, árvore de cifras (pasta, Drive, cifras enviadas), abas, playlist do Spotify, busca automática da música, velocidade, loop A–B, visualizador (zoom, giro, páginas, miniaturas), marcas, Roteiro da partitura, atalhos de teclado, modo estudo, tela acesa enquanto toca, ajuda no canto, laço de rolagem `frame()`, colunas ajustáveis, boas-vindas e volta do login do Spotify |
 | `js/instalar.js` | registra o `sw.js` (e manda para ele a lista dos arquivos já carregados, para a primeira visita já ficar guardada) e mostra o convite para instalar no celular/tablet (`#instalar`) |
 | `js/util.js` | utilidades sem estado: `$` (getElementById), `fmt` (ms → m:ss), `esc` (HTML), `store` (localStorage que não quebra em modo privado), `stem`, `byName`, `trackId` |
-| `js/nomes.js` | funções puras sobre nomes: busca sem acento da árvore (`fold`, `hiName`), limpeza de nomes de arquivo (`tidyName`, `clean`), pareamento cifra ↔ música (`nameScore`, `bestMatch`, `findSheetIn`), YouTube (`ytIdOf`, `ytParse`, `isoMs`) |
+| `js/nomes.js` | funções puras sobre nomes: tipos de arquivo da árvore (`isPdf`, `isTab`, `isCifra`, `tipoDe`, `semExt`), busca sem acento da árvore (`fold`, `hiName`), limpeza de nomes de arquivo (`tidyName`, `clean`), pareamento cifra ↔ música (`nameScore`, `bestMatch`, `findSheetIn`), YouTube (`ytIdOf`, `ytParse`, `isoMs`) |
+| `js/tab.js` | tabs do Guitar Pro (3 a 8) e MusicXML: carrega o alphaTab, desenha tab e partitura no `#view`, barra `#tabbar` (tocar/parar, tempo, faixa, zoom, baixar), memória da faixa e do zoom; estado próprio `T` |
 | `js/memoria.js` | funções puras da memória por cifra (`lembrar`, `guardar`, `guardarMusica`, `musicaDaAba`, `esquecer`, `resumo`) |
 | `js/youtube.js` | aba YouTube: IFrame Player API, busca pela Data API (com cache), detecção de anúncio, volume |
 | `js/spotify-premium.js` | aba Spotify Premium: login PKCE, renovação do token, Web Playback SDK, volume, busca de faixas |
 | `js/spotify-link.js` | aba Link Spotify: player embutido (iFrame API do Spotify, prévia de 30 s, sem login) |
 | `js/audio.js` | aba Áudio (MP3): arquivo de áudio, medição de BPM do áudio, BPM público do Deezer, pasta de músicas pareada com as cifras |
-| `js/drive.js` | Google Drive: login (Google Identity Services), escolher pasta, listar PDFs recursivamente, baixar a cifra |
+| `js/drive.js` | Google Drive: login (Google Identity Services), escolher pasta, listar PDFs e tabs recursivamente, baixar a cifra |
 | `js/partitura.js` | leitura do PDF: linhas de texto, OCR de páginas escaneadas (Tesseract), pautas e barras de compasso lidas da imagem, fórmula de compasso e andamento escritos, modelo da partitura com ritornelos/casas/D.C./D.S./Coda/Fine |
 | `js/letra.js` | letra sincronizada (LRCLIB) e alinhamento das linhas da letra com as linhas do PDF |
 | `js/tempo.js` | mapas tempo → posição (`timeMap`, `scoreMap`), BPM e fórmula de compasso (digitados, escritos, medidos ou do Deezer), botão "Toque" |
@@ -95,7 +96,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 - **Imports circulares de propósito.** Os módulos importam estado e funções do `app.js`, e o `app.js`
   importa deles. Funciona porque nada é usado no momento do import: cada módulo de aba exporta uma função
   `iniciar…()` com o código que roda ao carregar a página, e o `app.js` a chama no mesmo ponto em que esse
-  código ficava antes (ordem de inicialização: `iniciarDrive` → abas → `iniciarSpotifyLink` →
+  código ficava antes (ordem de inicialização: `iniciarDrive` → `iniciarTab` → abas → `iniciarSpotifyLink` →
   `iniciarSpotifyPremium` → `iniciarAudio` → `iniciarYouTube` → `iniciarTempo`).
 - **Escrita em variável de outro módulo.** Um `import` não pode ser reatribuído, então o dono exporta um
   setter: `setCurPath`, `setPlSkipFind`, `setFollow`, `setPopId` (app.js), `setPendingAuto`
@@ -121,6 +122,10 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `bpm`, `sig` | BPM e fórmula de compasso digitados pelo usuário (0/'' = automático) |
 | `ver` | contador de versão: sobe sempre que algo que muda os modelos muda (texto lido, pautas, marcas, edições, letra) |
 | `score`/`scoreVer`, `line`/`lineVer` | cache de `scoreModel()` e `lineModel()`; são recalculados só quando `ver` muda |
+
+Com uma **tab** aberta (Guitar Pro/MusicXML), `S` fica `null`: tudo o que lê o PDF (páginas, marcas, Roteiro,
+rolagem, modo estudo) não vale para ela. A tab tem o seu próprio estado, `T` em `js/tab.js`
+(`{ name, file, api, score, el, faixa }`).
 
 **Posição na cifra (`pf`)**: número da página (0, 1, …) mais a fração da altura dela. Não muda com zoom
 nem com a largura da tela; `pxOf(pf)` converte para pixels.
@@ -161,9 +166,13 @@ cur().meta()     // { title, artist } da música
 
 ### Árvore de cifras
 
+- Tipos: PDF e tabs (`.gp`, `.gp3`, `.gp4`, `.gp5`, `.gpx`, `.musicxml`, `.mxl`, `.xml`), decididos pelo nome
+  (`isCifra`/`isTab` em `nomes.js`). Cada linha tem um ícone: folha para PDF, linhas de tablatura verdes para tab
+  (`button.f.tab`). Busca, lixeira, "Enviadas pelo app" e o salvamento para o login do Spotify valem igual para os dois;
+  ao recriar um arquivo guardado, o tipo vem de `tipoDe(nome)`.
 - Origem: pasta do aparelho (`#dirInput` ou arrastar), Google Drive (`drive.js`) ou as cifras enviadas
   pelo app (pasta virtual "Enviadas pelo app", guardadas no IndexedDB, store `up`).
-- **PDF avulso** (solto em "Solte aqui o PDF da cifra", aberto por "Abrir PDF" ou enviado pelo convite da
+- **PDF ou tab avulsa** (solta em "Solte aqui o PDF da cifra", aberta por "Abrir arquivo" ou enviada pelo convite da
   playlist) passa por `guardarNaArvore(file)`: entra em "Enviadas pelo app", fica guardado no store `up` e
   continua na árvore depois de recarregar ou fechar o app, junto de qualquer pasta aberta. Um PDF com o
   mesmo nome substitui o anterior (não duplica). A pasta da cifra aberta (`curPath`) já aparece aberta.
@@ -184,6 +193,21 @@ cur().meta()     // { title, artist } da música
   pelo app e quando nenhuma outra cifra da árvore tem o mesmo nome (a memória é pelo nome).
   Se a cifra excluída é a que está aberta, `fecharCifra()` para a música dela, sai do modo estudo e
   volta o `#view` para a tela inicial ("Solte aqui o PDF da cifra", guardada em `VIEW0`).
+
+### Tabs do Guitar Pro e MusicXML (`js/tab.js`)
+
+1. `openPdf(file)` vê que é tab (`isTab`) e chama `abrirTabAqui`: solta o PDF que estava aberto (`soltarPdf`),
+   sobe o `openTok` e chama `abrirTab(file, tok, atual)`. A música da coluna da direita não muda e não há busca
+   automática (a ligação com YouTube/Spotify/MP3 fica para a etapa 2).
+2. `abrirTab` carrega o alphaTab do jsDelivr (uma vez), lê o arquivo com `ScoreLoader.loadScoreFromBytes`
+   (arquivo estragado vira o aviso "Não deu para abrir a tablatura"), cria o `AlphaTabApi` dentro de
+   `.tabsheet` e desenha só a faixa escolhida. O som é o do próprio arquivo, pelo sintetizador do alphaTab
+   (soundfont `sonivox.sf2`), com cursor nas notas, compasso destacado e clique na nota para pular até ela.
+3. Barra `#tabbar` (mesmo estilo da barra do PDF): tocar/pausar (`#tabPlay`, também Espaço com o foco na tab),
+   parar (`#tabStop`), tempo, faixa (`#tabTrack`), zoom (`#tabZoomOut`/`#tabZoomIn`, de 50% a 200%) e baixar.
+4. A faixa (`faixa: { i, nome }`) e o zoom ficam na memória por cifra (`ce_cifra:`); a faixa volta pelo nome, ou pela
+   posição se o nome mudou.
+5. Abrir outra cifra, ou excluir a tab aberta, chama `fecharTab()`, que para o som e destrói o alphaTab.
 
 ### Playlist do Spotify
 
@@ -220,6 +244,8 @@ letras, continua indo direto para a internet). Regras, pensadas para **nunca mos
   tiver, porque o conteúdo de um endereço versionado nunca muda. Uma página nova pede `?v=` novo, que vem da
   rede; as versões antigas do mesmo arquivo são apagadas do cache ao guardar a nova.
 - **pdf.js** (cdnjs, versão fixa no endereço): guardado já na instalação, para abrir PDFs do aparelho sem internet.
+- **alphaTab** (jsDelivr, versão fixa no endereço): guardado na primeira tab aberta (programa, fonte das notas e
+  som); depois disso as tabs do aparelho abrem e tocam sem internet. Pedido em modo CORS para poder ser guardado.
 - **Outros arquivos do site** (ícones, cifra de exemplo, js/css sem `?v=` ao rodar localmente): rede
   primeiro, cache sem internet. Pedidos em pedaços (`Range`, o áudio) não passam pelo cache.
 
@@ -312,7 +338,7 @@ cifra (`<prefixo><nome do PDF>`).
 
 | Prefixo | Valor |
 | --- | --- |
-| `ce_cifra:` | memória por cifra (`memoria.js`): `{ musicas: { yt, prem, link, file }, rate, zoom, rot, lp }` |
+| `ce_cifra:` | memória por cifra (`memoria.js`): `{ musicas: { yt, prem, link, file }, rate, zoom, rot, lp, faixa }` (nas tabs: `zoom` em % e `faixa: { i, nome }`) |
 | `ce_marks:` | marcas de sincronia (`S.marks`) |
 | `ce_score:` | Roteiro da partitura (`S.edits`) |
 | `ce_lscore:` | Roteiro da letra (`S.ledits`) |
@@ -327,9 +353,9 @@ Uma chave nova por cifra que deve ser apagada por "Esquecer" entra em `CHAVES` (
 | --- | --- |
 | sessionStorage `ce_ver` | `code_verifier` do login PKCE do Spotify, durante o redirecionamento |
 | sessionStorage `ce_gtok` | token do Google Drive (dura ~1 h; some ao fechar a aba) |
-| IndexedDB `cifra-expert` (v2), store `up` | PDFs avulsos (soltos na tela, "Abrir PDF" ou enviados pela playlist), pasta "Enviadas pelo app" (`{ name, blob, at }`) |
+| IndexedDB `cifra-expert` (v2), store `up` | PDFs e tabs avulsos (soltos na tela, "Abrir arquivo" ou enviados pela playlist), pasta "Enviadas pelo app" (`{ name, blob, at }`) |
 | IndexedDB `cifra-expert` (v2), store `tree` | a árvore de cifras guardada (chave `cur`), ver [Árvore de cifras](#árvore-de-cifras) |
-| Cache Storage `cifra-expert-<n>` | arquivos do app e pdf.js guardados pelo service worker, ver [App instalável](#app-instalável-pwa) |
+| Cache Storage `cifra-expert-<n>` | arquivos do app, pdf.js e alphaTab guardados pelo service worker, ver [App instalável](#app-instalável-pwa) |
 
 ## Serviços externos
 
@@ -337,6 +363,7 @@ Uma chave nova por cifra que deve ser apagada por "Esquecer" entra em `CHAVES` (
 | --- | --- | --- |
 | pdf.js 3.11.174 (cdnjs) | ler e desenhar o PDF (também guardado pelo service worker para uso sem internet) | `pdfjs()` em `app.js`, `sw.js` |
 | Tesseract.js 5 (jsDelivr) | OCR de cifras escaneadas | `partitura.js` |
+| alphaTab 1.9.0 (jsDelivr, licença MPL-2.0) | ler, desenhar e tocar tabs do Guitar Pro e MusicXML; fonte das notas (Bravura) e soundfont vêm do mesmo endereço, e o service worker guarda tudo para uso sem internet | `tab.js`, `sw.js` |
 | YouTube IFrame API + Data API v3 | tocar e buscar vídeos (chave `APP_YT_KEY`, restrita ao domínio do site) | `youtube.js` |
 | Spotify Web API, Web Playback SDK, login PKCE | aba Premium e playlists (ID `APP_SPOTIFY_CID`) | `spotify-premium.js`, playlist em `app.js` |
 | Spotify iFrame API | aba Link Spotify | `spotify-link.js` |
@@ -351,8 +378,8 @@ o usuário pode trocar pelos seus em "Usar meu próprio…".
 ## Testes e publicação
 
 - `npm run test:unit`: testes de Node em `tests/unit/` para as funções puras (`nomes.js`, `memoria.js`).
-- `npm run test:e2e`: Playwright em `tests/*.spec.mjs`, sem internet: `tests/fixtures.mjs` troca pdf.js
-  pelo pacote npm e simula YouTube, Spotify, Google, Deezer e LRCLIB.
+- `npm run test:e2e`: Playwright em `tests/*.spec.mjs`, sem internet: `tests/fixtures.mjs` troca pdf.js e alphaTab
+  pelos pacotes npm e simula YouTube, Spotify, Google, Deezer e LRCLIB.
 - O que cada arquivo de teste cobre está em `tests/LEIA-ME.md`.
 - O workflow `.github/workflows/testes-e-publicacao.yml` roda tudo em cada push e PR; na `main`, só
   publica no GitHub Pages se os testes passarem. Na publicação ele acrescenta `?v=<commit>` aos caminhos de

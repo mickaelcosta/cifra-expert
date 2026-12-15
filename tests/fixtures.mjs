@@ -1,13 +1,23 @@
 // Ambiente controlado para os testes: nada sai para a internet.
-// - pdf.js (cdnjs) vem do pacote npm pdfjs-dist, mesma versão do app
+// - pdf.js (cdnjs) vem do pacote npm pdfjs-dist, mesma versão do app; o alphaTab (jsDelivr), do pacote @coderline/alphatab
 // - YouTube, Spotify, Google, Deezer e LRCLIB são trocados por versões falsas ou bloqueados
 import { test as base, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const pdfBuild = name => require.resolve('pdfjs-dist/build/' + name);
+/* alphaTab (tabs do Guitar Pro/MusicXML, js/tab.js): o endereço do jsDelivr vira a pasta dist do pacote npm de mesma versão.
+   CORS liberado como no jsDelivr, porque o som (AudioWorklet) e a fonte das notas exigem. */
+const AT_CDN = 'https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.9.0/dist/';
+const AT_DIST = path.join(path.dirname(require.resolve('@coderline/alphatab')));
+const AT_TIPOS = { js: 'text/javascript', mjs: 'text/javascript', woff2: 'font/woff2', woff: 'font/woff', otf: 'font/otf', sf2: 'application/octet-stream', sf3: 'application/octet-stream' };
 const js = body => ({ status: 200, contentType: 'text/javascript', body });
+const alphaTabLocal = route => {
+  const arq = path.join(AT_DIST, new URL(route.request().url()).pathname.slice(new URL(AT_CDN).pathname.length));
+  return readFile(arq).then(body => route.fulfill({ status: 200, body, headers: { 'content-type': AT_TIPOS[arq.split('.').pop()] || 'application/octet-stream', 'access-control-allow-origin': '*' } }), () => route.fulfill({ status: 404, body: '' }));
+};
 
 /* YouTube IFrame API falsa: um "vídeo" de 3 minutos cujo relógio anda com o tempo real */
 const FAKE_YT = `
@@ -54,10 +64,22 @@ export const test = base.extend({
   page: async ({ page, storage, convite }, use) => {
     if (!convite) await page.addInitScript(() => { try { localStorage.setItem('ce_instalar', 'ok'); } catch {} });
     const [pdfJs, pdfWorker] = await Promise.all([readFile(pdfBuild('pdf.min.js'), 'utf8'), readFile(pdfBuild('pdf.worker.min.js'), 'utf8')]);
+    /* no contexto, e não só na página: o alphaTab busca arquivos também de dentro dos workers dele */
+    await page.context().route(u => u.href.startsWith(AT_CDN), alphaTabLocal);
+    /* o som da tab roda num AudioWorklet, e o Playwright não intercepta o pedido do worklet: aqui ele é buscado
+       pela página (que passa pelas rotas) e entregue ao worklet como blob */
+    await page.addInitScript(cdn => {
+      const orig = window.AudioWorklet?.prototype.addModule;
+      if (orig) AudioWorklet.prototype.addModule = async function (url, o) {
+        if (String(url).startsWith(cdn)) url = URL.createObjectURL(new Blob([await (await fetch(url)).text()], { type: 'text/javascript' }));
+        return orig.call(this, url, o);
+      };
+    }, AT_CDN);
     await page.route(u => !/^http:\/\/localhost[:/]/.test(u.href), route => {
       const url = route.request().url();
       if (url.includes('/pdf.js/3.11.174/pdf.min.js')) return route.fulfill(js(pdfJs));
       if (url.includes('/pdf.js/3.11.174/pdf.worker.min.js')) return route.fulfill(js(pdfWorker));
+      if (url.startsWith(AT_CDN)) return alphaTabLocal(route);
       if (url.startsWith('https://www.youtube.com/iframe_api')) return route.fulfill(js(FAKE_YT + `window.__ytTitles = ${JSON.stringify(Object.fromEntries(YT_RESULTS.items.map(i => [i.id.videoId, i.snippet.title])))};`));
       if (url.startsWith('https://www.googleapis.com/youtube/v3/search')) return route.fulfill({ json: YT_RESULTS });
       if (url.startsWith('https://www.googleapis.com/youtube/v3/videos')) return route.fulfill({ json: { items: YT_RESULTS.items.map(i => ({ id: i.id.videoId, contentDetails: { duration: 'PT3M' } })) } });
@@ -107,6 +129,9 @@ export async function enviarPasta(page, inputId, arquivos) {
 
 export const PDF = new URL('../demo/chorinho-de-boas-vindas.pdf', import.meta.url);
 export const MP3 = new URL('../demo/chorinho-de-boas-vindas.mp3', import.meta.url);
+/* tabs de teste (tests/tabs/gerar.mjs): Guitar Pro com duas faixas (Cavaquinho e Baixo) e MusicXML com uma (Flauta) */
+export const GP = new URL('./tabs/exemplo.gp', import.meta.url);
+export const MUSICXML = new URL('./tabs/exemplo.musicxml', import.meta.url);
 
 /* controla o <audio> da aba Áudio (MP3) direto, como se a pessoa mexesse no player */
 export const audio = {

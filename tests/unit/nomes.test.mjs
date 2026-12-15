@@ -1,7 +1,7 @@
 // Testes unitários do pareamento por nome (js/nomes.js). Rodam no Node, sem navegador: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fold, hiName, tidyName, segCounts, nameScore, bestMatch, findSheetIn, clean, ytIdOf, isoMs, ytParse, norm, toks } from '../../js/nomes.js';
+import { fold, hiName, tidyName, segCounts, nameScore, bestMatch, findSheetIn, clean, ytIdOf, isoMs, ytParse, norm, toks, isPdf, isTab, isCifra, tipoDe, semExt } from '../../js/nomes.js';
 
 test('fold/norm: sem acento, sem maiúsculas, sem pontuação', () => {
   assert.equal(fold('Coração-Já'), 'coracao ja');
@@ -58,4 +58,22 @@ test('YouTube: id do vídeo, duração e "Artista - Música"', () => {
   assert.equal(isoMs('PT1H2M'), 3720000);
   assert.deepEqual(ytParse('João Nogueira - Espelho (Clipe Oficial)', 'JoaoNogueiraVEVO'), { title: 'Espelho', artist: 'João Nogueira' });
   assert.deepEqual(ytParse('Espelho', 'João Nogueira - Topic'), { title: 'Espelho', artist: 'João Nogueira' });
+});
+
+test('tipos de arquivo da árvore: PDF, tabs do Guitar Pro e MusicXML', () => {
+  for (const n of ['a.gp', 'b.GP5', 'c.gp4', 'd.gp3', 'e.gpx', 'f.musicxml', 'g.mxl', 'h.xml']) {
+    assert.ok(isTab({ name: n }), n);
+    assert.ok(isCifra({ name: n }), n);
+    assert.ok(!isPdf({ name: n, type: 'application/pdf' }), n + ' com tipo de PDF errado continua tab');
+  }
+  assert.ok(isPdf({ name: 'Carinhoso.pdf' }));
+  assert.ok(isPdf({ name: 'sem extensão', type: 'application/pdf' }));
+  assert.ok(!isCifra({ name: 'leia-me.txt' }));
+  assert.ok(!isCifra({ name: 'música.mp3', type: 'audio/mpeg' }));
+  assert.equal(tipoDe('x.pdf'), 'application/pdf');
+  assert.equal(tipoDe('x.gp5'), 'application/octet-stream');
+  assert.equal(semExt('Carinhoso - Pixinguinha.gp5'), 'Carinhoso - Pixinguinha');
+  assert.equal(semExt('Choro.musicxml'), 'Choro');
+  assert.equal(semExt('Cifra.PDF'), 'Cifra');
+  assert.equal(semExt('Sem.mp3'), 'Sem.mp3');
 });

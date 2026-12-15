@@ -2,6 +2,20 @@
 // Funções puras (sem DOM): dá para testar direto no Node (tests/unit).
 import { esc } from './util.js';
 
+/* ---------- Tipos de arquivo da árvore ----------
+   Além do PDF, a árvore aceita tablaturas e partituras que o app desenha sozinho (js/tab.js, com o alphaTab):
+   Guitar Pro 3 a 8 (.gp3/.gp4/.gp5/.gpx/.gp) e MusicXML (.musicxml, .xml e o compactado .mxl).
+   O tipo é decidido pelo nome, porque os navegadores e o Drive não conhecem o tipo desses arquivos. */
+const TAB_EXT = /\.(gp|gp3|gp4|gp5|gpx|musicxml|mxl|xml)$/i;
+export const isTab = f => TAB_EXT.test(f?.name || '');
+/* um .gp guardado com o tipo errado (ex.: de uma versão antiga) não vira PDF */
+export const isPdf = f => /\.pdf$/i.test(f?.name || '') || f?.type === 'application/pdf' && !isTab(f);
+export const isCifra = f => isPdf(f) || isTab(f);
+/* tipo para recriar o arquivo a partir do nome (IndexedDB, Drive) */
+export const tipoDe = nome => /\.pdf$/i.test(nome) ? 'application/pdf' : TAB_EXT.test(nome) ? 'application/octet-stream' : '';
+/* nome sem a extensão de cifra, para mostrar e para comparar */
+export const semExt = nome => String(nome).replace(/\.(pdf|gp|gp3|gp4|gp5|gpx|musicxml|mxl|xml)$/i, '');
+
 /* busca na árvore: sem acento, sem maiúsculas e sem pontuação; todas as palavras precisam aparecer (no nome ou nas pastas), em qualquer ordem; palavras de 1 ou 2 letras ("C", "ca") só valem no começo de uma palavra */
 export const foldCh = c => c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, ' ').charAt(0) || ' ';
 export const fold = s => [...s].map(foldCh).join('');
@@ -64,7 +78,7 @@ export function findSheetIn(list, title, artist) {
   if (!tt.length) return null;
   let best = null, bs = 0;
   for (const it of list) {
-    const name = it.path.split('/').pop().replace(/\.pdf$/i, ''), w = new Set(plToks(name));
+    const name = semExt(it.path.split('/').pop()), w = new Set(plToks(name));
     if (!tt.every(x => w.has(x))) continue;
     const extra = [...w].filter(x => !tt.includes(x) && !ta.includes(x) && !/^(cifra|club|cifras|partitura|tom|de|do|da)$/.test(x)).length;
     const sc = 10 + ta.filter(x => w.has(x)).length * 3 - extra * 0.5;

@@ -7,7 +7,7 @@ O mapa dos módulos, o estado compartilhado, os fluxos e o que fica guardado no 
 
 ## Testes
 
-Os testes de ponta a ponta usam o Playwright num Chromium e não acessam a internet: o pdf.js vem do pacote npm `pdfjs-dist` (mesma versão do app) e
+Os testes de ponta a ponta usam o Playwright num Chromium e não acessam a internet: o pdf.js vem do pacote npm `pdfjs-dist` e o alphaTab do `@coderline/alphatab` (mesmas versões do app) e
 YouTube, Spotify, Google, Deezer e LRCLIB são trocados por versões falsas ou bloqueados
 (veja `fixtures.mjs`).
 
@@ -33,9 +33,13 @@ npm start                         # abre o app em http://localhost:4173/
 | `estudo.spec.mjs` | modo estudo, atalhos de teclado do player e tela acesa enquanto a música toca |
 | `instalar.spec.mjs` | convite para instalar no celular/tablet: texto do iPhone e do Android, botão Instalar, “Agora não”, espera as boas-vindas |
 | `pwa.spec.mjs` | app instalável: manifesto e ícones, abrir e ler um PDF sem internet, versão nova aparece na hora (o único com o service worker ligado) |
+| `tabs.spec.mjs` | tabs do Guitar Pro e MusicXML: abrir por “Abrir arquivo”, pela pasta e arrastando, ícone na árvore, faixas, som do próprio arquivo, faixa e zoom lembrados, trocar entre PDF e tab, excluir a tab aberta, arquivo estragado. As tabs de teste ficam em `tests/tabs/` (geradas por `node tests/tabs/gerar.mjs`) |
 | `memoria.spec.mjs` | a cifra reabre do jeito que ficou (velocidade, zoom, giro, A–B, vídeo do YouTube) e “Esquecer” |
-| `unit/nomes.test.mjs` | pareamento por nome, busca sem acento, links e títulos do YouTube |
+| `unit/nomes.test.mjs` | pareamento por nome, busca sem acento, links e títulos do YouTube, tipos de arquivo da árvore (PDF/tab) |
 | `unit/memoria.test.mjs` | memória por cifra: guardar, esquecer, resumo do que está guardado |
 
 No GitHub, o workflow `.github/workflows/testes-e-publicacao.yml` roda tudo a cada push e em cada PR.
 Na `main`, o site só é publicado no GitHub Pages se os testes passarem.
+
+O som das tabs roda num AudioWorklet, que o Playwright não intercepta: `fixtures.mjs` troca o `addModule` do
+worklet por uma versão que busca o arquivo pela página (que passa pelas rotas) e o entrega como blob.
