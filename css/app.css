@@ -124,6 +124,8 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .go{background:var(--acc);color:#000}
 .ghost{background:transparent;color:var(--sideink);border:1px solid #444}
 .res{display:grid;gap:4px;list-style:none;margin:0;padding:0}
+/* sem isto o display:grid acima vence o atributo hidden e "Esconder lista" não esconde as playlists */
+.res[hidden]{display:none}
 .pl{margin-top:16px;padding-top:12px;border-top:1px solid #ffffff22}
 .pl .hint{margin:6px 0}
 #plList{max-height:340px;overflow:auto;overscroll-behavior:contain}

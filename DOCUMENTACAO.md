@@ -191,6 +191,7 @@ Com o Premium conectado, "Escolher playlist" toca uma playlist sua; a cada troca
 (`plTrack`) o app procura a cifra na árvore (`findSheet`) e abre. Música sem cifra mostra o convite
 "Faça o upload da cifra" (`plNeed`); o PDF enviado é renomeado para "Música - Artista.pdf" se o nome não
 lembrar a música, e fica guardado no IndexedDB.
+O mesmo botão vira "Esconder lista" enquanto a lista está aberta e a esconde de novo.
 
 ### Memória por cifra
 
@@ -372,6 +373,8 @@ o usuário pode trocar pelos seus em "Usar meu próprio…".
 - Trabalho assíncrono que depende da cifra aberta guarda o `tok` (ou o próprio `S`) e confere antes de
   escrever, porque o usuário pode abrir outra cifra no meio.
 - Tudo o que for guardado por cifra usa o nome do arquivo como chave, igual às chaves que já existem.
+- Elemento que o JS esconde com o atributo `hidden` e que tem `display` no CSS precisa de uma regra
+  `[hidden]{display:none}` (ex.: `.res[hidden]`), senão o `display` do CSS vence e ele continua na tela.
 
 ## Como manter esta documentação
 
