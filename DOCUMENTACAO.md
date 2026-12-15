@@ -31,7 +31,7 @@ O Cifra Expert roda no navegador e serve para estudar cifras e partituras com a 
 você abre o PDF da cifra (ou uma tab do Guitar Pro/MusicXML, que o app desenha e toca), o app acha a música (YouTube, Spotify ou um MP3 seu) e a cifra rola sozinha no
 ritmo da gravação. Por cima disso há loop A–B, velocidade reduzida, marcas de sincronia, Roteiro
 (ordem de execução com ritornelos e repetições), modo estudo, playlist do Spotify que abre a cifra de cada
-música e uma memória por cifra que reabre tudo do jeito que você deixou.
+música, uma memória por cifra que reabre tudo do jeito que você deixou e um afinador pelo microfone.
 
 Não há servidor nem build: são arquivos estáticos (HTML, CSS e módulos ES) publicados no GitHub Pages
 em https://mickaelcosta.github.io/cifra-expert/. Tudo o que o usuário faz fica no próprio navegador
@@ -80,6 +80,8 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/util.js` | utilidades sem estado: `$` (getElementById), `fmt` (ms → m:ss), `esc` (HTML), `store` (localStorage que não quebra em modo privado), `stem`, `byName`, `trackId` |
 | `js/nomes.js` | funções puras sobre nomes: tipos de arquivo da árvore (`isPdf`, `isTab`, `isCifra`, `tipoDe`, `semExt`), busca sem acento da árvore (`fold`, `hiName`), limpeza de nomes de arquivo (`tidyName`, `clean`), pareamento cifra ↔ música (`nameScore`, `bestMatch`, `findSheetIn`), YouTube (`ytIdOf`, `ytParse`, `isoMs`) |
 | `js/tab.js` | tabs do Guitar Pro (3 a 8) e MusicXML: carrega o alphaTab, desenha tab e partitura no `#view`, barra `#tabbar` (tocar/parar, tempo, faixa, zoom, som do arquivo ou "Com a música", velocidade, metrônomo, trecho repetido, marcas de sincronia, baixar), memória por cifra; estado próprio `T` |
+| `js/afinador.js` | afinador pelo microfone (`#afin`, botão `#afBtn` no cabeçalho): microfone, laço de leitura, agulha, cordas, preferências em `ce_afin` |
+| `js/afinacao.js` | funções puras do afinador: afinações dos instrumentos (`AFINACOES`), nome da nota e cents (`notaDe`), corda mais perto (`cordaPerto`), detecção da frequência (`detectar`, método de McLeod) |
 | `js/memoria.js` | funções puras da memória por cifra (`lembrar`, `guardar`, `guardarMusica`, `musicaDaAba`, `esquecer`, `resumo`) |
 | `js/youtube.js` | aba YouTube: IFrame Player API, busca pela Data API (com cache), detecção de anúncio, volume |
 | `js/spotify-premium.js` | aba Spotify Premium: login PKCE, renovação do token, Web Playback SDK, volume, busca de faixas |
@@ -97,11 +99,11 @@ registra o service worker (fica separado para a instalação e as atualizações
   importa deles. Funciona porque nada é usado no momento do import: cada módulo de aba exporta uma função
   `iniciar…()` com o código que roda ao carregar a página, e o `app.js` a chama no mesmo ponto em que esse
   código ficava antes (ordem de inicialização: `iniciarDrive` → `iniciarTab` → abas → `iniciarSpotifyLink` →
-  `iniciarSpotifyPremium` → `iniciarAudio` → `iniciarYouTube` → `iniciarTempo`).
+  `iniciarSpotifyPremium` → `iniciarAudio` → `iniciarYouTube` → `iniciarTempo` → `iniciarAfinador`).
 - **Escrita em variável de outro módulo.** Um `import` não pode ser reatribuído, então o dono exporta um
   setter: `setCurPath`, `setPlSkipFind`, `setFollow`, `setPopId` (app.js), `setPendingAuto`
   (spotify-premium.js), `setGFolder` (drive.js).
-- **Funções puras** (`nomes.js`, `memoria.js`) não tocam no DOM e recebem o `store` como parâmetro
+- **Funções puras** (`nomes.js`, `memoria.js`, `afinacao.js`) não tocam no DOM e recebem o `store` como parâmetro
   opcional, para os testes unitários passarem um armazenamento falso.
 
 ## Estado compartilhado
@@ -276,6 +278,22 @@ Nos testes o convite fica desligado (`convite: false` em `fixtures.mjs`, porque 
 toque e ele cobriria botões), menos em `tests/instalar.spec.mjs`. O service worker também é bloqueado (`serviceWorkers: 'block'` em `playwright.config.mjs`), menos em
 `tests/pwa.spec.mjs`, porque o que ele busca não passa pelas rotas falsas da página.
 
+### Afinador pelo microfone (`js/afinador.js`)
+
+1. O botão "Afinador" (`#afBtn`, diapasão no cabeçalho; no celular só o ícone) abre o diálogo `#afin` e pausa a
+   música ou a tab que estiver tocando (o som da caixa confundiria o afinador).
+2. Só então pede o microfone (`getUserMedia`, sem cancelamento de eco, redução de ruído e ganho automático, que
+   distorcem a nota). O `AudioContext` nasce dentro do clique, porque o Safari do iPhone exige um gesto.
+3. Um `AnalyserNode` (4096 amostras) é lido ~20 vezes por segundo; `detectar()` (`afinacao.js`) acha a frequência
+   pela autocorrelação normalizada (McLeod) e a tela usa a mediana das últimas 5 leituras.
+4. Instrumentos (`AFINACOES`): violão, violão 7 cordas (Dó grave), cavaquinho (D G B D), bandolim (G D A E) e
+   "Qualquer nota" (cromático). A corda-alvo é a mais perto em cents; tocar num botão de corda trava nela
+   (tocar de novo volta ao automático). Até ±5 cents conta como afinada (botão fica verde na sessão).
+   Mensagens: "baixa, aperte um pouco", "alta, afrouxe um pouco" (passou de 50 cents: "bem mais").
+5. "Lá 440 Hz" muda o Lá de referência (430 a 450). Instrumento e Lá ficam em `ce_afin`.
+6. Fechar (×, Esc ou toque no fundo) para as trilhas do microfone e fecha o `AudioContext`; com o app em segundo
+   plano o microfone também é solto e volta sozinho ao voltar.
+
 ### Tela acesa enquanto a música toca
 
 Com cifra aberta e música tocando, o `app.js` pede o Wake Lock da tela (`navigator.wakeLock`) e solta na
@@ -347,6 +365,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_tok` | token do Spotify Premium: `{ a: access, r: refresh, x: expira em }` |
 | `ce_cid`, `ce_gcid`, `ce_ytkey` | IDs/chave próprios do usuário ("Usar meu próprio…"); sem eles valem os do app |
 | `ce_gdir` | pasta do Google Drive escolhida (`{ id, name }`) |
+| `ce_afin` | afinador: `{ inst, la }` (instrumento escolhido e Lá de referência em Hz) |
 | `ce_ocultas` | caminhos (`Pasta/Sub/arquivo.pdf`) das cifras da pasta ou do Drive tiradas da árvore, ver [Árvore de cifras](#árvore-de-cifras) |
 | `ce_ytq:<busca>` | cache das buscas no YouTube (a Data API tem cota diária) |
 
@@ -393,7 +412,7 @@ o usuário pode trocar pelos seus em "Usar meu próprio…".
 
 ## Testes e publicação
 
-- `npm run test:unit`: testes de Node em `tests/unit/` para as funções puras (`nomes.js`, `memoria.js`).
+- `npm run test:unit`: testes de Node em `tests/unit/` para as funções puras (`nomes.js`, `memoria.js`, `afinacao.js`).
 - `npm run test:e2e`: Playwright em `tests/*.spec.mjs`, sem internet: `tests/fixtures.mjs` troca pdf.js e alphaTab
   pelos pacotes npm e simula YouTube, Spotify, Google, Deezer e LRCLIB.
 - O que cada arquivo de teste cobre está em `tests/LEIA-ME.md`.

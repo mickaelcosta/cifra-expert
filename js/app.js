@@ -14,6 +14,7 @@ import { lyrCheck } from './letra.js';
 import { readRows, findStaves, orderText } from './partitura.js';
 import { gTok, gExp, gFolder, setGFolder, driveSrc, driveOpen, driveStart, iniciarDrive } from './drive.js';
 import { abrirTab, fecharTab, iniciarTab, T, tabTocando, tabPlayPause, tabZoom } from './tab.js';
+import { iniciarAfinador } from './afinador.js';
 
 
 /* ---------- PDF ---------- */
@@ -974,6 +975,7 @@ new ResizeObserver(() => {
 }).observe($('view'));
 
 iniciarTempo();
+iniciarAfinador();
 /* ---------- Marcas de correção ----------
    Marca = "neste tempo (t, em ms) a música está aqui". Três tipos, conforme o modelo da cifra:
    { t, pf } posição na cifra; { t, li } linha do Roteiro da letra; { t, mi } id de compasso da partitura.
