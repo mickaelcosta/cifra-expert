@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 4173;
 export default defineConfig({
   testDir: 'tests',
+  testMatch: '*.spec.mjs', /* tests/unit roda no Node (npm run test:unit) */
   timeout: 60_000,
   expect: { timeout: 15_000 },
   fullyParallel: true,

@@ -1,10 +1,12 @@
 {
   "name": "cifra-expert",
   "private": true,
-  "description": "Cifra Expert: testes de ponta a ponta (o app em si não precisa de build)",
+  "description": "Cifra Expert: o app são arquivos estáticos (sem build); aqui ficam só as ferramentas de teste",
   "scripts": {
     "start": "node tests/server.mjs",
-    "test": "playwright test"
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test tests/unit/*.test.mjs",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

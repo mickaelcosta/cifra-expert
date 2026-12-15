@@ -1,6 +1,24 @@
-# Testes de ponta a ponta
+# Desenvolvimento e testes
 
-O app continua sendo só arquivos estáticos (sem build). Os testes usam o Playwright num Chromium
+## Organização do código
+
+O app continua sendo só arquivos estáticos, sem build: o GitHub Pages serve exatamente o que está no repositório.
+
+| Arquivo | O que tem |
+| --- | --- |
+| `index.html` | a página (HTML) |
+| `css/app.css` | todo o estilo |
+| `js/app.js` | o app (módulo ES, carregado com `<script type="module">`) |
+| `js/util.js` | utilidades: `$`, `fmt`, `esc`, `store` (localStorage) |
+| `js/nomes.js` | nomes de música/arquivo: normalizar, buscar e parear cifra ↔ música (funções puras) |
+
+Importe sempre com aspas simples e caminho relativo (`import { x } from './nomes.js';`): na publicação, o
+workflow acrescenta `?v=<commit>` a esses caminhos para o navegador não misturar arquivos de versões diferentes.
+Por serem módulos, o app precisa de um servidor (`npm start`); abrir o `index.html` direto (file://) não funciona.
+
+## Testes
+
+Os testes de ponta a ponta usam o Playwright num Chromium. Os testes usam o Playwright num Chromium
 e não acessam a internet: o pdf.js vem do pacote npm `pdfjs-dist` (mesma versão do app) e
 YouTube, Spotify, Google, Deezer e LRCLIB são trocados por versões falsas ou bloqueados
 (veja `fixtures.mjs`).
@@ -8,7 +26,8 @@ YouTube, Spotify, Google, Deezer e LRCLIB são trocados por versões falsas ou b
 ```sh
 npm install
 npx playwright install chromium   # só na primeira vez
-npm test                          # todos os testes, em tela de computador e de tablet
+npm test                          # unitários (Node) + ponta a ponta (computador e tablet)
+npm run test:unit                 # só os unitários, em 1 segundo
 npx playwright test rolagem       # só um arquivo
 npx playwright test --ui          # modo visual, para depurar
 npm start                         # abre o app em http://localhost:4173/
@@ -21,6 +40,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `rolagem.spec.mjs` | rolagem automática, liga/desliga, BPM, “Toque”, Marcar |
 | `roteiro.spec.mjs` | compassos numerados, ordem com ritornelos e casas, ajuste à mão |
 | `estudo.spec.mjs` | modo estudo e atalhos de teclado do player |
+| `unit/nomes.test.mjs` | pareamento por nome, busca sem acento, links e títulos do YouTube |
 
 No GitHub, o workflow `.github/workflows/testes-e-publicacao.yml` roda tudo a cada push e em cada PR.
 Na `main`, o site só é publicado no GitHub Pages se os testes passarem.
