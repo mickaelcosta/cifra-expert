@@ -1,7 +1,7 @@
 // Testes unitários do afinador (js/afinacao.js): npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AFINACOES, midiDe, freqDe, notaDe, cordaPerto, detectar, mediana } from '../../js/afinacao.js';
+import { AFINACOES, midiDe, freqDe, notaDe, cordaPerto, detectar, mediana, suavizar, mola } from '../../js/afinacao.js';
 
 /* som de corda falso: nota + harmônicos (o 2º mais forte que a nota, como na corda grave do violão) + um pouco de ruído */
 function corda(freq, { taxa = 48000, n = 4096, harm = [0.6, 1, 0.5, 0.3], ruido = 0.02, amp = 0.3 } = {}) {
@@ -73,4 +73,32 @@ test('sem som ou só ruído: nada', () => {
 test('mediana', () => {
   assert.equal(mediana([3, 1, 2]), 2);
   assert.equal(mediana([4, 1, 2, 100]), 3);
+});
+
+test('suavizar: segue a nota aos poucos, ignora uma leitura solta e pula quando a corda muda', () => {
+  let e = suavizar({ f: 0, longe: 0 }, 110);
+  assert.equal(e.f, 110);
+  e = suavizar(e, 111);                                  /* +15,7 cents: anda só uma parte */
+  assert.ok(e.f > 110 && e.f < 110.5, String(e.f));
+  for (let i = 0; i < 30; i++) e = suavizar(e, 111);
+  assert.ok(Math.abs(e.f - 111) < 0.01);                 /* chega lá */
+  const antes = e.f;
+  e = suavizar(e, 222);                                  /* oitava solta: ignora */
+  assert.equal(e.f, antes);
+  e = suavizar(e, 147);                                  /* outra leitura longe e diferente: ainda espera */
+  assert.equal(e.f, antes);
+  e = suavizar(e, 147.2);                                /* duas concordam: trocou de corda */
+  assert.equal(e.f, 147.2);
+});
+
+test('mola: a agulha desliza até o alvo, passa um pouco e assenta', () => {
+  let a = { pos: 0, vel: 0 }, maior = 0;
+  const caminho = [];
+  for (let i = 0; i < 90; i++) { a = mola(a, 30, 1 / 60); caminho.push(a.pos); maior = Math.max(maior, a.pos); }
+  assert.ok(caminho[1] > 0 && caminho[1] < 5, 'começa devagar: ' + caminho[1]);   /* não salta */
+  assert.ok(maior > 30 && maior < 34, 'balanço leve: ' + maior);
+  assert.ok(Math.abs(a.pos - 30) < 0.3, 'assenta: ' + a.pos);
+  /* quadro muito lento (aba em segundo plano) não faz a agulha disparar */
+  const b = mola({ pos: 0, vel: 0 }, 30, 5);
+  assert.ok(b.pos > 0 && b.pos < 40, String(b.pos));
 });
