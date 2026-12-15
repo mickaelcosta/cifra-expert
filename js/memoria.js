@@ -1,0 +1,44 @@
+// Memória por cifra: o que você ajustou numa cifra volta sozinho quando ela é aberta de novo.
+// A chave é o nome do arquivo (o mesmo usado pelas marcas e pelo Roteiro desde o começo), então vale
+// para a mesma cifra aberta do arquivo, da pasta ou do Google Drive.
+import { store, fmt } from './util.js';
+
+const K = 'ce_cifra:';
+/* o que já era guardado por cifra, cada coisa numa chave própria (ver app.js, tempo.js e roteiro-letra.js) */
+export const CHAVES = ['ce_marks:', 'ce_score:', 'ce_lscore:', 'ce_bpm:', 'ce_sig:'];
+
+/* { musica: {aba, ...}, rate, zoom, rot, lp: [A, B] } */
+export function lembrar(nome, st = store) {
+  if (!nome) return {};
+  try { const m = JSON.parse(st.get(K + nome) || '{}'); return m && typeof m === 'object' ? m : {}; } catch { return {}; }
+}
+/* junta as mudanças ao que já está guardado; null apaga o item */
+export function guardar(nome, mud, st = store) {
+  if (!nome) return {};
+  const m = { ...lembrar(nome, st), ...mud };
+  for (const k of Object.keys(m)) if (m[k] == null) delete m[k];
+  st.set(K + nome, Object.keys(m).length ? JSON.stringify(m) : null);
+  return m;
+}
+/* apaga tudo o que foi guardado para a cifra (a leitura OCR fica: é só um atalho, não um ajuste seu) */
+export function esquecer(nome, st = store) { for (const p of [K, ...CHAVES]) st.set(p + nome, null); }
+
+const ABA = { yt: 'YouTube', prem: 'Spotify Premium', link: 'Link Spotify', file: 'Áudio (MP3)' };
+const json = (st, k, vazio) => { try { return JSON.parse(st.get(k) || vazio); } catch { return JSON.parse(vazio); } };
+/* lista, em português, do que está guardado para a cifra */
+export function resumo(nome, st = store) {
+  if (!nome) return [];
+  const m = lembrar(nome, st), out = [];
+  if (m.musica?.aba) out.push('Música: ' + ABA[m.musica.aba] + (m.musica.title ? ' · ' + m.musica.title : m.musica.nome ? ' · ' + m.musica.nome : ''));
+  const marks = json(st, 'ce_marks:' + nome, '[]');
+  if (marks.length) out.push(marks.length === 1 ? '1 marca na cifra' : marks.length + ' marcas na cifra');
+  if (Object.keys(json(st, 'ce_score:' + nome, '{}')).length) out.push('Roteiro da partitura');
+  if (Object.keys(json(st, 'ce_lscore:' + nome, '{}')).length) out.push('Roteiro da letra');
+  const bpm = +st.get('ce_bpm:' + nome), sig = st.get('ce_sig:' + nome);
+  if (bpm || sig) out.push([bpm ? bpm + ' BPM' : '', sig ? 'compasso ' + sig : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()));
+  if (m.rate && m.rate !== 1) out.push('Velocidade ' + Math.round(m.rate * 100) + '%');
+  if (m.zoom != null) out.push('Zoom ' + (m.zoom === 'width' ? 'na largura' : m.zoom === 'page' ? 'na página inteira' : m.zoom + '%'));
+  if (m.rot) out.push('Cifra girada');
+  if (Array.isArray(m.lp) && m.lp.length === 2) out.push('Trecho A–B: ' + fmt(m.lp[0]) + ' a ' + fmt(m.lp[1]));
+  return out;
+}

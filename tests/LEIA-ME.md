@@ -11,6 +11,7 @@ O app continua sendo só arquivos estáticos, sem build: o GitHub Pages serve ex
 | `js/app.js` | o núcleo: abrir PDF e árvore de cifras, abas, playlist, visualizador, marcas e Roteiro da partitura, rolagem (`frame()`), modo estudo, boas-vindas |
 | `js/util.js` | utilidades: `$`, `fmt`, `esc`, `store` (localStorage) |
 | `js/nomes.js` | nomes de música/arquivo: normalizar, buscar e parear cifra ↔ música (funções puras) |
+| `js/memoria.js` | memória por cifra (`ce_cifra:<nome do PDF>`): música, velocidade, zoom, giro, trecho A–B; `esquecer` apaga também marcas, Roteiro e BPM (funções puras) |
 | `js/youtube.js` | aba YouTube: player (IFrame API), busca (Data API), anúncios, volume |
 | `js/spotify-premium.js` | aba Spotify Premium: login PKCE, Web Playback SDK, volume, busca |
 | `js/spotify-link.js` | aba Link Spotify: player embutido (30 s sem login) |
@@ -54,7 +55,9 @@ npm start                         # abre o app em http://localhost:4173/
 | `rolagem.spec.mjs` | rolagem automática, liga/desliga, BPM, “Toque”, Marcar |
 | `roteiro.spec.mjs` | compassos numerados, ordem com ritornelos e casas, ajuste à mão |
 | `estudo.spec.mjs` | modo estudo e atalhos de teclado do player |
+| `memoria.spec.mjs` | a cifra reabre do jeito que ficou (velocidade, zoom, giro, A–B, vídeo do YouTube) e “Esquecer” |
 | `unit/nomes.test.mjs` | pareamento por nome, busca sem acento, links e títulos do YouTube |
+| `unit/memoria.test.mjs` | memória por cifra: guardar, esquecer, resumo do que está guardado |
 
 No GitHub, o workflow `.github/workflows/testes-e-publicacao.yml` roda tudo a cada push e em cada PR.
 Na `main`, o site só é publicado no GitHub Pages se os testes passarem.

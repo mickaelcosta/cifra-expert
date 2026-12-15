@@ -119,6 +119,8 @@ export async function ytEnsure() {
     }
   });
 }
+/* o vídeo guardado para a cifra (memória por cifra): carrega parado, sem gastar busca */
+export function ytAbrir(v) { yAuto = null; yWantSheet = false; $('ytInput').value = v.title || ''; ytLoad(v); $('yInfo').textContent = 'O vídeo que você usou com esta cifra. Dê play: a cifra acompanha.'; }
 /* carrega um vídeo parado (como o Spotify Premium faz ao abrir a cifra); o play é seu */
 function ytLoad(v) {
   yId = v.id; yContentDur = v.dur || 0; yHold = 0; yInAd = false;

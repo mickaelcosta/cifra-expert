@@ -1,9 +1,10 @@
 import { $, PLAY, PAUSE, fmt, store, esc, stem, byName } from './util.js';
 import { fold, hiName, tidyName, bestMatch, findSheetIn, clean, GENERIC } from './nomes.js';
-import { yP, yReady, yPlaying, yMeta, yId, yVol, yMuted, yRate, yPosNow, yPlayingNow, yDurNow, yVolSet, ytEnsure, ytAuto, yToggle, ySeek, iniciarYouTube } from './youtube.js';
-import { au, fMeta, loadAudio, aItems, aRender, audioForSheet, aPlay, iniciarAudio } from './audio.js';
-import { REDIRECT, login, tokenReq, api, VOL_ON, VOL_OFF, vol, volMuted, volSet, sdk, deviceId, pPlaying, pPos, pDur, pAt, pMeta, setPendingAuto, spCid, playUri, startSdk, render, searchTracks, iniciarSpotifyPremium } from './spotify-premium.js';
-import { eCtl, ePaused, ePos, eDur, eAt, eMeta, iniciarSpotifyLink } from './spotify-link.js';
+import { yP, yReady, yPlaying, yMeta, yId, yVol, yMuted, yRate, yPosNow, yPlayingNow, yDurNow, yVolSet, ytEnsure, ytAuto, ytAbrir, yToggle, ySeek, iniciarYouTube } from './youtube.js';
+import { au, fMeta, fName, loadAudio, aItems, aRender, audioForSheet, aPlay, iniciarAudio } from './audio.js';
+import { REDIRECT, login, tokenReq, api, VOL_ON, VOL_OFF, vol, volMuted, volSet, sdk, deviceId, pPlaying, pPos, pDur, pAt, pMeta, pUri, setPendingAuto, spCid, playUri, startSdk, render, searchTracks, iniciarSpotifyPremium } from './spotify-premium.js';
+import { eCtl, ePaused, ePos, eDur, eAt, eMeta, linkUri, linkAbrir, iniciarSpotifyLink } from './spotify-link.js';
+import { lembrar, guardar, esquecer, resumo } from './memoria.js';
 import { lineModel, lineOn, lineMap, uRect, lineOrderText, drawLineEditor, openLinePop } from './roteiro-letra.js';
 import { lerp, timeMap, isScore, tempoNow, tempoUi, scoreMap, mRect, iniciarTempo } from './tempo.js';
 import { lyrCheck } from './letra.js';
@@ -34,13 +35,16 @@ export async function openPdf(file) {
   lastGuess = { title: '', artist: '' };
   const fromMusic = plSkipFind === file.name;
   if (fromMusic) plSkipFind = null;
+  /* a música que você tocou com esta cifra da última vez volta (sem nova busca) */
+  const back = !fromMusic && musicaVolta(lembrar(file.name).musica);
   /* cifra aberta à mão: procura o áudio dela (mesmo nome na pasta da cifra, ou na lista de músicas do modo Áudio) */
-  let a = fromMusic ? null : audioByName.get(stem(file.name));
-  const ai = !fromMusic && !a ? audioForSheet(file.name) : null;
+  let a = fromMusic || back ? null : audioByName.get(stem(file.name));
+  const ai = !fromMusic && !back && !a ? audioForSheet(file.name) : null;
   if (a) loadAudio(a, true);
   else if (ai && curTab === 'file') aPlay(ai, false);
   docP = file.arrayBuffer().then(async buf => (await pdfjs()).getDocument({ data: buf }).promise);
-  if (!fromMusic && !(ai && curTab === 'file')) autoFind(file);
+  if (back) guess(file).then(g => { if (tok === openTok) lastGuess = g; });
+  else if (!fromMusic && !(ai && curTab === 'file')) autoFind(file);
   let doc;
   try { doc = await docP; } catch (err) { if (tok === openTok) $('view').innerHTML = '<div class="drop"><b>Não deu para abrir o PDF</b><span>' + esc(err.message || err) + '</span></div>'; return; }
   if (tok === openTok) showDoc(doc, file.name, tok);
@@ -48,6 +52,37 @@ export async function openPdf(file) {
 const isPdf = f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
 export const isAudio = f => /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|oga|flac|opus)$/i.test(f.name);
 let audioByName = new Map();
+/* ---------- Memória por cifra (js/memoria.js) ---------- */
+/* põe de volta a música guardada para a cifra; false se não der (ex.: o MP3 não está mais aberto) */
+function musicaVolta(m) {
+  if (!m?.aba) return false;
+  if (m.aba === 'yt' && m.id) { tab('yt'); ytAbrir({ id: m.id, title: m.title || '', ch: m.ch || '', meta: m.meta || null }); return true; }
+  if (m.aba === 'prem' && m.uri && store.get('ce_tok')) { tab('prem'); if (deviceId) playUri(m.uri, true); else setPendingAuto({ uri: m.uri }); return true; }
+  if (m.aba === 'link' && m.uri) { tab('link'); linkAbrir(m.uri); return true; }
+  if (m.aba === 'file' && m.nome) {
+    const it = aItems.find(x => x.file.name === m.nome);
+    if (it) { aPlay(it, false); tab('file'); return true; }
+    const f = [...audioByName.values()].find(x => x.name === m.nome);
+    if (f) { loadAudio(f, true); tab('file'); return true; }
+  }
+  return false;
+}
+/* a música que está carregada agora, no formato guardado */
+function musicaAgora() {
+  if (curTab === 'yt') return yId ? { aba: 'yt', id: yId, title: $('yTitle').textContent, meta: yMeta.title ? yMeta : null } : null;
+  if (curTab === 'prem') return pUri ? { aba: 'prem', uri: pUri, title: [pMeta.title, pMeta.artist].filter(Boolean).join(' - ') } : null;
+  if (curTab === 'link') return linkUri ? { aba: 'link', uri: linkUri, title: eMeta.title || '' } : null;
+  return fName && au.src ? { aba: 'file', nome: fName } : null;
+}
+/* a música que tocou 5 s com a cifra aberta fica sendo a música dela */
+let musKey = '', musT = 0;
+setInterval(() => {
+  if (!S || !cur().playing()) return;
+  const m = musicaAgora(); if (!m) return;
+  const k = S.name + '|' + (m.id || m.uri || m.nome);
+  if (k !== musKey) { musKey = k; musT = 0; }
+  if (++musT === 5 && JSON.stringify(lembrar(S.name).musica) !== JSON.stringify(m)) guardar(S.name, { musica: m });
+}, 1000);
 const menuOpen = v => { $('pickMenu').hidden = !v; $('pickBtn').setAttribute('aria-expanded', v); };
 $('pickBtn').onclick = e => { e.stopPropagation(); menuOpen($('pickMenu').hidden); };
 document.addEventListener('click', () => menuOpen(false));
@@ -487,8 +522,15 @@ $('rate').oninput = () => {
   au.defaultPlaybackRate = au.playbackRate = rate();
   if (yReady && yId) yP.setPlaybackRate(rate());
   store.set('ce_rate', String(rate()));
+  if (S) guardar(S.name, { rate: rate() === 1 ? null : rate() });
   rateUi();
 };
+function rateSet(r) {
+  $('rate').value = Math.round(r * 100);
+  au.defaultPlaybackRate = au.playbackRate = rate();
+  if (yReady && yId) yP.setPlaybackRate(rate());
+  rateUi();
+}
 
 /* ---------- Loop A-B ---------- */
 export let lpA = null, lpB = null, lpOn = false, lpGuard = 0;
@@ -497,6 +539,7 @@ function lpUi() {
   $('lpBt').textContent = lpB == null ? '—' : fmt(lpB);
   const ok = lpA != null && lpB != null && lpB > lpA;
   if (!ok) lpOn = false;
+  if (S && ok) guardar(S.name, { lp: [Math.round(lpA), Math.round(lpB)] });
   $('lpOn').disabled = !ok;
   $('lpOn').setAttribute('aria-pressed', lpOn);
   $('lpOn').textContent = lpOn ? 'Repetindo trecho' : 'Repetir trecho';
@@ -517,7 +560,7 @@ $('lpOn').onclick = () => {
   lpOn = !lpOn; lpUi();
   if (lpOn) { const s = cur(), p = s.pos(); if (p < lpA - 300 || p >= lpB) { lpGuard = now() + 800; s.seek(lpA); } }
 };
-$('lpClr').onclick = loopReset;
+$('lpClr').onclick = () => { loopReset(); if (S) guardar(S.name, { lp: null }); };
 document.querySelector('.study').addEventListener('click', e => {
   const b = e.target.closest('.nud'); if (!b) return;
   const d = +b.dataset.d, dur = cur().dur() || Infinity;
@@ -549,7 +592,13 @@ async function showDoc(doc, name, tok) {
   const mbar = document.createElement('i'); mbox.append(mbar);
   box.append(cursor, mbox); el.append(box); v.append(el);
   closePop(); editing = false; $('roteiro').setAttribute('aria-pressed', false);
-  rot = 0;
+  /* ajustes guardados desta cifra: giro, zoom, velocidade e trecho A–B */
+  const mem = lembrar(name), salvo = resumo(name);
+  rot = [90, 180, 270].includes(mem.rot) ? mem.rot : 0;
+  if (mem.zoom === 'width' || mem.zoom === 'page') zoomMode = mem.zoom;
+  else if (+mem.zoom > 0) zoomMode = Math.max(25, Math.min(400, Math.round(+mem.zoom)));
+  rateSet(+mem.rate > 0 ? Math.max(0.5, Math.min(1.2, +mem.rate)) : 1);
+  if (Array.isArray(mem.lp) && mem.lp[1] > mem.lp[0]) { lpA = mem.lp[0]; lpB = mem.lp[1]; lpOn = false; lpUi(); }
   S = { doc, name, tok, el, box, cursor, mbox, mbar, pages: [], rows: [], items: [], lyric: [], marks: loadMarks(name), edits: loadEdits(name), lyr: null, lyrKey: '', lyrState: '', rendering: 0, ver: 0, scoreVer: -1, score: null, bpm: +store.get('ce_bpm:' + name) || 0, ledits: (() => { try { return JSON.parse(store.get('ce_lscore:' + name) || '{}'); } catch { return {}; } })(), lineVer: -1, line: null, sig: store.get('ce_sig:' + name) || '' };
   for (let i = 1; i <= doc.numPages; i++) {
     const page = await doc.getPage(i);
@@ -570,6 +619,8 @@ async function showDoc(doc, name, tok) {
   drawMarks();
   readRows(tok);
   thumbsBuild();
+  memUi();
+  if (salvo.length) flash('Do jeito que você deixou: ' + salvo.join(' · ') + '.');
   await renderPages();
 }
 
@@ -638,7 +689,7 @@ function keepPlace(fn) {
   renderPages();
 }
 function setZoom(z) {
-  keepPlace(() => { zoomMode = z === 'width' || z === 'page' ? z : Math.max(25, Math.min(400, Math.round(z))); store.set('ce_zoom2', String(zoomMode)); });
+  keepPlace(() => { zoomMode = z === 'width' || z === 'page' ? z : Math.max(25, Math.min(400, Math.round(z))); store.set('ce_zoom2', String(zoomMode)); if (S) guardar(S.name, { zoom: zoomMode }); });
 }
 const pctNow = () => Math.round(scaleNow() / PT * 100);
 $('zoomIn').onclick = () => { const c = pctNow(); setZoom(STEPS.find(x => x > c) ?? 400); };
@@ -646,7 +697,7 @@ $('zoomOut').onclick = () => { const c = pctNow(); setZoom([...STEPS].reverse().
 $('zoomPct').onchange = () => { const v = parseFloat($('zoomPct').value); $('zoomPct').blur(); if (v > 0) setZoom(v); else sizePages(); };
 $('zoomPct').onfocus = () => $('zoomPct').select();
 $('fitBtn').onclick = () => setZoom(zoomMode === 'page' ? 'width' : 'page');
-$('rotBtn').onclick = () => keepPlace(() => { rot = (rot + 270) % 360; });
+$('rotBtn').onclick = () => keepPlace(() => { rot = (rot + 270) % 360; guardar(S.name, { rot: rot || null }); });
 $('dlBtn').onclick = () => { if (!pdfUrl || !S) return; const a = document.createElement('a'); a.href = pdfUrl; a.download = S.name; document.body.append(a); a.click(); a.remove(); };
 $('printBtn').onclick = () => {
   if (!pdfUrl) return;
@@ -1040,6 +1091,25 @@ function bindSheet(el) {
     flash('Marca salva em ' + fmt(t) + '. Pode marcar outras linhas, ou desligue “Marcar” para terminar.');
   });
 }
+/* botão do relógio: o que o app lembra desta cifra, e "esquecer" */
+function memUi() {
+  const r = S ? resumo(S.name) : [];
+  $('memBtn').classList.toggle('has', r.length > 0);
+  $('memList').innerHTML = r.length ? r.map(x => '<li>' + esc(x) + '</li>').join('') : '<li>Nada ainda.</li>';
+  $('memForget').disabled = !r.length;
+}
+const memOpen = v => { if (v) memUi(); $('memPop').hidden = !v; $('memBtn').setAttribute('aria-expanded', v); };
+$('memBtn').onclick = e => { e.stopPropagation(); memOpen($('memPop').hidden); };
+$('memPop').onclick = e => e.stopPropagation();
+document.addEventListener('click', () => { if (!$('memPop').hidden) memOpen(false); });
+$('memForget').onclick = async () => {
+  if (!S) return;
+  const name = S.name;
+  esquecer(name); memOpen(false); loopReset(); musKey = '';
+  const doc = await docP, tok = ++openTok;
+  await showDoc(doc, name, tok);
+  if (tok === openTok) flash('Pronto: esta cifra voltou ao jeito original.');
+};
 export function flash(t) { infoMsg = t; infoMsgUntil = now() + 5000; infoUi(); }
 /* ajuda no canto: o × fecha. A ajuda fixa fica fechada (lembrado) até o "?"; as instruções de Roteiro/Marcar
    fecham até sair do modo; avisos curtos (flash) aparecem sempre. */
