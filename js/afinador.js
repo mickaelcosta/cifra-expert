@@ -84,7 +84,7 @@ function mostrar(f) {
   if (!f) {
     $('afNome').textContent = '–'; $('afSub').textContent = travada >= 0 ? 'Toque a corda ' + rotulo(travada) : 'Toque uma corda solta';
     $('afCents').textContent = '';
-    ag.style.transform = 'rotate(0deg)';
+    ag.style.transform = 'rotate(0deg)'; faixa(0);
     marcarAlvo(travada);
     /* sem microfone, fica a mensagem de erro (ou o "Pedindo o microfone…") */
     if (fluxo) msg('Toque uma corda', '');
@@ -96,7 +96,9 @@ function mostrar(f) {
   $('afNome').textContent = bonito(n.nome);
   $('afSub').textContent = `${n.solfejo} · ${f.toFixed(1).replace('.', ',')} Hz`;
   $('afCents').textContent = (c > 0 ? '+' : c < 0 ? '−' : '') + Math.abs(Math.round(c)) + (Math.abs(Math.round(c)) === 1 ? ' cent' : ' cents');
-  ag.style.transform = `rotate(${Math.max(-60, Math.min(60, c * ARCO))}deg)`;
+  const g = Math.max(-60, Math.min(60, c * ARCO));
+  ag.style.transform = `rotate(${g}deg)`;
+  faixa(Math.abs(c) <= AFINADO ? 0 : g);
   marcarAlvo(alvo);
   const corda = alvo >= 0 ? 'Corda ' + rotulo(alvo) + ': ' : '';
   if (Math.abs(c) <= AFINADO) {
@@ -133,12 +135,22 @@ function desenharMedidor() {
   const [vx1, vy1] = p(-AFINADO * ARCO), [vx2, vy2] = p(AFINADO * ARCO);
   $('afMedidor').innerHTML = `<svg viewBox="0 0 200 112" aria-hidden="true">
     <path class="afArco" d="M${p(-60).map(v => v.toFixed(1)).join(' ')} A84 84 0 0 1 ${p(60).map(v => v.toFixed(1)).join(' ')}"/>
+    <path id="afFaixa" class="afFaixa" d=""/>
     <path class="afVerde" d="M${vx1.toFixed(1)} ${vy1.toFixed(1)} A84 84 0 0 1 ${vx2.toFixed(1)} ${vy2.toFixed(1)}"/>
     <g class="afTracos">${tr}</g>
     <text x="22" y="108">−50</text><text x="178" y="108" text-anchor="end">+50</text>
     <line id="afAgulha" class="afAgulha" x1="100" y1="100" x2="100" y2="24"/>
     <circle cx="100" cy="100" r="6" class="afEixo"/>
   </svg>`;
+}
+
+/* faixa do centro (afinado) até a agulha: vermelha quando a corda está alta, azul quando está baixa */
+function faixa(g) {
+  const f = $('afFaixa');
+  f.setAttribute('class', 'afFaixa ' + (g > 0 ? 'alto' : 'baixo'));
+  if (Math.abs(g) < 0.5) return f.setAttribute('d', '');
+  const p = a => { const r = (a - 90) * Math.PI / 180; return (100 + 84 * Math.cos(r)).toFixed(1) + ' ' + (100 + 84 * Math.sin(r)).toFixed(1); };
+  f.setAttribute('d', `M${p(0)} A84 84 0 0 ${g > 0 ? 1 : 0} ${p(g)}`);
 }
 
 const laTexto = () => { $('afLa').textContent = `Lá ${pref.la} Hz`; };

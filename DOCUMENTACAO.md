@@ -289,6 +289,7 @@ toque e ele cobriria botões), menos em `tests/instalar.spec.mjs`. O service wor
 4. Instrumentos (`AFINACOES`): violão, violão 7 cordas (Dó grave), cavaquinho (D G B D), bandolim (G D A E) e
    "Qualquer nota" (cromático). A corda-alvo é a mais perto em cents; tocar num botão de corda trava nela
    (tocar de novo volta ao automático). Até ±5 cents conta como afinada (botão fica verde na sessão).
+   O arco do medidor fica pintado do centro até a agulha: vermelho quando a corda está alta, azul quando está baixa.
    Mensagens: "baixa, aperte um pouco", "alta, afrouxe um pouco" (passou de 50 cents: "bem mais").
 5. "Lá 440 Hz" muda o Lá de referência (430 a 450). Instrumento e Lá ficam em `ce_afin`.
 6. Fechar (×, Esc ou toque no fundo) para as trilhas do microfone e fecha o `AudioContext`; com o app em segundo

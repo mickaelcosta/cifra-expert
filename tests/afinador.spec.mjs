@@ -51,10 +51,13 @@ test('acha a corda, mostra se está baixa, alta ou afinada, e desliga o microfon
   await page.evaluate(() => window.__mic.freq(80.5));
   await expect(page.locator('#afMsg')).toHaveText('Corda 6ª (E): baixa, aperte um pouco');
   await expect(page.locator('#afCents')).toHaveText(/^−[34]\d cents$/);
+  await expect(page.locator('#afFaixa')).toHaveClass(/baixo/); /* arco azul até a agulha */
 
   /* Si um pouco alto */
   await page.evaluate(() => window.__mic.freq(250));
   await expect(page.locator('#afMsg')).toHaveText('Corda 2ª (B): alta, afrouxe um pouco');
+  await expect(page.locator('#afFaixa')).toHaveClass(/alto/); /* arco vermelho */
+  await expect(page.locator('#afFaixa')).not.toHaveAttribute('d', '');
 
   /* silêncio: a última nota fica um pouco e depois volta a esperar */
   await page.evaluate(() => window.__mic.silencio());

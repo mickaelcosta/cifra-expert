@@ -420,6 +420,7 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 .afNota small{color:var(--mute);font-size:15px;min-height:1.3em}
 .afMedidor svg{display:block;width:100%;max-width:340px;margin:0 auto}
 .afArco{fill:none;stroke:var(--line);stroke-width:10;stroke-linecap:round}
+.afFaixa{fill:none;stroke-width:10}.afFaixa.alto{stroke:#e5484d}.afFaixa.baixo{stroke:#2f7fe0}
 .afVerde{fill:none;stroke:var(--acc);stroke-width:10}
 .afTracos line{stroke:var(--mute);stroke-width:2}
 .afMedidor text{fill:var(--mute);font-size:10px}
@@ -428,7 +429,7 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 .afin.mudo .afAgulha{stroke:var(--line)}
 .afLinha{display:grid;justify-items:center;min-height:48px;text-align:center;line-height:1.25}
 .afMsg{font-weight:700;font-size:18px}
-.afMsg.ok{color:#14a44d}.afMsg.baixo,.afMsg.alto{color:#d97a00}.afMsg.erro{color:#d1432f;font-weight:600;font-size:15px}
+.afMsg.ok{color:#14a44d}.afMsg.alto{color:#e5484d}.afMsg.baixo{color:#2f7fe0}.afMsg.erro{color:#d1432f;font-weight:600;font-size:15px}
 .afin:has(.afMsg.ok) .afAgulha{stroke:#14a44d}
 .afCents{color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
 .afCordas{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
