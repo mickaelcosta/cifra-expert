@@ -173,6 +173,16 @@ cur().meta()     // { title, artist } da música
   (store `tree`, chave `cur`). Do Drive guarda só nomes e ids (sempre); da pasta local guarda os PDFs, mas
   só na hora de sair para o login, e eles voltam uma única vez em até 15 min (`treeRestore`).
   **Qualquer estado novo que precise sobreviver ao login do Spotify precisa do mesmo tratamento.**
+- **Excluir uma cifra** (`excluirPedir` → diálogo `#delConfirm`): lixeira na linha (`button.fx`; no
+  computador aparece ao passar o mouse, em tela de toque fica sempre à vista), clique direito
+  (no Android o toque longo também abre o menu) ou tecla Delete na linha. Sempre pergunta, com
+  Cancelar como padrão. Cifra de "Enviadas pelo app" é apagada do store `up` de verdade. Cifra da
+  pasta do aparelho ou do Drive não pode ser apagada pelo app: ela fica **oculta** (caminho em
+  `ce_ocultas`, separada em `hidItems` por `buildTree`), e "N cifras ocultas · Mostrar" (`#treeHid`)
+  embaixo da busca traz todas de volta. As ocultas também vão no `treeSave`. Se a cifra tem algo
+  guardado, o diálogo oferece "Também esquecer…" (`esquecer()`): vem marcado só para as enviadas
+  pelo app e quando nenhuma outra cifra da árvore tem o mesmo nome (a memória é pelo nome).
+  A cifra aberta continua na tela até abrir outra.
 
 ### Playlist do Spotify
 
@@ -293,6 +303,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_tok` | token do Spotify Premium: `{ a: access, r: refresh, x: expira em }` |
 | `ce_cid`, `ce_gcid`, `ce_ytkey` | IDs/chave próprios do usuário ("Usar meu próprio…"); sem eles valem os do app |
 | `ce_gdir` | pasta do Google Drive escolhida (`{ id, name }`) |
+| `ce_ocultas` | caminhos (`Pasta/Sub/arquivo.pdf`) das cifras da pasta ou do Drive tiradas da árvore, ver [Árvore de cifras](#árvore-de-cifras) |
 | `ce_ytq:<busca>` | cache das buscas no YouTube (a Data API tem cota diária) |
 
 ### localStorage: por cifra

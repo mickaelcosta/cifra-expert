@@ -26,6 +26,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `abrir.spec.mjs` | boas-vindas, cifra de exemplo, abrir PDF, zoom, pasta de cifras e busca |
 | `abas.spec.mjs` | trocar de aba com a cifra aberta busca a música lá também e cada aba guarda a sua (cifra aberta por “Abrir PDF”, arrastada e enviada pelo app), com um Spotify Premium falso |
 | `arrastar.spec.mjs` | PDF solto na tela ou aberto por “Abrir PDF” entra na árvore (“Enviadas pelo app”), sem duplicar, e continua lá ao recarregar |
+| `excluir.spec.mjs` | excluir cifra da árvore: lixeira, clique direito e Delete, confirmação, apagar de vez as enviadas pelo app (com ou sem a memória), ocultar e “Mostrar” as da pasta |
 | `pareamento.spec.mjs` | YouTube acha a música da cifra, pasta de músicas (MP3) ↔ cifra |
 | `rolagem.spec.mjs` | rolagem automática, liga/desliga, BPM, “Toque”, Marcar |
 | `roteiro.spec.mjs` | compassos numerados, ordem com ritornelos e casas, ajuste à mão |

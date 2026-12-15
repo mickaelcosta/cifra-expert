@@ -127,6 +127,9 @@ const upDb = () => new Promise((ok, no) => {
 async function upAll() {
   try { const db = await upDb(); return await new Promise(ok => { const q = db.transaction('up').objectStore('up').getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => ok([]); }); } catch { return []; }
 }
+async function upDel(name) {
+  try { const db = await upDb(); await new Promise((ok, no) => { const t = db.transaction('up', 'readwrite'); t.objectStore('up').delete(name); t.oncomplete = ok; t.onerror = () => no(t.error); }); return true; } catch { return false; }
+}
 async function upSave(file) {
   try { const db = await upDb(); await new Promise((ok, no) => { const t = db.transaction('up', 'readwrite'); t.objectStore('up').put({ name: file.name, blob: file, at: Date.now() }); t.oncomplete = ok; t.onerror = () => no(t.error); }); return true; } catch { return false; }
 }
@@ -143,8 +146,10 @@ const treeDel = () => treeDb('readwrite', o => o.delete('cur'));
 /* jump: a página vai ser trocada agora (login/sair do Spotify); guarda também a cifra aberta */
 export function treeSave(jump) {
   const drive = !$('driveSrc').hidden && !!gFolder;
-  if (!treeItems.some(i => !i.up)) return drive ? Promise.resolve() : treeDel();
-  const items = treeItems.filter(i => !i.up).map(i => ({
+  /* as ocultas também são guardadas, para "Mostrar" trazê-las de volta depois do login */
+  const todas = treeItems.concat(hidItems);
+  if (!todas.some(i => !i.up)) return drive ? Promise.resolve() : treeDel();
+  const items = todas.filter(i => !i.up).map(i => ({
     path: i.path, name: i.file.name, drive: i.drive,
     blob: i.file instanceof Blob && (!drive || jump && i.path === curPath) ? i.file : undefined
   }));
@@ -187,12 +192,15 @@ function buildTreeQuiet() {
 export function buildTree(items) {
   audioByName = new Map(items.filter(i => i.file instanceof Blob && isAudio(i.file)).map(i => [stem(i.file.name), i.file]));
   items = items.filter(i => isPdf(i.file));
+  const oc = new Set(ocultas());
+  hidItems = items.filter(i => oc.has(i.path));
+  items = items.filter(i => !oc.has(i.path));
   const root = items[0]?.path.split('/')[0] || 'Cifras';
   /* cifras enviadas pelo app (guardadas no navegador) entram em toda pasta aberta */
   for (const u of upItems) items.push({ path: root + '/' + UP_DIR + '/' + u.name, file: u.file, up: true });
   treeItems = items;
   if (aItems.length) setTimeout(aRender);
-  $('dirName').textContent = items.length ? root + ' · ' + items.length + ' cifra' + (items.length > 1 ? 's' : '') : 'Nenhum PDF nessa pasta';
+  contagem();
   $('treeFilter').value = '';
   renderTree();
   side(true);
@@ -215,7 +223,7 @@ export function renderTree() {
   const aberta = curPath ? curPath.split('/').slice(1, -1) : [];
   const html = (n, nivel = 0, noCaminho = true) => '<ul>' +
     Object.keys(n.d).sort(byName).map(k => { const c = noCaminho && aberta[nivel] === k; return `<li><details${f || c ? ' open' : ''}><summary>${hiName(k, words)}</summary>${html(n.d[k], nivel + 1, c)}</details></li>`; }).join('') +
-    n.f.sort((a, b) => byName(a.name, b.name)).map(x => `<li><button class="f${x.it.path === curPath ? ' on' : ''}" data-i="${treeItems.indexOf(x.it)}" title="${esc(x.name)}">${hiName(x.name.replace(/\.pdf$/i, ''), words)}</button></li>`).join('') +
+    n.f.sort((a, b) => byName(a.name, b.name)).map(x => { const i = treeItems.indexOf(x.it), nm = esc(x.name.replace(/\.pdf$/i, '')); return `<li class="fi"><button class="f${x.it.path === curPath ? ' on' : ''}" data-i="${i}" title="${esc(x.name)}">${hiName(x.name.replace(/\.pdf$/i, ''), words)}</button><button class="fx" data-i="${i}" aria-label="Excluir ${nm}" title="Excluir da lista">${LIXO}</button></li>`; }).join('') +
     '</ul>';
   $('tree').innerHTML = list.length ? html(root) : '<p class="empty">' + (treeItems.length ? `Nenhuma cifra com “${esc($('treeFilter').value.trim())}”.` : 'Nenhum PDF nessa pasta.') + '</p>';
 }
@@ -230,10 +238,73 @@ $('treeFilter').addEventListener('keydown', e => {
   else if (e.key === 'ArrowDown') { const b = treeBtns()[0]; if (b) { e.preventDefault(); b.focus(); } }
 });
 $('tree').addEventListener('keydown', e => {
+  if (e.target.matches('button.f') && e.key === 'Delete') { e.preventDefault(); excluirPedir(treeItems[+e.target.dataset.i]); return; }
   if (!e.target.matches('button.f') || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
   e.preventDefault();
   const bs = treeBtns(), i = bs.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1);
   if (i < 0) $('treeFilter').focus(); else bs[Math.min(i, bs.length - 1)]?.focus();
+});
+/* ---------- Excluir cifra da árvore ----------
+   Lixeira na linha (no computador aparece ao passar o mouse; no celular/tablet fica sempre à vista,
+   porque lá não existe clique direito), clique direito ou tecla Delete. Sempre pergunta antes.
+   Cifra "Enviadas pelo app": é apagada do navegador de verdade. Cifra da pasta do aparelho ou do
+   Google Drive: o app não pode apagar o arquivo, então ela só fica oculta (lembrado em `ce_ocultas`,
+   pelo caminho) e o botão "Mostrar" embaixo da busca traz de volta. */
+const LIXO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7zm4 2v8h1.5v-8zm2.5 0v8H14v-8z"/></svg>';
+const OCULTAS = 'ce_ocultas';
+let hidItems = [];
+function ocultas() { try { const a = JSON.parse(store.get(OCULTAS) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
+const setOcultas = a => store.set(OCULTAS, a.length ? JSON.stringify([...new Set(a)]) : null);
+function contagem() {
+  const n = treeItems.length, root = (treeItems[0] || hidItems[0])?.path.split('/')[0] || 'Cifras';
+  $('dirName').textContent = n ? root + ' · ' + n + ' cifra' + (n > 1 ? 's' : '') : 'Nenhum PDF nessa pasta';
+  $('treeHid').hidden = !hidItems.length;
+  $('treeHidN').textContent = hidItems.length === 1 ? '1 cifra oculta' : hidItems.length + ' cifras ocultas';
+}
+$('treeHid').querySelector('button').onclick = () => {
+  const volta = new Set(hidItems.map(i => i.path));
+  setOcultas(ocultas().filter(p => !volta.has(p)));
+  treeItems = treeItems.concat(hidItems); hidItems = [];
+  contagem(); renderTree();
+  if (aItems.length) aRender();
+};
+let delIt = null;
+function excluirPedir(it) {
+  if (!it) return;
+  delIt = it;
+  const d = $('delConfirm'), name = it.file.name, mem = resumo(name);
+  /* outra cifra com o mesmo nome usa a mesma memória: aí não vem marcado para não apagar a dela */
+  const outra = treeItems.concat(hidItems).some(i => i !== it && i.file.name === name);
+  $('delName').textContent = name.replace(/\.pdf$/i, '');
+  $('delWhat').textContent = it.up ? 'Ela sai da lista e é apagada deste aparelho. Não dá para desfazer.'
+    : 'Ela some da lista. O arquivo continua ' + (it.drive ? 'no seu Google Drive' : 'na sua pasta') + '; para trazer de volta, toque em “Mostrar” embaixo da busca.';
+  $('delMemBox').hidden = !mem.length;
+  $('delMem').checked = mem.length > 0 && it.up && !outra;
+  $('delMemList').innerHTML = mem.map(x => '<li>' + esc(x) + '</li>').join('');
+  $('delOk').textContent = it.up ? 'Excluir' : 'Tirar da lista';
+  d.returnValue = ''; d.showModal();
+}
+$('delConfirm').addEventListener('close', async () => {
+  const it = delIt; delIt = null;
+  if ($('delConfirm').returnValue !== 'ok' || !it || !treeItems.includes(it)) return;
+  const name = it.file.name;
+  if ($('delMem').checked && !$('delMemBox').hidden) {
+    esquecer(name);
+    if (S?.name === name) { loopReset(); musKey = ''; }
+  }
+  treeItems = treeItems.filter(i => i !== it);
+  if (it.up) { upItems = upItems.filter(u => u.name !== name); await upDel(name); }
+  else { hidItems.push(it); setOcultas(ocultas().concat(it.path)); treeSave(); }
+  /* a cifra aberta continua na tela até abrir outra; só deixa de ficar marcada na lista */
+  if (curPath === it.path) curPath = null;
+  contagem(); renderTree();
+  if (aItems.length) aRender();
+  flash(it.up ? 'Cifra excluída.' : 'Cifra tirada da lista.');
+});
+$('tree').addEventListener('contextmenu', e => {
+  const b = e.target.closest('button.f');
+  if (!b) return;
+  e.preventDefault(); excluirPedir(treeItems[+b.dataset.i]);
 });
 /* PDF avulso (solto na tela, "Abrir PDF" ou enviado pela playlist): entra na pasta "Enviadas pelo app"
    e fica guardado no navegador, para continuar na árvore depois de recarregar ou fechar o app.
@@ -245,13 +316,15 @@ export async function guardarNaArvore(file) {
   treeItems = treeItems.filter(i => !(i.up && i.file.name === file.name));
   const it = { path: root + '/' + UP_DIR + '/' + file.name, file, up: true };
   treeItems.push(it);
-  $('dirName').textContent = root + ' · ' + treeItems.length + ' cifra' + (treeItems.length > 1 ? 's' : '');
+  contagem();
   side(true);
   curPath = it.path; $('treeFilter').value = ''; renderTree();
   if (aItems.length) aRender();
   return saved;
 }
 $('tree').onclick = e => {
+  const x = e.target.closest('button.fx');
+  if (x) { excluirPedir(treeItems[+x.dataset.i]); return; }
   const b = e.target.closest('button.f');
   if (!b) return;
   const it = treeItems[+b.dataset.i];

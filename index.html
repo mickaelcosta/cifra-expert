@@ -83,6 +83,7 @@
         <div class="src" id="driveSrc" hidden><span>Google Drive</span><button id="driveReload" title="Ler a pasta de novo no Drive">Atualizar</button><button id="driveOther">Outra pasta</button></div>
         <div class="tfWrap"><input type="search" id="treeFilter" placeholder="Buscar música, artista ou tom" aria-label="Buscar nas cifras" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button type="button" id="treeFilterX" aria-label="Limpar a busca" title="Limpar a busca (Esc)" hidden>×</button></div>
         <small class="tfCount" id="treeCount" aria-live="polite"></small>
+        <small class="tfHid" id="treeHid" hidden><span id="treeHidN"></span> · <button type="button">Mostrar</button></small>
       </header>
       <nav class="tree" id="tree"><p class="empty">Clique em “Abrir PDF ou pasta” e escolha uma pasta. As cifras dela e das subpastas aparecem aqui.</p></nav>
     </aside>
@@ -347,6 +348,19 @@
     <ul id="memConfirmList"></ul>
     <p class="muted">Não dá para desfazer.</p>
     <div class="acts"><button class="sec" value="cancel" autofocus>Cancelar</button><button class="pri danger" id="memConfirmOk" value="ok">Sim, esquecer</button></div>
+  </form>
+</dialog>
+
+<dialog class="gd memAsk" id="delConfirm" aria-labelledby="delConfirmT">
+  <form method="dialog" class="in">
+    <h2 id="delConfirmT">Excluir esta cifra?</h2>
+    <p><b id="delName"></b></p>
+    <p class="muted" id="delWhat"></p>
+    <div id="delMemBox" class="delMem">
+      <label><input type="checkbox" id="delMem"> Também esquecer o que o app guardou dela:</label>
+      <ul id="delMemList"></ul>
+    </div>
+    <div class="acts"><button class="sec" value="cancel" autofocus>Cancelar</button><button class="pri danger" id="delOk" value="ok">Excluir</button></div>
   </form>
 </dialog>
 
