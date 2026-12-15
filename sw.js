@@ -6,6 +6,9 @@ const CACHE = 'cifra-expert-1';
 /* pdf.js: sem ele não dá para abrir PDF nenhum, nem os do aparelho. A versão está no endereço, então nunca muda. */
 const PDFJS = ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'];
+/* alphaTab (tabs do Guitar Pro/MusicXML, js/tab.js): programa, fonte das notas e som, guardados na primeira tab aberta.
+   Também tem a versão no endereço, então o que está no cache vale para sempre. */
+const ALPHATAB = 'https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.9.0/dist/';
 const INICIO = new URL('./', self.location).href;
 
 self.addEventListener('install', e => {
@@ -62,9 +65,10 @@ self.addEventListener('fetch', e => {
   }
 
   /* pdf.js e arquivos com versão no endereço: do cache, se já tiver (mais rápido, e igual à rede).
-     O pdf.js é pedido em modo CORS (o cdnjs permite) para a resposta poder ser guardada. */
-  if (PDFJS.includes(url) || meu(url) && versionado(url)) {
-    e.respondWith(caches.match(url).then(hit => hit || daRede(e, PDFJS.includes(url) ? url : q, url)));
+     O pdf.js e o alphaTab são pedidos em modo CORS (o cdnjs e o jsDelivr permitem) para a resposta poder ser guardada. */
+  const fora = PDFJS.includes(url) || url.startsWith(ALPHATAB);
+  if (fora || meu(url) && versionado(url)) {
+    e.respondWith(caches.match(url).then(hit => hit || daRede(e, fora ? url : q, url)));
     return;
   }
 

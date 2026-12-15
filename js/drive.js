@@ -1,5 +1,6 @@
-// Google Drive: login (Google Identity Services), escolher pasta, listar cifras e baixar o PDF.
+// Google Drive: login (Google Identity Services), escolher pasta, listar cifras (PDF e tabs) e baixar o arquivo.
 import { $, store, esc } from './util.js';
+import { isCifra, tipoDe } from './nomes.js';
 import { openPdf, curPath, setCurPath, side, treeSave, buildTree } from './app.js';
 
 /* ---------- Google Drive ---------- */
@@ -71,8 +72,14 @@ const qs = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 async function driveWalk(id, path, out, seen = new Set()) {
   if (seen.has(id)) return; seen.add(id);
   $('dirName').textContent = 'Lendo ' + path + '… ' + out.length + ' cifra' + (out.length === 1 ? '' : 's');
-  const files = await gList(`'${qs(id)}' in parents and trashed = false and (mimeType = '${FOLDER}' or mimeType = 'application/pdf' or mimeType = '${SHORTCUT}')`);
-  for (const f of files) if (f.mimeType === 'application/pdf' || /\.pdf$/i.test(f.name) && f.mimeType !== FOLDER) out.push({ path: path + '/' + f.name, file: { name: /\.pdf$/i.test(f.name) ? f.name : f.name + '.pdf', type: 'application/pdf' }, drive: f.id });
+  /* sem filtro de tipo na busca: o Drive não conhece o tipo das tabs (.gp, .gp5, .musicxml…), então elas são
+     separadas aqui pelo nome, junto com os PDFs (os Documentos do Google e outros arquivos ficam de fora) */
+  const files = await gList(`'${qs(id)}' in parents and trashed = false`);
+  for (const f of files) {
+    if (f.mimeType === FOLDER) continue;
+    const pdf = f.mimeType === 'application/pdf', name = pdf && !/\.pdf$/i.test(f.name) ? f.name + '.pdf' : f.name;
+    if (pdf || isCifra({ name })) out.push({ path: path + '/' + f.name, file: { name, type: tipoDe(name) }, drive: f.id });
+  }
   for (const f of files) if (f.mimeType === FOLDER) await driveWalk(f.id, path + '/' + f.name.replace(/\//g, '-'), out, seen);
 }
 export let gFolder = null;
@@ -89,7 +96,7 @@ async function driveLoad(folder) {
     setCurPath(null);
     buildTree(out);
     treeSave();
-    if (!out.length) $('dirName').textContent = folder.name + ' · nenhum PDF';
+    if (!out.length) $('dirName').textContent = folder.name + ' · nenhuma cifra';
   } catch (err) {
     $('dirName').textContent = 'Google Drive';
     $('tree').innerHTML = '<p class="empty">' + esc(err.message) + '</p>';
@@ -101,7 +108,7 @@ export async function driveOpen(it) {
   try {
     await gToken();
     const blob = await gApi('files/' + encodeURIComponent(it.drive), { alt: 'media', supportsAllDrives: true }, true);
-    it.file = new File([blob], it.file.name, { type: 'application/pdf' });
+    it.file = new File([blob], it.file.name, { type: tipoDe(it.file.name) });
     if (it.path === curPath) openPdf(it.file);
   } catch (err) { $('pdfName').textContent = err.message; }
 }

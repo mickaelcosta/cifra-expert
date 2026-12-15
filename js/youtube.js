@@ -1,6 +1,6 @@
 // Aba YouTube: IFrame Player API + busca pela YouTube Data API.
 import { $, PLAY, PAUSE, fmt, store, esc } from './util.js';
-import { findSheetIn, ytIdOf, isoMs, ytParse, norm } from './nomes.js';
+import { findSheetIn, ytIdOf, isoMs, ytParse, norm, semExt } from './nomes.js';
 import { setPlSkipFind, openPdf, curPath, setCurPath, treeItems, renderTree, curTab, findSheet, now, rate, rateUi, flash } from './app.js';
 import { driveOpen } from './drive.js';
 import { VOL_ON, VOL_OFF } from './spotify-premium.js';
@@ -189,7 +189,7 @@ function ytSheet(m, raw) {
   if (!treeItems.length) return;
   const it = findSheetIn(treeItems, m.title, m.artist) || findSheetIn(treeItems, m.artist, m.title) || findSheet(m.title, m.artist);
   if (!it) { $('yInfo').textContent = '“' + (m.title || raw) + '” não tem cifra na sua pasta.'; return; }
-  $('yInfo').textContent = 'Cifra aberta: ' + it.path.split('/').pop().replace(/\.pdf$/i, '') + '.';
+  $('yInfo').textContent = 'Cifra aberta: ' + semExt(it.path.split('/').pop()) + '.';
   if (it.path === curPath) return;
   setCurPath(it.path); renderTree();
   setPlSkipFind(it.file.name);

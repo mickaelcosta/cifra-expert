@@ -2,7 +2,7 @@
 // marcas e Roteiro da partitura, rolagem automática (frame()), modo estudo e boas-vindas.
 // Mapa do código, estado compartilhado (S, cur()) e o que fica guardado: DOCUMENTACAO.md.
 import { $, PLAY, PAUSE, fmt, store, esc, stem, byName } from './util.js';
-import { fold, hiName, tidyName, bestMatch, findSheetIn, clean, GENERIC } from './nomes.js';
+import { fold, hiName, tidyName, bestMatch, findSheetIn, clean, GENERIC, isPdf, isTab, isCifra, tipoDe, semExt } from './nomes.js';
 import { yP, yReady, yPlaying, yMeta, yId, yVol, yMuted, yRate, yPosNow, yPlayingNow, yDurNow, yVolSet, ytEnsure, ytAuto, ytAbrir, yToggle, ySeek, iniciarYouTube } from './youtube.js';
 import { au, fMeta, fName, loadAudio, aItems, aRender, audioForSheet, aPlay, iniciarAudio } from './audio.js';
 import { REDIRECT, login, tokenReq, api, VOL_ON, VOL_OFF, vol, volMuted, volSet, sdk, deviceId, pPlaying, pPos, pDur, pAt, pMeta, pUri, setPendingAuto, spCid, playUri, startSdk, render, searchTracks, iniciarSpotifyPremium } from './spotify-premium.js';
@@ -13,6 +13,7 @@ import { lerp, timeMap, isScore, tempoNow, tempoUi, scoreMap, mRect, iniciarTemp
 import { lyrCheck } from './letra.js';
 import { readRows, findStaves, orderText } from './partitura.js';
 import { gTok, gExp, gFolder, setGFolder, driveSrc, driveOpen, driveStart, iniciarDrive } from './drive.js';
+import { abrirTab, fecharTab, iniciarTab } from './tab.js';
 
 
 /* ---------- PDF ---------- */
@@ -34,7 +35,10 @@ async function pdfjs() {
   return pdfjsLib;
 }
 export async function openPdf(file) {
-  if (!file || !isPdf(file)) return;
+  if (!file || !isCifra(file)) return;
+  /* tab do Guitar Pro ou MusicXML: o js/tab.js desenha no lugar do PDF (a música da coluna não muda) */
+  if (isTab(file)) { abrirTabAqui(file); return; }
+  fecharTab();
   const tok = ++openTok;
   if (pdfUrl) URL.revokeObjectURL(pdfUrl);
   pdfUrl = URL.createObjectURL(file);
@@ -58,7 +62,6 @@ export async function openPdf(file) {
   try { doc = await docP; } catch (err) { if (tok === openTok) $('view').innerHTML = '<div class="drop"><b>Não deu para abrir o PDF</b><span>' + esc(err.message || err) + '</span></div>'; return; }
   if (tok === openTok) showDoc(doc, file.name, tok);
 }
-const isPdf = f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
 export const isAudio = f => /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|oga|flac|opus)$/i.test(f.name);
 let audioByName = new Map();
 /* ---------- Memória por cifra (js/memoria.js) ---------- */
@@ -103,7 +106,7 @@ async function avulso(f) {
   openPdf(f);
   if (!await guardarNaArvore(f)) flash('Não deu para guardar a cifra no navegador; ela some da lista ao recarregar a página.');
 }
-$('pdfInput').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f && isPdf(f)) avulso(f); };
+$('pdfInput').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f && isCifra(f)) avulso(f); };
 $('dirInput').onchange = e => { driveSrc(null); treeDel(); buildTree([...e.target.files].map(f => ({ path: f.webkitRelativePath || f.name, file: f }))); e.target.value = ''; };
 
 /* barra lateral */
@@ -166,11 +169,11 @@ async function treeRestore() {
   const fresh = s.jump && Date.now() - s.at < TREE_JUMP_MS;
   if (s.src === 'local' && !fresh) { treeDel(); return false; }
   if (treeItems.some(i => !i.up)) return true; /* o usuário já abriu outra pasta enquanto isso */
-  const items = s.items.map(i => ({ path: i.path, file: i.blob ? (i.blob instanceof File ? i.blob : new File([i.blob], i.name, { type: 'application/pdf' })) : { name: i.name, type: 'application/pdf' }, ...(i.drive ? { drive: i.drive } : {}) }));
+  const items = s.items.map(i => ({ path: i.path, file: i.blob ? (i.blob instanceof File ? i.blob : new File([i.blob], i.name, { type: tipoDe(i.name) })) : { name: i.name, type: tipoDe(i.name) }, ...(i.drive ? { drive: i.drive } : {}) }));
   for (const f of s.audio || []) items.push({ path: '_/' + f.name, file: f });
   if (s.src === 'drive') { setGFolder(s.folder || gFolder); driveSrc(gFolder); } else driveSrc(null);
   buildTree(items);
-  if (s.src === 'drive' && !s.items.length) $('dirName').textContent = gFolder.name + ' · nenhum PDF';
+  if (s.src === 'drive' && !s.items.length) $('dirName').textContent = gFolder.name + ' · nenhuma cifra';
   if (!s.side) side(false);
   const it = fresh && s.curPath && treeItems.find(i => i.path === s.curPath);
   if (it && !curPath && !pdfUrl) {
@@ -182,7 +185,7 @@ async function treeRestore() {
   return true;
 }
 upAll().then(list => {
-  upItems = list.map(r => ({ name: r.name, file: new File([r.blob], r.name, { type: 'application/pdf' }) }));
+  upItems = list.map(r => ({ name: r.name, file: new File([r.blob], r.name, { type: tipoDe(r.name) }) }));
   return treeRestore();
 }).then(restored => {
   if (!restored && upItems.length && !treeItems.length) buildTreeQuiet();
@@ -193,7 +196,7 @@ function buildTreeQuiet() {
 }
 export function buildTree(items) {
   audioByName = new Map(items.filter(i => i.file instanceof Blob && isAudio(i.file)).map(i => [stem(i.file.name), i.file]));
-  items = items.filter(i => isPdf(i.file));
+  items = items.filter(i => isCifra(i.file));
   const oc = new Set(ocultas());
   hidItems = items.filter(i => oc.has(i.path));
   items = items.filter(i => !oc.has(i.path));
@@ -210,7 +213,7 @@ export function buildTree(items) {
 const treeWords = () => fold($('treeFilter').value).split(' ').filter(Boolean);
 export function renderTree() {
   const words = treeWords(), f = words.length > 0;
-  const list = treeItems.filter(i => !f || (k => words.every(w => k.includes(w.length > 2 ? w : ' ' + w)))(' ' + fold(i.path.split('/').slice(1).join('/').replace(/\.pdf$/i, '') || i.file.name) + ' '));
+  const list = treeItems.filter(i => !f || (k => words.every(w => k.includes(w.length > 2 ? w : ' ' + w)))(' ' + fold(semExt(i.path.split('/').slice(1).join('/')) || i.file.name) + ' '));
   $('treeFilterX').hidden = !$('treeFilter').value;
   $('treeCount').textContent = f && list.length ? list.length + ' de ' + treeItems.length + ' cifra' + (treeItems.length > 1 ? 's' : '') : '';
   const root = { d: {}, f: [] };
@@ -225,9 +228,9 @@ export function renderTree() {
   const aberta = curPath ? curPath.split('/').slice(1, -1) : [];
   const html = (n, nivel = 0, noCaminho = true) => '<ul>' +
     Object.keys(n.d).sort(byName).map(k => { const c = noCaminho && aberta[nivel] === k; return `<li><details${f || c ? ' open' : ''}><summary>${hiName(k, words)}</summary>${html(n.d[k], nivel + 1, c)}</details></li>`; }).join('') +
-    n.f.sort((a, b) => byName(a.name, b.name)).map(x => { const i = treeItems.indexOf(x.it), nm = esc(x.name.replace(/\.pdf$/i, '')); return `<li class="fi"><button class="f${x.it.path === curPath ? ' on' : ''}" data-i="${i}" title="${esc(x.name)}">${hiName(x.name.replace(/\.pdf$/i, ''), words)}</button><button class="fx" data-i="${i}" aria-label="Excluir ${nm}" title="Excluir da lista">${LIXO}</button></li>`; }).join('') +
+    n.f.sort((a, b) => byName(a.name, b.name)).map(x => { const i = treeItems.indexOf(x.it), nm = esc(semExt(x.name)), tb = isTab(x.it.file); return `<li class="fi"><button class="f${tb ? ' tab' : ''}${x.it.path === curPath ? ' on' : ''}" data-i="${i}" title="${esc(x.name)}">${tb ? ICO_TAB : ICO_PDF}${hiName(semExt(x.name), words)}</button><button class="fx" data-i="${i}" aria-label="Excluir ${nm}" title="Excluir da lista">${LIXO}</button></li>`; }).join('') +
     '</ul>';
-  $('tree').innerHTML = list.length ? html(root) : '<p class="empty">' + (treeItems.length ? `Nenhuma cifra com “${esc($('treeFilter').value.trim())}”.` : 'Nenhum PDF nessa pasta.') + '</p>';
+  $('tree').innerHTML = list.length ? html(root) : '<p class="empty">' + (treeItems.length ? `Nenhuma cifra com “${esc($('treeFilter').value.trim())}”.` : 'Nenhuma cifra nem tab nessa pasta.') + '</p>';
 }
 $('treeFilter').oninput = renderTree;
 const treeClear = () => { $('treeFilter').value = ''; renderTree(); };
@@ -252,6 +255,9 @@ $('tree').addEventListener('keydown', e => {
    Cifra "Enviadas pelo app": é apagada do navegador de verdade. Cifra da pasta do aparelho ou do
    Google Drive: o app não pode apagar o arquivo, então ela só fica oculta (lembrado em `ce_ocultas`,
    pelo caminho) e o botão "Mostrar" embaixo da busca traz de volta. */
+/* ícones da árvore: folha de cifra (PDF) e tablatura (Guitar Pro, MusicXML), para saber qual é qual */
+const ICO_PDF = '<svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H6zm7 1.5V8h4.5zM8.5 12v1.5h8V12zm0 3.5V17h8v-1.5zm0 3.5v1.5h5V19z"/></svg>';
+const ICO_TAB = '<svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v1.5H3zm0 4.5h18V11H3zM3 14h18v1.5H3zm0 4.5h18V20H3zM6.5 3.5h2.2v4.4H6.5zm6 4.5h2.2v4.4h-2.2zm-4 4.5h2.2v4.4H8.5zm8 4.5h2.2v4.4h-2.2z"/></svg>';
 const LIXO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7zm4 2v8h1.5v-8zm2.5 0v8H14v-8z"/></svg>';
 const OCULTAS = 'ce_ocultas';
 let hidItems = [];
@@ -259,7 +265,7 @@ function ocultas() { try { const a = JSON.parse(store.get(OCULTAS) || '[]'); ret
 const setOcultas = a => store.set(OCULTAS, a.length ? JSON.stringify([...new Set(a)]) : null);
 function contagem() {
   const n = treeItems.length, root = (treeItems[0] || hidItems[0])?.path.split('/')[0] || 'Cifras';
-  $('dirName').textContent = n ? root + ' · ' + n + ' cifra' + (n > 1 ? 's' : '') : 'Nenhum PDF nessa pasta';
+  $('dirName').textContent = n ? root + ' · ' + n + ' cifra' + (n > 1 ? 's' : '') : 'Nenhuma cifra nessa pasta';
   $('treeHid').hidden = !hidItems.length;
   $('treeHidN').textContent = hidItems.length === 1 ? '1 cifra oculta' : hidItems.length + ' cifras ocultas';
 }
@@ -277,7 +283,7 @@ function excluirPedir(it) {
   const d = $('delConfirm'), name = it.file.name, mem = resumo(name);
   /* outra cifra com o mesmo nome usa a mesma memória: aí não vem marcado para não apagar a dela */
   const outra = treeItems.concat(hidItems).some(i => i !== it && i.file.name === name);
-  $('delName').textContent = name.replace(/\.pdf$/i, '');
+  $('delName').textContent = semExt(name);
   $('delWhat').textContent = it.up ? 'Ela sai da lista e é apagada deste aparelho. Não dá para desfazer.'
     : 'Ela some da lista. O arquivo continua ' + (it.drive ? 'no seu Google Drive' : 'na sua pasta') + '; para trazer de volta, toque em “Mostrar” embaixo da busca.';
   $('delMemBox').hidden = !mem.length;
@@ -310,21 +316,34 @@ function fecharCifra() {
   if (sdk && pPlaying) sdk.pause();
   if (eCtl && !ePaused) eCtl.pause();
   if (yPlayingNow()) yToggle();
-  zSet(false); setMarking(false); setEditing(false); loopReset();
-  ++openTok; S = null; docP = null; cifraArq = null; musKey = '';
-  if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
+  fecharTab(); soltarPdf();
+  ++openTok;
   $('pdfName').textContent = 'Nenhuma cifra aberta';
-  $('pdfbar').hidden = $('toggles').hidden = $('status').hidden = $('helpBtn').hidden = true;
-  $('thumbs').hidden = true; $('thumbs').dataset.tok = '';
   $('view').innerHTML = VIEW0;
   $('dropDemo').onclick = () => $('wDemo').click();
+}
+/* solta o PDF aberto (S) e esconde as barras dele, sem mexer na música nem na tela */
+function soltarPdf() {
+  zSet(false); setMarking(false); setEditing(false); loopReset();
+  S = null; docP = null; cifraArq = null; musKey = '';
+  if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
+  $('pdfbar').hidden = $('toggles').hidden = $('status').hidden = $('helpBtn').hidden = true;
+  $('thumbs').hidden = true; $('thumbs').dataset.tok = '';
+}
+/* abre uma tab (js/tab.js) no lugar do PDF. A música da coluna fica como está: nesta primeira etapa a tab
+   toca com o som do próprio arquivo, e a rolagem, as marcas e o Roteiro do PDF não valem para ela. */
+function abrirTabAqui(file) {
+  soltarPdf();
+  const tok = ++openTok;
+  $('pdfName').textContent = file.name;
+  abrirTab(file, tok, t => t === openTok);
 }
 $('tree').addEventListener('contextmenu', e => {
   const b = e.target.closest('button.f');
   if (!b) return;
   e.preventDefault(); excluirPedir(treeItems[+b.dataset.i]);
 });
-/* PDF avulso (solto na tela, "Abrir PDF" ou enviado pela playlist): entra na pasta "Enviadas pelo app"
+/* PDF ou tab avulsa (solta na tela, "Abrir arquivo" ou enviada pela playlist): entra na pasta "Enviadas pelo app"
    e fica guardado no navegador, para continuar na árvore depois de recarregar ou fechar o app.
    Devolve false se o navegador não deixou guardar (ela fica na árvore só até recarregar). */
 export async function guardarNaArvore(file) {
@@ -371,11 +390,12 @@ document.addEventListener('drop', async e => {
   else {
     const f = e.dataTransfer.files[0];
     if (f && isAudio(f)) loadAudio(f);
-    else if (f && isPdf(f)) avulso(f);
+    else if (f && isCifra(f)) avulso(f);
   }
 });
 
 iniciarDrive();
+iniciarTab();
 /* ---------- Abas ---------- */
 export let curTab = 'link';
 export function tab(which) {
@@ -482,10 +502,10 @@ export function plTrack(s, t) {
   plLastUri = t.uri;
   if (plView === 'tracks' && !$('plList').hidden) plRender();
   const artists = (t.artists || []).map(a => a.name).join(' ');
-  if (!treeItems.length) { plSay('Tocando “' + t.name + '”. Abra a sua pasta de cifras (botão Abrir PDF ou pasta) para as cifras abrirem sozinhas.'); plNeed(t); return; }
+  if (!treeItems.length) { plSay('Tocando “' + t.name + '”. Abra a sua pasta de cifras (botão Abrir arquivo ou pasta) para as cifras abrirem sozinhas.'); plNeed(t); return; }
   const it = findSheet(t.name, artists);
   if (!it) { plSay('“' + t.name + '” não tem cifra na sua pasta.'); plNeed(t); return; }
-  plSay('“' + t.name + '”: cifra aberta (' + it.path.split('/').pop().replace(/\.pdf$/i, '') + ').', true);
+  plSay('“' + t.name + '”: cifra aberta (' + semExt(it.path.split('/').pop()) + ').', true);
   if (it.path === curPath) return;
   curPath = it.path; renderTree();
   plSkipFind = it.file.name;
@@ -585,7 +605,7 @@ async function pdfLines() {
     .filter(l => /\p{L}{3}/u.test(l) && !/^(canto|intro|introdu|tom|capo|afina|vers|refr)/i.test(l));
 }
 async function guess(file) {
-  const name = tidyName(file.name.replace(/\.pdf$/i, '')).replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+  const name = tidyName(semExt(file.name)).replace(/\s*\([^)]*\)\s*/g, ' ').trim();
   if (/\p{L}{3}/u.test(name) && !GENERIC.test(name)) {
     const [title, artist = ''] = name.split(/\s+[-–|]\s+/).map(clean).filter(Boolean);
     if (title) return { title, artist };
@@ -755,7 +775,7 @@ async function showDoc(doc, name, tok) {
     S.pages.push({ page, el: pe, w: vp.width, h: vp.height, staves: null });
   }
   $('pdfbar').hidden = false; $('toggles').hidden = false; $('status').hidden = false;
-  $('pdfTitle').textContent = name.replace(/\.pdf$/i, '');
+  $('pdfTitle').textContent = semExt(name);
   $('pgN').textContent = S.pages.length;
   $('pgIn').value = 1;
   el.scrollTop = 0; infoMsgUntil = 0; follow = 0; lastPos = 0;
@@ -1281,7 +1301,7 @@ $('memForget').onclick = () => {
   if (!S) return;
   memOpen(false);
   const d = $('memConfirm');
-  $('memConfirmName').textContent = S.name.replace(/\.pdf$/i, '');
+  $('memConfirmName').textContent = semExt(S.name);
   $('memConfirmList').innerHTML = resumo(S.name).map(x => '<li>' + esc(x) + '</li>').join('');
   d.dataset.name = S.name; d.returnValue = '';
   d.showModal();
