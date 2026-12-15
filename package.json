@@ -1,0 +1,13 @@
+{
+  "name": "cifra-expert",
+  "private": true,
+  "description": "Cifra Expert: testes de ponta a ponta (o app em si não precisa de build)",
+  "scripts": {
+    "start": "node tests/server.mjs",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "pdfjs-dist": "3.11.174"
+  }
+}
