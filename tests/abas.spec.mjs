@@ -108,3 +108,21 @@ test('voltando para a cifra, cada aba põe de volta a sua música, sem nova busc
   await expect(page.locator('#pTitle')).toHaveText('Espelho (Spotify)');
   expect(buscas).toEqual([]);
 });
+
+test('"Esconder lista" esconde as playlists do Spotify Premium', async ({ page }) => {
+  await page.route('https://api.spotify.com/v1/me/playlists**', r => r.fulfill({ json: { items: [
+    { id: 'pl1', uri: 'spotify:playlist:pl1', name: 'Choros para estudar', images: [], tracks: { total: 3 }, owner: { display_name: 'Eu' } }] } }));
+  await page.goto('/');
+  await page.locator('#tabPrem').click();
+  const lista = page.locator('#plList');
+  await page.locator('#plBtn').click();
+  await expect(lista).toBeVisible();
+  await expect(lista).toContainText('Choros para estudar');
+  await expect(page.locator('#plBtn')).toHaveText('Esconder lista');
+  await page.locator('#plBtn').click();
+  await expect(lista).toBeHidden();
+  await expect(page.locator('#plBtn')).toHaveText('Escolher playlist');
+  /* abre de novo sem carregar outra vez */
+  await page.locator('#plBtn').click();
+  await expect(lista).toContainText('Choros para estudar');
+});
