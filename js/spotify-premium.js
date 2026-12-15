@@ -65,7 +65,7 @@ export function volSet(v, muted) {
   store.set('ce_vol', String(vol)); store.set('ce_mute', volMuted ? '1' : '0');
   volUi(); if (!pendingPause) sdk?.setVolume(volNow());
 }
-export let sdk = null, deviceId = null, pPlaying = false, pPos = 0, pDur = 0, pAt = 0, pMeta = { title: '', artist: '' };
+export let sdk = null, deviceId = null, pPlaying = false, pPos = 0, pDur = 0, pAt = 0, pMeta = { title: '', artist: '' }, pUri = '';
 function showState(s) {
   if (!s) return;
   const t = s.track_window.current_track;
@@ -74,7 +74,7 @@ function showState(s) {
     sdk.pause().then(() => sdk.setVolume(volNow()));
   }
   pPlaying = !s.paused; pPos = s.position; pDur = s.duration; pAt = performance.now();
-  pMeta = { title: t?.name || '', artist: t?.artists?.[0]?.name || '' };
+  pMeta = { title: t?.name || '', artist: t?.artists?.[0]?.name || '' }; pUri = t?.uri || '';
   plTrack(s, t);
   $('pTitle').textContent = t?.name || '—';
   $('pArtist').textContent = (t?.artists || []).map(a => a.name).join(', ');
@@ -105,7 +105,7 @@ export function startSdk() {
   requestAnimationFrame(tick);
   window.onSpotifyWebPlaybackSDKReady = () => {
     sdk = new Spotify.Player({ name: 'Cifra Expert', getOAuthToken: cb => token().then(cb).catch(() => {}), volume: volNow() });
-    sdk.addListener('ready', ({ device_id }) => { deviceId = device_id; $('devState').textContent = 'Player conectado à sua conta.'; if (pendingAuto) { const g = pendingAuto; pendingAuto = null; runAuto(g); } });
+    sdk.addListener('ready', ({ device_id }) => { deviceId = device_id; $('devState').textContent = 'Player conectado à sua conta.'; if (pendingAuto) { const g = pendingAuto; pendingAuto = null; if (g.uri) playUri(g.uri, true); else runAuto(g); } });
     sdk.addListener('not_ready', () => { deviceId = null; $('devState').textContent = 'Player desconectado.'; });
     sdk.addListener('player_state_changed', showState);
     sdk.addListener('authentication_error', ({ message }) => { $('devState').textContent = 'Erro de login: ' + message; });

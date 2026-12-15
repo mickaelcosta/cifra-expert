@@ -2,7 +2,7 @@
 import { $, PLAY, PAUSE, fmt, store, trackId } from './util.js';
 
 /* ---------- Modo 1: Embed (iFrame API) ---------- */
-export let eCtl = null, ePaused = true, ePos = 0, eDur = 0, eAt = 0, eMeta = { title: '', artist: '' };
+export let linkUri = '', eCtl = null, ePaused = true, ePos = 0, eDur = 0, eAt = 0, eMeta = { title: '', artist: '' };
 let eApi = null;
 function makeCtl(uri) {
   eApi.createController($('embed'), { uri, width: '100%', height: 152 }, c => {
@@ -17,7 +17,7 @@ function makeCtl(uri) {
   });
 }
 function loadLink(uri) {
-  store.set('ce_link', uri);
+  store.set('ce_link', uri); linkUri = uri;
   loadMeta(uri);
   if (eCtl) eCtl.loadUri(uri);
   else if (eApi) makeCtl(uri);
@@ -31,6 +31,11 @@ async function loadMeta(uri) {
     const j = await r.json();
     if (j.title) { $('eTitle').textContent = j.title; eMeta = { title: j.title, artist: '' }; }
   } catch {}
+}
+/* o link guardado para a cifra (memória por cifra) */
+export function linkAbrir(uri) {
+  $('linkInput').value = 'https://open.spotify.com/track/' + uri.split(':').pop();
+  if (eApi) loadLink(uri); else { store.set('ce_link', uri); linkUri = uri; }
 }
 const es = document.createElement('script');
 

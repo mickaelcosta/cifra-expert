@@ -321,3 +321,11 @@ html.estudo .score>.bar,html.estudo .pdfbar,html.estudo .side,html.estudo .thumb
 html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 @media(max-width:820px){html.estudo .score{height:100vh;height:100svh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* memória por cifra (botão do relógio na barra do PDF) */
+.memWrap #memPop{width:min(300px,86vw);gap:8px;padding:12px;color:var(--ink);font-size:14px;line-height:1.35;cursor:default}
+.memWrap #memPop ul{margin:0;padding-left:18px;display:grid;gap:3px}
+.memWrap #memPop small{color:var(--mute)}
+.memWrap #memPop #memForget{border:1px solid var(--line);text-align:center}
+.memWrap #memPop #memForget:disabled{opacity:.5}
+#memBtn.has{position:relative}
+#memBtn.has::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--acc)}

@@ -7,7 +7,7 @@ import { driveOpen } from './drive.js';
 
 /* ---------- Arquivo de áudio (modo 3) ---------- */
 export const au = $('audio');
-export let fUrl = null, fMeta = { title: '', artist: '' };
+export let fUrl = null, fMeta = { title: '', artist: '' }, fName = '';
 export function loadAudio(file, quiet) {
   if (!file) return;
   setTimeout(() => analyzeTempo(file, fUrl), 300);
@@ -17,7 +17,7 @@ export function loadAudio(file, quiet) {
   au.defaultPlaybackRate = au.playbackRate = rate();
   const n = file.name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').trim();
   const [title = '', artist = ''] = n.split(/\s+[-–|]\s+/).map(clean);
-  fMeta = { title, artist };
+  fMeta = { title, artist }; fName = file.name;
   $('fTitle').textContent = n;
   $('fInfo').textContent = quiet ? 'Encontrado na pasta da cifra. Toque aqui para treinar com velocidade ajustável.' : 'Pronto. Ajuste a velocidade em “Treino”, logo abaixo.';
   if (!quiet) tab('file');
