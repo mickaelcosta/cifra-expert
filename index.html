@@ -420,10 +420,10 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
   <div class="split" id="splitMusic" role="separator" aria-orientation="vertical" aria-label="Largura do painel de música" tabindex="0" title="Arraste para mudar a largura. Clique duas vezes para voltar ao padrão."></div>
   <section class="music" aria-label="Spotify">
     <div class="tabs" role="tablist">
-      <button role="tab" id="tabLink" aria-selected="true">Link rápido</button>
       <button role="tab" id="tabYt" aria-selected="false">YouTube</button>
       <button role="tab" id="tabPrem" aria-selected="false">Spotify Premium</button>
       <button role="tab" id="tabFile" aria-selected="false">Áudio (MP3)</button>
+      <button role="tab" id="tabLink" aria-selected="true">Link Spotify</button>
     </div>
 
     <!-- Modo 1: embed, sem login de desenvolvedor -->
@@ -616,9 +616,9 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
         <div class="opts" role="group" aria-label="Você tem Spotify Premium?"><button type="button" id="wPremY" aria-pressed="false">Sim, tenho Premium</button><button type="button" id="wPremN" aria-pressed="false">Não tenho</button></div>
         <ul class="src3">
           <li id="wsYt"><b>YouTube:</b> toca a música inteira de graça e encontra a música da cifra sozinho.</li>
-          <li id="wsLink"><b>Link rápido:</b> cole o link da música no Spotify. Sem login no Spotify, toca só 30 segundos.</li>
           <li id="wsPrem"><b>Spotify Premium:</b> toca a música inteira e encontra a música da cifra sozinho.</li>
           <li id="wsFile"><b>Áudio (MP3):</b> seus próprios arquivos, com velocidade ajustável.</li>
+          <li id="wsLink"><b>Link Spotify:</b> cole o link da música no Spotify. Sem login no Spotify, toca só 30 segundos.</li>
         </ul>
       </div></li>
       <li><i>2</i><div>
@@ -3689,7 +3689,7 @@ $('wDrive').onclick = () => { welcomeClose(); driveStart(); };
   }
   if (store.get('ce_tok')) { const t = store.get('ce_tab'); tab(t === 'yt' || t === 'link' ? t : 'prem'); startSdk(); }
   else {
-    /* quem disse "Não tenho" Premium antes da aba YouTube existir tinha ficado no Link rápido: passa uma vez para o YouTube */
+    /* quem disse "Não tenho" Premium antes da aba YouTube existir tinha ficado no Link Spotify: passa uma vez para o YouTube */
     if (store.get('ce_premium') === 'nao' && !store.get('ce_ytmig')) { store.set('ce_ytmig', '1'); if (store.get('ce_tab') !== 'prem') store.set('ce_tab', 'yt'); }
     const t = store.get('ce_tab');
     tab(t === 'link' || t === 'yt' ? t : !t && store.get('ce_premium') === 'nao' ? 'yt' : 'prem');
