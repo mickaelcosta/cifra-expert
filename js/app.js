@@ -305,7 +305,11 @@ $('delConfirm').addEventListener('close', async () => {
 });
 /* fecha a cifra aberta: para a música dela, sai do modo estudo e volta à tela inicial do #view */
 function fecharCifra() {
-  if (S && cur().playing()) $('zPlay').click();
+  /* para qualquer player que esteja tocando, não só o da aba atual (a aba pode ter mudado sozinha) */
+  if (!au.paused) au.pause();
+  if (sdk && pPlaying) sdk.pause();
+  if (eCtl && !ePaused) eCtl.pause();
+  if (yPlayingNow()) yToggle();
   zSet(false); setMarking(false); setEditing(false); loopReset();
   ++openTok; S = null; docP = null; cifraArq = null; musKey = '';
   if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
