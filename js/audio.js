@@ -1,7 +1,9 @@
 // Aba Áudio (MP3): arquivo de áudio, BPM do áudio/Deezer e pasta de músicas.
 import { $, esc, byName } from './util.js';
 import { segCounts, bestMatch, clean, norm } from './nomes.js';
-import { S, setPlSkipFind, openPdf, isAudio, curPath, setCurPath, treeItems, renderTree, driveOpen, curTab, tab, plNeed, plSay, cur, rate, rateUi, lpOn, isScore, tempoUi, infoUi } from './app.js';
+import { S, setPlSkipFind, openPdf, isAudio, curPath, setCurPath, treeItems, renderTree, curTab, tab, plNeed, plSay, cur, rate, rateUi, lpOn, infoUi } from './app.js';
+import { isScore, tempoUi } from './tempo.js';
+import { driveOpen } from './drive.js';
 
 /* ---------- Arquivo de áudio (modo 3) ---------- */
 export const au = $('audio');
