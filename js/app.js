@@ -95,7 +95,12 @@ $('pickBtn').onclick = e => { e.stopPropagation(); menuOpen($('pickMenu').hidden
 document.addEventListener('click', () => menuOpen(false));
 $('pickFile').onclick = () => $('pdfInput').click();
 $('pickDir').onclick = () => $('dirInput').click();
-$('pdfInput').onchange = e => { openPdf(e.target.files[0]); e.target.value = ''; };
+/* PDF avulso: abre e entra na árvore (pasta "Enviadas pelo app"), igual ao arrastar */
+async function avulso(f) {
+  openPdf(f);
+  if (!await guardarNaArvore(f)) flash('Não deu para guardar a cifra no navegador; ela some da lista ao recarregar a página.');
+}
+$('pdfInput').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f && isPdf(f)) avulso(f); };
 $('dirInput').onchange = e => { driveSrc(null); treeDel(); buildTree([...e.target.files].map(f => ({ path: f.webkitRelativePath || f.name, file: f }))); e.target.value = ''; };
 
 /* barra lateral */
@@ -205,8 +210,10 @@ export function renderTree() {
     for (const p of parts) n = n.d[p] ||= { d: {}, f: [] };
     n.f.push({ name, it });
   }
-  const html = n => '<ul>' +
-    Object.keys(n.d).sort(byName).map(k => `<li><details${f ? ' open' : ''}><summary>${hiName(k, words)}</summary>${html(n.d[k])}</details></li>`).join('') +
+  /* a pasta da cifra aberta já vem aberta, para ela aparecer marcada (ex.: a que acabou de ser solta na tela) */
+  const aberta = curPath ? curPath.split('/').slice(1, -1) : [];
+  const html = (n, nivel = 0, noCaminho = true) => '<ul>' +
+    Object.keys(n.d).sort(byName).map(k => { const c = noCaminho && aberta[nivel] === k; return `<li><details${f || c ? ' open' : ''}><summary>${hiName(k, words)}</summary>${html(n.d[k], nivel + 1, c)}</details></li>`; }).join('') +
     n.f.sort((a, b) => byName(a.name, b.name)).map(x => `<li><button class="f${x.it.path === curPath ? ' on' : ''}" data-i="${treeItems.indexOf(x.it)}" title="${esc(x.name)}">${hiName(x.name.replace(/\.pdf$/i, ''), words)}</button></li>`).join('') +
     '</ul>';
   $('tree').innerHTML = list.length ? html(root) : '<p class="empty">' + (treeItems.length ? `Nenhuma cifra com “${esc($('treeFilter').value.trim())}”.` : 'Nenhum PDF nessa pasta.') + '</p>';
@@ -227,6 +234,22 @@ $('tree').addEventListener('keydown', e => {
   const bs = treeBtns(), i = bs.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1);
   if (i < 0) $('treeFilter').focus(); else bs[Math.min(i, bs.length - 1)]?.focus();
 });
+/* PDF avulso (solto na tela, "Abrir PDF" ou enviado pela playlist): entra na pasta "Enviadas pelo app"
+   e fica guardado no navegador, para continuar na árvore depois de recarregar ou fechar o app.
+   Devolve false se o navegador não deixou guardar (ela fica na árvore só até recarregar). */
+export async function guardarNaArvore(file) {
+  const saved = await upSave(file);
+  upItems = upItems.filter(u => u.name !== file.name).concat({ name: file.name, file });
+  const root = treeItems[0]?.path.split('/')[0] || 'Cifras';
+  treeItems = treeItems.filter(i => !(i.up && i.file.name === file.name));
+  const it = { path: root + '/' + UP_DIR + '/' + file.name, file, up: true };
+  treeItems.push(it);
+  $('dirName').textContent = root + ' · ' + treeItems.length + ' cifra' + (treeItems.length > 1 ? 's' : '');
+  side(true);
+  curPath = it.path; $('treeFilter').value = ''; renderTree();
+  if (aItems.length) aRender();
+  return saved;
+}
 $('tree').onclick = e => {
   const b = e.target.closest('button.f');
   if (!b) return;
@@ -253,7 +276,11 @@ document.addEventListener('drop', async e => {
   e.preventDefault(); $('drop')?.classList.remove('on');
   const entry = e.dataTransfer.items?.[0]?.webkitGetAsEntry?.();
   if (entry?.isDirectory) { const out = []; await walk(entry, out); driveSrc(null); treeDel(); buildTree(out); }
-  else { const f = e.dataTransfer.files[0]; if (f && isAudio(f)) loadAudio(f); else openPdf(f); }
+  else {
+    const f = e.dataTransfer.files[0];
+    if (f && isAudio(f)) loadAudio(f);
+    else if (f && isPdf(f)) avulso(f);
+  }
 });
 
 iniciarDrive();
@@ -302,19 +329,9 @@ $('upInput').onchange = async e => {
     const base = (plWant.name + (plWant.artist ? ' - ' + plWant.artist.split(',')[0] : '')).replace(/[\\/:*?"<>|]+/g, ' ').trim();
     file = new File([file], base + '.pdf', { type: 'application/pdf' });
   }
-  const saved = await upSave(file);
-  upItems = upItems.filter(u => u.name !== file.name).concat({ name: file.name, file });
-  const root = treeItems[0]?.path.split('/')[0] || 'Cifras';
-  treeItems = treeItems.filter(i => !(i.up && i.file.name === file.name));
-  const it = { path: root + '/' + UP_DIR + '/' + file.name, file, up: true };
-  treeItems.push(it);
-  if (treeItems.length === 1) $('dirName').textContent = root + ' · 1 cifra';
-  else $('dirName').textContent = root + ' · ' + treeItems.length + ' cifras';
-  side(true);
-  curPath = it.path; $('treeFilter').value = ''; renderTree();
+  const saved = await guardarNaArvore(file);
   plSay('“' + plWant.name + '”: cifra enviada e aberta.' + (saved ? '' : ' (Não deu para guardar no navegador; ela some ao recarregar a página.)'), true);
   plWant = null;
-  if (aItems.length) aRender();
   if (plTracks?.length) { for (const t of plTracks) t.sheet = !!findSheet(t.name, plArtists(t)); if (plView === 'tracks') plRender(); }
   plSkipFind = file.name;
   openPdf(file);

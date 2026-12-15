@@ -157,8 +157,12 @@ cur().meta()     // { title, artist } da música
 
 ### Árvore de cifras
 
-- Origem: arquivo avulso, pasta do aparelho (`#dirInput` ou arrastar), Google Drive (`drive.js`) ou as
-  cifras enviadas pelo app (pasta virtual "Enviadas pelo app", guardadas no IndexedDB, store `up`).
+- Origem: pasta do aparelho (`#dirInput` ou arrastar), Google Drive (`drive.js`) ou as cifras enviadas
+  pelo app (pasta virtual "Enviadas pelo app", guardadas no IndexedDB, store `up`).
+- **PDF avulso** (solto em "Solte aqui o PDF da cifra", aberto por "Abrir PDF" ou enviado pelo convite da
+  playlist) passa por `guardarNaArvore(file)`: entra em "Enviadas pelo app", fica guardado no store `up` e
+  continua na árvore depois de recarregar ou fechar o app, junto de qualquer pasta aberta. Um PDF com o
+  mesmo nome substitui o anterior (não duplica). A pasta da cifra aberta (`curPath`) já aparece aberta.
 - `buildTree(items)` separa PDFs e áudios (os áudios viram `audioByName`, para parear pelo nome) e
   `renderTree()` desenha e filtra (busca sem acento, palavras em qualquer ordem).
 - **Sobrevive ao login do Spotify**, que troca de página: `treeSave(jump)` guarda a árvore no IndexedDB
@@ -306,7 +310,7 @@ Uma chave nova por cifra que deve ser apagada por "Esquecer" entra em `CHAVES` (
 | --- | --- |
 | sessionStorage `ce_ver` | `code_verifier` do login PKCE do Spotify, durante o redirecionamento |
 | sessionStorage `ce_gtok` | token do Google Drive (dura ~1 h; some ao fechar a aba) |
-| IndexedDB `cifra-expert` (v2), store `up` | PDFs enviados pelo app (`{ name, blob, at }`) |
+| IndexedDB `cifra-expert` (v2), store `up` | PDFs avulsos (soltos na tela, "Abrir PDF" ou enviados pela playlist), pasta "Enviadas pelo app" (`{ name, blob, at }`) |
 | IndexedDB `cifra-expert` (v2), store `tree` | a árvore de cifras guardada (chave `cur`), ver [Árvore de cifras](#árvore-de-cifras) |
 | Cache Storage `cifra-expert-<n>` | arquivos do app e pdf.js guardados pelo service worker, ver [App instalável](#app-instalável-pwa) |
 
