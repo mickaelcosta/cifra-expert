@@ -182,7 +182,8 @@ cur().meta()     // { title, artist } da música
   embaixo da busca traz todas de volta. As ocultas também vão no `treeSave`. Se a cifra tem algo
   guardado, o diálogo oferece "Também esquecer…" (`esquecer()`): vem marcado só para as enviadas
   pelo app e quando nenhuma outra cifra da árvore tem o mesmo nome (a memória é pelo nome).
-  A cifra aberta continua na tela até abrir outra.
+  Se a cifra excluída é a que está aberta, `fecharCifra()` para a música dela, sai do modo estudo e
+  volta o `#view` para a tela inicial ("Solte aqui o PDF da cifra", guardada em `VIEW0`).
 
 ### Playlist do Spotify
 
