@@ -2,7 +2,7 @@
 // marcas e Roteiro da partitura, rolagem automática (frame()), modo estudo e boas-vindas.
 // Mapa do código, estado compartilhado (S, cur()) e o que fica guardado: DOCUMENTACAO.md.
 import { $, PLAY, PAUSE, fmt, store, esc, stem, byName } from './util.js';
-import { fold, hiName, tidyName, bestMatch, findSheetIn, clean, GENERIC, isPdf, isTab, isCifra, tipoDe, semExt } from './nomes.js';
+import { fold, hiName, tidyName, bestMatch, findSheetIn, clean, GENERIC, isTab, isCifra, tipoDe, semExt, parDe } from './nomes.js';
 import { yP, yReady, yPlaying, yMeta, yId, yVol, yMuted, yRate, yPosNow, yPlayingNow, yDurNow, yVolSet, ytEnsure, ytAuto, ytAbrir, yToggle, ySeek, iniciarYouTube } from './youtube.js';
 import { au, fMeta, fName, loadAudio, aItems, aRender, audioForSheet, aPlay, iniciarAudio } from './audio.js';
 import { REDIRECT, login, tokenReq, api, VOL_ON, VOL_OFF, vol, volMuted, volSet, sdk, deviceId, pPlaying, pPos, pDur, pAt, pMeta, pUri, setPendingAuto, spCid, playUri, startSdk, render, searchTracks, iniciarSpotifyPremium } from './spotify-premium.js';
@@ -13,7 +13,7 @@ import { lerp, timeMap, isScore, tempoNow, tempoUi, scoreMap, mRect, iniciarTemp
 import { lyrCheck } from './letra.js';
 import { readRows, findStaves, orderText } from './partitura.js';
 import { gTok, gExp, gFolder, setGFolder, driveSrc, driveOpen, driveStart, iniciarDrive } from './drive.js';
-import { abrirTab, fecharTab, iniciarTab } from './tab.js';
+import { abrirTab, fecharTab, iniciarTab, T, tabTocando, tabPlayPause, tabZoom } from './tab.js';
 
 
 /* ---------- PDF ---------- */
@@ -37,8 +37,10 @@ async function pdfjs() {
 export async function openPdf(file) {
   if (!file || !isCifra(file)) return;
   /* tab do Guitar Pro ou MusicXML: o js/tab.js desenha no lugar do PDF (a música da coluna não muda) */
+  parUi(file.name);
   if (isTab(file)) { abrirTabAqui(file); return; }
-  fecharTab();
+  /* saindo de uma tab: os botões dela voltam do menu do modo estudo antes de ela fechar */
+  if (T) { zSet(false); fecharTab(); }
   const tok = ++openTok;
   if (pdfUrl) URL.revokeObjectURL(pdfUrl);
   pdfUrl = URL.createObjectURL(file);
@@ -90,11 +92,13 @@ function musicaAgora() {
 /* a música que tocou 5 s com a cifra aberta fica sendo a música dela */
 let musKey = '', musT = 0;
 setInterval(() => {
-  if (!S || !cur().playing()) return;
+  /* vale também para a tab que toca com a música (som "Com a música", ver tab.js) */
+  const nome = S?.name || (T?.som === 'musica' ? T.name : null);
+  if (!nome || !cur().playing()) return;
   const m = musicaAgora(); if (!m) return;
-  const k = S.name + '|' + (m.id || m.uri || m.nome);
+  const k = nome + '|' + (m.id || m.uri || m.nome);
   if (k !== musKey) { musKey = k; musT = 0; }
-  if (++musT === 5) guardarMusica(S.name, m);
+  if (++musT === 5) guardarMusica(nome, m);
 }, 1000);
 const menuOpen = v => { $('pickMenu').hidden = !v; $('pickBtn').setAttribute('aria-expanded', v); };
 $('pickBtn').onclick = e => { e.stopPropagation(); menuOpen($('pickMenu').hidden); };
@@ -264,6 +268,7 @@ let hidItems = [];
 function ocultas() { try { const a = JSON.parse(store.get(OCULTAS) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
 const setOcultas = a => store.set(OCULTAS, a.length ? JSON.stringify([...new Set(a)]) : null);
 function contagem() {
+  parUi();
   const n = treeItems.length, root = (treeItems[0] || hidItems[0])?.path.split('/')[0] || 'Cifras';
   $('dirName').textContent = n ? root + ' · ' + n + ' cifra' + (n > 1 ? 's' : '') : 'Nenhuma cifra nessa pasta';
   $('treeHid').hidden = !hidItems.length;
@@ -316,7 +321,7 @@ function fecharCifra() {
   if (sdk && pPlaying) sdk.pause();
   if (eCtl && !ePaused) eCtl.pause();
   if (yPlayingNow()) yToggle();
-  fecharTab(); soltarPdf();
+  fecharTab(); soltarPdf(); parUi('');
   ++openTok;
   $('pdfName').textContent = 'Nenhuma cifra aberta';
   $('view').innerHTML = VIEW0;
@@ -364,12 +369,26 @@ $('tree').onclick = e => {
   if (x) { excluirPedir(treeItems[+x.dataset.i]); return; }
   const b = e.target.closest('button.f');
   if (!b) return;
-  const it = treeItems[+b.dataset.i];
+  abrirItem(treeItems[+b.dataset.i]);
+};
+/* abre uma cifra ou tab da árvore (clique na lista, ou "Ver a tab"/"Ver a cifra") */
+function abrirItem(it) {
+  if (!it) return;
   curPath = it.path;
   $('tree').querySelectorAll('.f.on').forEach(x => x.classList.remove('on'));
-  b.classList.add('on');
-  if (it.drive && !(it.file instanceof Blob)) driveOpen(it); else openPdf(it.file);
-};
+  $('tree').querySelector(`.f[data-i="${treeItems.indexOf(it)}"]`)?.classList.add('on');
+  if (it.drive && !(it.file instanceof Blob)) { parUi(it.file.name); driveOpen(it); } else openPdf(it.file);
+}
+/* ---------- Cifra e tab da mesma música ----------
+   Se a árvore tem um PDF e uma tab com o mesmo nome, a barra de um oferece abrir o outro ("Ver a tab" /
+   "Ver a cifra"). Confere de novo quando a árvore muda (pasta nova, cifra enviada ou excluída). */
+let parIt = null, parNome = '';
+function parUi(nome) {
+  if (nome !== undefined) parNome = nome;
+  parIt = parNome ? parDe(treeItems, parNome) : null;
+  $('pdfPar').hidden = $('tabPar').hidden = !parIt;
+}
+$('pdfPar').onclick = $('tabPar').onclick = () => abrirItem(parIt);
 
 /* arrastar arquivo ou pasta */
 async function walk(entry, out) {
@@ -436,6 +455,20 @@ async function musicaNaAba(aba) {
     $('eTitle').textContent = q;
     $('eArtist').innerHTML = 'A busca automática usa o modo Spotify Premium. Aqui, <a style="color:var(--acc)" href="https://open.spotify.com/search/' + encodeURIComponent(q) + '">procure no Spotify</a> e cole o link acima.';
   }
+}
+/* tab tocando "Com a música" (tab.js): procura a música dela como numa cifra aberta, uma vez por abertura.
+   g = título e artista escritos no próprio arquivo, que valem mais que o nome do arquivo. */
+export function musicaDaTab(file, g) {
+  if (cifraArq === file) return;
+  cifraArq = file; abasDaCifra = new Set([curTab]);
+  lastGuess = g?.title ? g : { title: '', artist: '' };
+  if (musicaVolta(musicaDaAba(file.name, curTab))) return;
+  /* o MP3 de mesmo nome na pasta: aqui a pessoa pediu para tocar com a música, então a aba Áudio abre */
+  const a = audioByName.get(stem(file.name));
+  if (a) { abasDaCifra.add('file'); loadAudio(a); return; }
+  const ai = audioForSheet(file.name);
+  if (ai && curTab === 'file') { aPlay(ai, false); return; }
+  autoFind(file, g);
 }
 $('tabLink').onclick = () => abaClicada('link');
 $('tabYt').onclick = () => abaClicada('yt');
@@ -627,8 +660,8 @@ export async function runAuto(g) {
   } catch (err) { $('results').innerHTML = `<li><small>${esc(err.message)}</small></li>`; }
 }
 export let lastGuess = { title: '', artist: '' };
-async function autoFind(file) {
-  const g = await guess(file);
+async function autoFind(file, g0) {
+  const g = g0?.title ? g0 : await guess(file);
   lastGuess = g;
   if (!g.title) return;
   const q = [g.title, g.artist].filter(Boolean).join(' ');
@@ -1150,16 +1183,17 @@ document.addEventListener('keyup', e => { if (e.key === ' ' && keyOn(e)) { e.pre
 /* entra sozinho quando a música começa a tocar (qualquer aba); "Sair" ou Esc volta. Depois de sair, não volta sozinho na mesma cifra. */
 let zOn = false, zSkip = '', zWas = false, zHome = null, zIdle = 0;
 function zSet(on, byUser) {
-  on = !!on && !!S;
+  on = !!on && !!(S || T);
   if (on === zOn) return;
   zOn = on;
-  const tg = $('toggles');
-  if (on) { zHome = [tg.parentNode, tg.nextSibling]; $('zTg').append(tg); }
-  else if (zHome) { zHome[0].insertBefore(tg, zHome[1]); zHome = null; }
+  /* os botões da barra vão para o menu flutuante enquanto o modo está ligado: os da cifra (PDF) ou os da tab */
+  if (on) { zHome = (T ? [$('tabMid'), $('tabCtl')] : [$('toggles')]).map(el => [el, el.parentNode, el.nextSibling]); for (const [el] of zHome) $('zTg').append(el); }
+  else if (zHome) { for (const [el, pai, prox] of zHome) pai.insertBefore(el, prox); zHome = null; }
   document.documentElement.classList.toggle('estudo', on);
   $('zbar').hidden = !on;
   $('zBtn').setAttribute('aria-pressed', on);
-  if (!on && byUser && S) zSkip = S.name;
+  $('tabZ').setAttribute('aria-pressed', on);
+  if (!on && byUser && (S || T)) zSkip = (S || T).name;
   if (on) { zMin(matchMedia('(max-width:820px)').matches); zSize(); zWake(); if (matchMedia('(max-width:820px)').matches) document.querySelector('.score').scrollIntoView({ block: 'start' }); }
 }
 function zMin(v) { $('zbar').classList.toggle('min', v); $('zMore').setAttribute('aria-expanded', !v); zSize(); }
@@ -1168,24 +1202,28 @@ function zSize() { if (zOn) document.documentElement.style.setProperty('--zh', $
 function zWake() { $('zbar').classList.remove('idle'); clearTimeout(zIdle); zIdle = setTimeout(() => $('zbar').classList.add('idle'), 3000); }
 new ResizeObserver(zSize).observe($('zbar'));
 $('zbar').addEventListener('pointermove', zWake);
-$('zBtn').onclick = () => { zSkip = ''; zSet(!zOn, true); };
+$('zBtn').onclick = $('tabZ').onclick = () => { zSkip = ''; zSet(!zOn, true); };
 $('zHead').onclick = () => { zSkip = ''; zSet(true, true); };
 $('zExit').onclick = () => zSet(false, true);
-$('zIn').onclick = () => $('zoomIn').click();
-$('zOut').onclick = () => $('zoomOut').click();
-$('zPlay').onclick = () => {
+$('zIn').onclick = () => T ? tabZoom(1) : $('zoomIn').click();
+$('zOut').onclick = () => T ? tabZoom(-1) : $('zoomOut').click();
+$('zPlay').onclick = () => T ? tabPlayPause() : musicaAlterna();
+/* toca ou pausa a música da aba aberta (para a tab que toca com a música, ver tab.js) */
+export function musicaTocar(on) { if (cur().playing() !== !!on) musicaAlterna(); }
+function musicaAlterna() {
   if (curTab === 'yt') yToggle();
   else if (curTab === 'prem') $('pPlay').click();
   else if (curTab === 'link') { if (eCtl) eCtl.togglePlay(); else flash('Cole o link da música no Spotify primeiro.'); }
   else if (!au.src) flash('Escolha um arquivo de áudio primeiro.');
   else au.paused || au.ended ? au.play().catch(() => {}) : au.pause();
-};
+}
 let zPlayIc = '';
 setInterval(() => {
-  const ready = !!S && S.pages.length > 0, p = ready && cur().playing();
-  if (p && !zWas && !zOn && zSkip !== S.name) zSet(true);
+  /* a tab também entra sozinha no modo estudo quando começa a tocar (o som dela ou a música que ela segue) */
+  const ready = T ? true : !!S && S.pages.length > 0, p = ready && (T ? tabTocando() : cur().playing());
+  if (p && !zWas && !zOn && zSkip !== (S || T).name) zSet(true);
   zWas = p;
-  if (zOn && !S) zSet(false);
+  if (zOn && !S && !T) zSet(false);
   const ic = p ? 'pause' : 'play';
   if (ic !== zPlayIc) { zPlayIc = ic; $('zPlay').innerHTML = p ? PAUSE : PLAY; $('zPlay').setAttribute('aria-label', p ? 'Pausar' : 'Tocar'); }
 }, 250);
@@ -1196,7 +1234,7 @@ setInterval(() => {
 let telaAcesa = null, pedindoTela = false;
 setInterval(async () => {
   if (!('wakeLock' in navigator)) return;
-  const quer = !!S && cur().playing() && document.visibilityState === 'visible';
+  const quer = (S ? cur().playing() : tabTocando()) && document.visibilityState === 'visible';
   if (quer && !telaAcesa && !pedindoTela) {
     pedindoTela = true;
     try { telaAcesa = await navigator.wakeLock.request('screen'); telaAcesa.addEventListener('release', () => { telaAcesa = null; }); }

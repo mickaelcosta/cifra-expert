@@ -8,7 +8,8 @@ const K = 'ce_cifra:';
 export const CHAVES = ['ce_marks:', 'ce_score:', 'ce_lscore:', 'ce_bpm:', 'ce_sig:'];
 
 /* { musicas: { yt, prem, link, file }, rate, zoom, rot, lp: [A, B], faixa: { i, nome } }: uma música por aba
-   (faixa e zoom em % também valem para as tabs do Guitar Pro/MusicXML, ver tab.js)
+   Nas tabs do Guitar Pro/MusicXML (ver tab.js) valem também: faixa, zoom em %, rate, metro, trecho: [tick início,
+   tick fim], som: 'musica' e sinc: [marcas de sincronia { barIndex, barPosition, barOccurence, millisecondOffset }]
    (a versão anterior guardava uma só em `musica`; ela vale para a aba dela) */
 export function lembrar(nome, st = store) {
   if (!nome) return {};
@@ -59,6 +60,10 @@ export function resumo(nome, st = store) {
   if (m.zoom != null) out.push('Zoom ' + (m.zoom === 'width' ? 'na largura' : m.zoom === 'page' ? 'na página inteira' : m.zoom + '%'));
   if (m.rot) out.push('Cifra girada');
   if (m.faixa?.nome != null) out.push('Faixa da tab: ' + (m.faixa.nome || 'nº ' + (m.faixa.i + 1)));
+  if (m.som === 'musica') out.push('Tab tocando com a música');
+  if (Array.isArray(m.sinc) && m.sinc.length) out.push(m.sinc.length === 1 ? '1 marca de sincronia na tab' : m.sinc.length + ' marcas de sincronia na tab');
+  if (Array.isArray(m.trecho)) out.push('Trecho marcado na tab');
+  if (m.metro) out.push('Metrônomo ligado');
   if (Array.isArray(m.lp) && m.lp.length === 2) out.push('Trecho A–B: ' + fmt(m.lp[0]) + ' a ' + fmt(m.lp[1]));
   return out;
 }

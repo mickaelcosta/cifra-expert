@@ -34,8 +34,9 @@ npm start                         # abre o app em http://localhost:4173/
 | `instalar.spec.mjs` | convite para instalar no celular/tablet: texto do iPhone e do Android, botão Instalar, “Agora não”, espera as boas-vindas |
 | `pwa.spec.mjs` | app instalável: manifesto e ícones, abrir e ler um PDF sem internet, versão nova aparece na hora (o único com o service worker ligado) |
 | `tabs.spec.mjs` | tabs do Guitar Pro e MusicXML: abrir por “Abrir arquivo”, pela pasta e arrastando, ícone na árvore, faixas, som do próprio arquivo, faixa e zoom lembrados, trocar entre PDF e tab, excluir a tab aberta, arquivo estragado. As tabs de teste ficam em `tests/tabs/` (geradas por `node tests/tabs/gerar.mjs`) |
+| `tabs-estudo.spec.mjs` | estudar com as tabs: velocidade, metrônomo e trecho repetido guardados, modo estudo, “Com a música” seguindo o MP3 da pasta e “Marcar”, “Ver a tab”/“Ver a cifra” |
 | `memoria.spec.mjs` | a cifra reabre do jeito que ficou (velocidade, zoom, giro, A–B, vídeo do YouTube) e “Esquecer” |
-| `unit/nomes.test.mjs` | pareamento por nome, busca sem acento, links e títulos do YouTube, tipos de arquivo da árvore (PDF/tab) |
+| `unit/nomes.test.mjs` | pareamento por nome, busca sem acento, links e títulos do YouTube, tipos de arquivo da árvore (PDF/tab) e o par cifra ↔ tab (`parDe`) |
 | `unit/memoria.test.mjs` | memória por cifra: guardar, esquecer, resumo do que está guardado |
 
 No GitHub, o workflow `.github/workflows/testes-e-publicacao.yml` roda tudo a cada push e em cada PR.
