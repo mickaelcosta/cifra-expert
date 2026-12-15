@@ -20,6 +20,8 @@ import { gTok, gExp, gFolder, setGFolder, driveSrc, driveOpen, driveStart, inici
    trabalho assíncrono de uma cifra anterior compara o tok e desiste. plSkipFind = nome do PDF aberto por causa de
    uma música (playlist, YouTube, pasta de MP3), que por isso não deve disparar a busca automática da música. */
 export let pdfUrl = null, docP = null, S = null, openTok = 0, plSkipFind = null;
+/* a tela inicial ("Solte aqui o PDF da cifra"), para voltar a ela quando a cifra aberta é excluída */
+const VIEW0 = $('view').innerHTML;
 /* para os módulos (um import não pode ser reatribuído de fora) */
 export const setPlSkipFind = v => { plSkipFind = v; };
 async function pdfjs() {
@@ -295,12 +297,24 @@ $('delConfirm').addEventListener('close', async () => {
   treeItems = treeItems.filter(i => i !== it);
   if (it.up) { upItems = upItems.filter(u => u.name !== name); await upDel(name); }
   else { hidItems.push(it); setOcultas(ocultas().concat(it.path)); treeSave(); }
-  /* a cifra aberta continua na tela até abrir outra; só deixa de ficar marcada na lista */
-  if (curPath === it.path) curPath = null;
+  /* a cifra excluída que estava aberta fecha: a tela volta para "Solte aqui o PDF da cifra" */
+  if (curPath === it.path) { curPath = null; fecharCifra(); }
   contagem(); renderTree();
   if (aItems.length) aRender();
   flash(it.up ? 'Cifra excluída.' : 'Cifra tirada da lista.');
 });
+/* fecha a cifra aberta: para a música dela, sai do modo estudo e volta à tela inicial do #view */
+function fecharCifra() {
+  if (S && cur().playing()) $('zPlay').click();
+  zSet(false); setMarking(false); setEditing(false); loopReset();
+  ++openTok; S = null; docP = null; cifraArq = null; musKey = '';
+  if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
+  $('pdfName').textContent = 'Nenhuma cifra aberta';
+  $('pdfbar').hidden = $('toggles').hidden = $('status').hidden = $('helpBtn').hidden = true;
+  $('thumbs').hidden = true; $('thumbs').dataset.tok = '';
+  $('view').innerHTML = VIEW0;
+  $('dropDemo').onclick = () => $('wDemo').click();
+}
 $('tree').addEventListener('contextmenu', e => {
   const b = e.target.closest('button.f');
   if (!b) return;
