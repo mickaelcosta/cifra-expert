@@ -70,3 +70,22 @@ test('atalhos do MP3 valem depois de clicar na coluna da música', async ({ page
   await page.waitForTimeout(200);
   expect(await audio.tempo(page)).toBeCloseTo(t, 1);
 });
+
+test('a tela fica acesa enquanto a música toca e é liberada na pausa', async ({ page }) => {
+  /* Wake Lock falso: o Chromium dos testes não tem tela para manter acesa */
+  await page.addInitScript(() => {
+    window.__tela = { pedidos: 0, ativa: false };
+    Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => {
+      __tela.pedidos++; __tela.ativa = true;
+      const l = new EventTarget(); l.release = async () => { __tela.ativa = false; l.dispatchEvent(new Event('release')); }; return l;
+    } } });
+  });
+  await page.goto('/');
+  await abrirExemplo(page);
+  await expect.poll(() => page.evaluate(() => __tela.ativa)).toBe(true);
+  await audio.pausar(page);
+  await expect.poll(() => page.evaluate(() => __tela.ativa)).toBe(false);
+  await audio.tocar(page);
+  await expect.poll(() => page.evaluate(() => __tela.ativa)).toBe(true);
+  expect(await page.evaluate(() => __tela.pedidos)).toBe(2);
+});

@@ -75,7 +75,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 
 | Arquivo | Responsabilidade |
 | --- | --- |
-| `js/app.js` | o núcleo: abrir PDF, árvore de cifras (pasta, Drive, cifras enviadas), abas, playlist do Spotify, busca automática da música, velocidade, loop A–B, visualizador (zoom, giro, páginas, miniaturas), marcas, Roteiro da partitura, atalhos de teclado, modo estudo, ajuda no canto, laço de rolagem `frame()`, colunas ajustáveis, boas-vindas e volta do login do Spotify |
+| `js/app.js` | o núcleo: abrir PDF, árvore de cifras (pasta, Drive, cifras enviadas), abas, playlist do Spotify, busca automática da música, velocidade, loop A–B, visualizador (zoom, giro, páginas, miniaturas), marcas, Roteiro da partitura, atalhos de teclado, modo estudo, tela acesa enquanto toca, ajuda no canto, laço de rolagem `frame()`, colunas ajustáveis, boas-vindas e volta do login do Spotify |
 | `js/instalar.js` | registra o `sw.js` e manda para ele a lista dos arquivos já carregados, para a primeira visita já ficar guardada |
 | `js/util.js` | utilidades sem estado: `$` (getElementById), `fmt` (ms → m:ss), `esc` (HTML), `store` (localStorage que não quebra em modo privado), `stem`, `byName`, `trackId` |
 | `js/nomes.js` | funções puras sobre nomes: busca sem acento da árvore (`fold`, `hiName`), limpeza de nomes de arquivo (`tidyName`, `clean`), pareamento cifra ↔ música (`nameScore`, `bestMatch`, `findSheetIn`), YouTube (`ytIdOf`, `ytParse`, `isoMs`) |
@@ -206,6 +206,12 @@ letras, continua indo direto para a internet). Regras, pensadas para **nunca mos
 O cache se chama `cifra-expert-<n>` (`CACHE` em `sw.js`); trocar o número apaga o antigo na próxima visita.
 Nos testes o service worker é bloqueado (`serviceWorkers: 'block'` em `playwright.config.mjs`), menos em
 `tests/pwa.spec.mjs`, porque o que ele busca não passa pelas rotas falsas da página.
+
+### Tela acesa enquanto a música toca
+
+Com cifra aberta e música tocando, o `app.js` pede o Wake Lock da tela (`navigator.wakeLock`) e solta na
+pausa, para o celular não apagar a tela no meio da música. O laço que confere isso roda a cada 1 s e pede de
+novo quando a aba volta para a tela (o navegador solta sozinho ao esconder). Sem suporte, não faz nada.
 
 ### Atalhos de teclado do player
 

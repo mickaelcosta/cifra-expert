@@ -1035,6 +1035,21 @@ setInterval(() => {
   const ic = p ? 'pause' : 'play';
   if (ic !== zPlayIc) { zPlayIc = ic; $('zPlay').innerHTML = p ? PAUSE : PLAY; $('zPlay').setAttribute('aria-label', p ? 'Pausar' : 'Tocar'); }
 }, 250);
+/* ---------- Tela acesa enquanto a música toca ----------
+   No celular a tela apagava no meio da música (as mãos estão no instrumento). Pede o Wake Lock só com
+   cifra aberta e música tocando, e solta na pausa. O navegador solta sozinho quando a aba sai da tela;
+   ao voltar, o laço pede de novo. Sem suporte (navegador antigo), não faz nada. */
+let telaAcesa = null, pedindoTela = false;
+setInterval(async () => {
+  if (!('wakeLock' in navigator)) return;
+  const quer = !!S && cur().playing() && document.visibilityState === 'visible';
+  if (quer && !telaAcesa && !pedindoTela) {
+    pedindoTela = true;
+    try { telaAcesa = await navigator.wakeLock.request('screen'); telaAcesa.addEventListener('release', () => { telaAcesa = null; }); }
+    catch { /* recusado (economia de bateria, aba escondida): tenta de novo no próximo ciclo */ }
+    pedindoTela = false;
+  } else if (!quer && telaAcesa) { const l = telaAcesa; telaAcesa = null; l.release().catch(() => {}); }
+}, 1000);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (popId) { closePop(); drawMarks(); } else if (marking) setMarking(false); else if (editing) setEditing(false); else if (zOn && !keyTyping(e.target)) zSet(false, true); } });
 
 /* holdUntil: até quando a rolagem automática espera porque o usuário rolou a cifra à mão.
