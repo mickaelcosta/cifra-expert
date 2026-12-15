@@ -57,6 +57,9 @@ Os logins do Spotify e do Google só aceitam os endereços cadastrados nos apps 
 | `index.html` | a página inteira: cabeçalho, coluna da cifra, barra lateral, coluna da música (abas), diálogos (boas-vindas, Google Drive, "Esquecer") |
 | `css/app.css` | todo o estilo, incluindo o modo estudo (`html.estudo`) e o layout de celular/tablet |
 | `js/*.js` | o app, em módulos ES (ver abaixo) |
+| `manifest.webmanifest` | manifesto do app instalável (PWA): nome, ícones, cores, abre em tela cheia (`standalone`) |
+| `sw.js` | service worker do app instalável: guarda os arquivos do app no aparelho (ver [App instalável](#app-instalável-pwa)) |
+| `icones/` | ícones do app instalável e do navegador (PNG e SVG) e o script que os gera (`node icones/gerar.mjs icones`) |
 | `demo/` | a cifra de exemplo das boas-vindas ("Chorinho de Boas-Vindas", CC0) e o script que a gera; ver `demo/LEIA-ME.md` |
 | `tests/` | testes de ponta a ponta (Playwright) e unitários (Node); ver `tests/LEIA-ME.md` |
 | `.github/workflows/testes-e-publicacao.yml` | roda os testes em todo push/PR e publica no Pages a partir da `main` |
@@ -67,11 +70,13 @@ Os logins do Spotify e do Google só aceitam os endereços cadastrados nos apps 
 
 ## Módulos JavaScript
 
-O `index.html` carrega um único script, `js/app.js` (`type="module"`), que importa os outros.
+O `index.html` carrega `js/app.js` (`type="module"`), que importa os outros, e `js/instalar.js`, que só
+registra o service worker (fica separado para a instalação e as atualizações não dependerem do resto do app).
 
 | Arquivo | Responsabilidade |
 | --- | --- |
 | `js/app.js` | o núcleo: abrir PDF, árvore de cifras (pasta, Drive, cifras enviadas), abas, playlist do Spotify, busca automática da música, velocidade, loop A–B, visualizador (zoom, giro, páginas, miniaturas), marcas, Roteiro da partitura, atalhos de teclado, modo estudo, ajuda no canto, laço de rolagem `frame()`, colunas ajustáveis, boas-vindas e volta do login do Spotify |
+| `js/instalar.js` | registra o `sw.js` e manda para ele a lista dos arquivos já carregados, para a primeira visita já ficar guardada |
 | `js/util.js` | utilidades sem estado: `$` (getElementById), `fmt` (ms → m:ss), `esc` (HTML), `store` (localStorage que não quebra em modo privado), `stem`, `byName`, `trackId` |
 | `js/nomes.js` | funções puras sobre nomes: busca sem acento da árvore (`fold`, `hiName`), limpeza de nomes de arquivo (`tidyName`, `clean`), pareamento cifra ↔ música (`nameScore`, `bestMatch`, `findSheetIn`), YouTube (`ytIdOf`, `ytParse`, `isoMs`) |
 | `js/memoria.js` | funções puras da memória por cifra (`lembrar`, `guardar`, `guardarMusica`, `musicaDaAba`, `esquecer`, `resumo`) |
@@ -180,6 +185,28 @@ O botão do relógio mostra o resumo, e "Esquecer" (com confirmação) apaga tud
 flutuante `#zbar` (para onde os botões `#toggles` são movidos enquanto o modo está ligado). Entra sozinho
 quando a música começa a tocar; sair à mão (botão ou Esc) impede a entrada automática nessa cifra (`zSkip`).
 
+### App instalável (PWA)
+
+O site pode ser instalado no celular, tablet ou computador ("Instalar app" no Chrome, "Adicionar à Tela de
+Início" no Safari): ganha ícone próprio e abre em tela cheia. Peças: `manifest.webmanifest`, `icones/`,
+as tags no `<head>` do `index.html` (ícone da Apple, cor da barra do sistema) e o service worker `sw.js`,
+registrado por `js/instalar.js`.
+
+O service worker só mexe nos arquivos do próprio site e no pdf.js (o resto, como Spotify, YouTube, Drive e
+letras, continua indo direto para a internet). Regras, pensadas para **nunca mostrar uma versão velha**:
+
+- **Página (`index.html`)**: sempre da rede; a cópia guardada só é usada sem internet.
+- **js/css publicados** (`?v=<commit>`, ver [Testes e publicação](#testes-e-publicação)): do cache se já
+  tiver, porque o conteúdo de um endereço versionado nunca muda. Uma página nova pede `?v=` novo, que vem da
+  rede; as versões antigas do mesmo arquivo são apagadas do cache ao guardar a nova.
+- **pdf.js** (cdnjs, versão fixa no endereço): guardado já na instalação, para abrir PDFs do aparelho sem internet.
+- **Outros arquivos do site** (ícones, cifra de exemplo, js/css sem `?v=` ao rodar localmente): rede
+  primeiro, cache sem internet. Pedidos em pedaços (`Range`, o áudio) não passam pelo cache.
+
+O cache se chama `cifra-expert-<n>` (`CACHE` em `sw.js`); trocar o número apaga o antigo na próxima visita.
+Nos testes o service worker é bloqueado (`serviceWorkers: 'block'` em `playwright.config.mjs`), menos em
+`tests/pwa.spec.mjs`, porque o que ele busca não passa pelas rotas falsas da página.
+
 ### Atalhos de teclado do player
 
 Valem depois de um clique na coluna da música (ou no menu do modo estudo): Espaço toca/pausa, ← → pulam
@@ -259,7 +286,7 @@ cifra (`<prefixo><nome do PDF>`).
 
 Uma chave nova por cifra que deve ser apagada por "Esquecer" entra em `CHAVES` (`memoria.js`) e no `resumo()`.
 
-### sessionStorage e IndexedDB
+### sessionStorage, IndexedDB e Cache Storage
 
 | Onde | O quê |
 | --- | --- |
@@ -267,12 +294,13 @@ Uma chave nova por cifra que deve ser apagada por "Esquecer" entra em `CHAVES` (
 | sessionStorage `ce_gtok` | token do Google Drive (dura ~1 h; some ao fechar a aba) |
 | IndexedDB `cifra-expert` (v2), store `up` | PDFs enviados pelo app (`{ name, blob, at }`) |
 | IndexedDB `cifra-expert` (v2), store `tree` | a árvore de cifras guardada (chave `cur`), ver [Árvore de cifras](#árvore-de-cifras) |
+| Cache Storage `cifra-expert-<n>` | arquivos do app e pdf.js guardados pelo service worker, ver [App instalável](#app-instalável-pwa) |
 
 ## Serviços externos
 
 | Serviço | Para quê | Onde |
 | --- | --- | --- |
-| pdf.js 3.11.174 (cdnjs) | ler e desenhar o PDF | `pdfjs()` em `app.js` |
+| pdf.js 3.11.174 (cdnjs) | ler e desenhar o PDF (também guardado pelo service worker para uso sem internet) | `pdfjs()` em `app.js`, `sw.js` |
 | Tesseract.js 5 (jsDelivr) | OCR de cifras escaneadas | `partitura.js` |
 | YouTube IFrame API + Data API v3 | tocar e buscar vídeos (chave `APP_YT_KEY`, restrita ao domínio do site) | `youtube.js` |
 | Spotify Web API, Web Playback SDK, login PKCE | aba Premium e playlists (ID `APP_SPOTIFY_CID`) | `spotify-premium.js`, playlist em `app.js` |
@@ -321,4 +349,6 @@ A cada PR, antes de abrir, confira:
 - [ ] Chave nova no localStorage, sessionStorage ou IndexedDB: tabela de
       [O que fica guardado](#o-que-fica-guardado-no-navegador).
 - [ ] Serviço externo novo: tabela de [Serviços externos](#serviços-externos).
+- [ ] Arquivo novo que o app carrega de outro site e precisa funcionar sem internet: `sw.js` e
+      [App instalável](#app-instalável-pwa).
 - [ ] Trecho com regra que não é óbvia pelo código: comentário curto em cima dele, dizendo o porquê.
