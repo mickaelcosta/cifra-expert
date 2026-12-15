@@ -88,3 +88,28 @@ test.describe('Áudio (MP3)', () => {
     await expect(page.locator('#fPlay')).toHaveAttribute('aria-label', 'Tocar');
   });
 });
+
+test.describe('Spotify', () => {
+  test.use({ storage: VOLTOU });
+
+  test('Link Spotify: aceita link de música e recusa outro link', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('#tabLink').click();
+    await expect(page.locator('#paneLink')).toBeVisible();
+    await page.locator('#linkInput').fill('https://open.spotify.com/album/xyz');
+    await page.locator('#linkInput').press('Enter');
+    await expect(page.locator('#eArtist')).toContainText('Link não reconhecido');
+    await page.locator('#linkInput').fill('https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=abc');
+    await page.locator('#linkInput').press('Enter');
+    await expect(page.locator('#eTitle')).toHaveText('Música carregada');
+    expect(await page.evaluate(() => localStorage.getItem('ce_link'))).toBe('spotify:track:4uLU6hMCjMI75M1A2tKUQC');
+  });
+
+  test('Spotify Premium sem login: mostra o botão de entrar', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('#tabPrem').click();
+    await expect(page.locator('#panePrem')).toBeVisible();
+    await expect(page.locator('#appLoginBtn')).toBeVisible();
+    await expect(page.locator('#player')).toBeHidden();
+  });
+});
