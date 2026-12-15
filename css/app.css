@@ -332,3 +332,18 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 .memWrap #memPop #memForget:disabled{opacity:.5}
 #memBtn.has{position:relative}
 #memBtn.has::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--acc)}
+
+/* Convite para instalar o app (celular e tablet, js/instalar.js) */
+.inst{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;width:min(460px,calc(100vw - 24px));display:grid;grid-template-columns:48px 1fr;gap:10px 12px;align-items:start;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 12px 40px #0005;font-size:14px;line-height:1.4}
+.inst[hidden]{display:none}
+.inst img{border-radius:11px;display:block}
+.inst .txt{display:grid;gap:4px}
+.inst b{font-size:16px;font-weight:800}
+.inst p{margin:0;color:var(--mute)}
+.inst #instPasso{color:var(--ink)}
+.inst #instPasso svg{width:18px;height:18px;vertical-align:-3px;fill:currentColor}
+.inst .acts{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end}
+.inst .acts button{min-height:44px;padding:0 18px;border-radius:999px;font-weight:700}
+.inst .pri{background:var(--acc);color:#000;border:0}
+.inst .sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.inst .acts button[hidden]{display:none}

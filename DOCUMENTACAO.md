@@ -76,7 +76,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | Arquivo | Responsabilidade |
 | --- | --- |
 | `js/app.js` | o núcleo: abrir PDF, árvore de cifras (pasta, Drive, cifras enviadas), abas, playlist do Spotify, busca automática da música, velocidade, loop A–B, visualizador (zoom, giro, páginas, miniaturas), marcas, Roteiro da partitura, atalhos de teclado, modo estudo, tela acesa enquanto toca, ajuda no canto, laço de rolagem `frame()`, colunas ajustáveis, boas-vindas e volta do login do Spotify |
-| `js/instalar.js` | registra o `sw.js` e manda para ele a lista dos arquivos já carregados, para a primeira visita já ficar guardada |
+| `js/instalar.js` | registra o `sw.js` (e manda para ele a lista dos arquivos já carregados, para a primeira visita já ficar guardada) e mostra o convite para instalar no celular/tablet (`#instalar`) |
 | `js/util.js` | utilidades sem estado: `$` (getElementById), `fmt` (ms → m:ss), `esc` (HTML), `store` (localStorage que não quebra em modo privado), `stem`, `byName`, `trackId` |
 | `js/nomes.js` | funções puras sobre nomes: busca sem acento da árvore (`fold`, `hiName`), limpeza de nomes de arquivo (`tidyName`, `clean`), pareamento cifra ↔ música (`nameScore`, `bestMatch`, `findSheetIn`), YouTube (`ytIdOf`, `ytParse`, `isoMs`) |
 | `js/memoria.js` | funções puras da memória por cifra (`lembrar`, `guardar`, `guardarMusica`, `musicaDaAba`, `esquecer`, `resumo`) |
@@ -203,8 +203,15 @@ letras, continua indo direto para a internet). Regras, pensadas para **nunca mos
 - **Outros arquivos do site** (ícones, cifra de exemplo, js/css sem `?v=` ao rodar localmente): rede
   primeiro, cache sem internet. Pedidos em pedaços (`Range`, o áudio) não passam pelo cache.
 
+**Convite para instalar** (`#instalar`, em `js/instalar.js`): aparece 2,5 s depois de abrir, só em tela de
+toque (`pointer: coarse`), fora do app já instalado e depois que as boas-vindas fecham. O texto muda com o
+aparelho: iPhone/iPad (o iPad se apresenta como Mac com toque) ensina Compartilhar → Adicionar à Tela de
+Início; no Chrome/Android, quando o navegador dispara `beforeinstallprompt`, aparece o botão "Instalar"
+que abre a instalação de verdade; nos outros, ensina pelo menu ⋮. "Agora não" esconde por 30 dias.
+
 O cache se chama `cifra-expert-<n>` (`CACHE` em `sw.js`); trocar o número apaga o antigo na próxima visita.
-Nos testes o service worker é bloqueado (`serviceWorkers: 'block'` em `playwright.config.mjs`), menos em
+Nos testes o convite fica desligado (`convite: false` em `fixtures.mjs`, porque o projeto tablet é tela de
+toque e ele cobriria botões), menos em `tests/instalar.spec.mjs`. O service worker também é bloqueado (`serviceWorkers: 'block'` em `playwright.config.mjs`), menos em
 `tests/pwa.spec.mjs`, porque o que ele busca não passa pelas rotas falsas da página.
 
 ### Tela acesa enquanto a música toca
@@ -268,6 +275,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_welcome` | boas-vindas já vistas |
 | `ce_ytmig` | migração única para o YouTube de quem tinha respondido "não tenho Premium" antes da aba existir |
 | `ce_help` | `off` = ajuda fixa do canto fechada |
+| `ce_instalar` | convite para instalar: `ok` = instalado (não mostra mais); um número = data do "Agora não" (volta depois de 30 dias) |
 | `ce_side`, `ce_sw`, `ce_mw` | barra lateral aberta; largura da barra lateral e da coluna da música |
 | `ce_zoom2`, `ce_thumbs`, `ce_scroll`, `ce_rate` | zoom padrão, miniaturas, rolagem automática ligada, velocidade padrão |
 | `ce_vol`, `ce_mute` | volume do Spotify Premium |
