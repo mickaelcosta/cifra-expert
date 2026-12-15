@@ -59,7 +59,7 @@ jobs:
         run: |
           mkdir _site
           rsync -a --exclude '.git*' --exclude '_site' --exclude 'node_modules' --exclude 'tests' \
-            --exclude 'package*.json' --exclude 'playwright.config.mjs' --exclude 'test-results' --exclude 'playwright-report' ./ _site/
+            --exclude 'package*.json' --exclude 'playwright.config.mjs' --exclude 'test-results' --exclude 'playwright-report' --exclude '*.md' ./ _site/
           # o navegador guarda js/css por 10 min no Pages: a versão no endereço garante que index.html, js e css sejam da mesma publicação
           V=${GITHUB_SHA::8}
           sed -i -E "s#(src|href)=\"((js|css)/[^\"?]+)\"#\1=\"\2?v=$V\"#g" _site/index.html

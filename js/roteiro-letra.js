@@ -5,6 +5,9 @@ import { lerp, isScore } from './tempo.js';
 import { alignLyrics } from './letra.js';
 
 /* ---------- Roteiro das cifras com letra (sem compassos) ---------- */
+/* linhas da cifra para o Roteiro da letra (com cache em S.line até S.ver mudar):
+   { U: [{ id: 'L<n>', pf0, pf1, text, lyric, chords, ignore, repStart, repEnd, times, jump, fine }], order: índices de U na ordem tocada }.
+   Linha de acordes + linha de letra logo abaixo viram uma linha só; um bloco de tablatura também. */
 export function lineModel() {
   if (!S || !S.rows?.length) return null;
   if (S.lineVer === S.ver) return S.line;
@@ -56,6 +59,7 @@ export function lineModel() {
   S.line = { U, order };
   return S.line;
 }
+/* o Roteiro da letra só comanda a rolagem depois que o usuário ajustou alguma linha */
 export const lineOn = () => S && !isScore() && Object.keys(S.ledits || {}).length > 0 && lineModel();
 let lnCache = { key: '' };
 export function lineMap(dur) {

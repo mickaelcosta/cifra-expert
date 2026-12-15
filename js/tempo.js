@@ -11,6 +11,7 @@ function basePts(dur) {
   return { kind: 'linear', pts: [{ t: 0, pf: 0 }, { t: dur, pf: end }] };
 }
 const mono = pts => { const out = []; for (const p of pts) { const l = out.at(-1); if (!l || (p.t > l.t && p.pf >= l.pf)) out.push(p); } return out; };
+/* interpolação linear numa lista de pontos ordenados por kx (ex.: lerp(pts, tempo, 't', 'pf')) */
 export const lerp = (pts, x, kx, ky) => {
   if (!pts.length) return 0;
   if (x <= pts[0][kx]) return pts[0][ky];
@@ -18,6 +19,7 @@ export const lerp = (pts, x, kx, ky) => {
   return pts.at(-1)[ky];
 };
 let mapCache = { key: '', pts: [], kind: '' };
+/* mapa tempo → posição (pf) para cifras sem compassos: pontos { t, pf } em ordem, lidos com lerp() */
 export function timeMap(dur) {
   const key = S.tok + '|' + S.ver + '|' + Math.round(dur);
   if (mapCache.key === key) return mapCache;
@@ -92,6 +94,8 @@ function setBpm(v) {
 }
 /* "toque o tempo": 4 toques ou mais dão o BPM */
 let taps = [];
+/* mapa tempo → compasso da partitura. W = âncoras { t, k } vindas das marcas do usuário (k = posição na ordem de
+   execução); kAt(t) devolve k com fração. Com BPM, um compasso dura D ms; sem BPM, a duração é repartida. */
 export function scoreMap(dur) {
   const sc = scoreModel(), tempo = tempoNow(sc, dur), key = S.tok + '|' + S.ver + '|' + Math.round(dur) + '|' + (tempo?.D || 0) + '|' + (tempo?.t0 || 0);
   if (scCache.key === key) return scCache;

@@ -2,39 +2,12 @@
 
 ## Organização do código
 
-O app continua sendo só arquivos estáticos, sem build: o GitHub Pages serve exatamente o que está no repositório.
-
-| Arquivo | O que tem |
-| --- | --- |
-| `index.html` | a página (HTML) |
-| `css/app.css` | todo o estilo |
-| `js/app.js` | o núcleo: abrir PDF e árvore de cifras, abas, playlist, visualizador, marcas e Roteiro da partitura, rolagem (`frame()`), modo estudo, boas-vindas |
-| `js/util.js` | utilidades: `$`, `fmt`, `esc`, `store` (localStorage) |
-| `js/nomes.js` | nomes de música/arquivo: normalizar, buscar e parear cifra ↔ música (funções puras) |
-| `js/memoria.js` | memória por cifra (`ce_cifra:<nome do PDF>`): uma música por aba (só volta na aba aberta), velocidade, zoom, giro, trecho A–B; `esquecer` apaga também marcas, Roteiro e BPM (funções puras) |
-| `js/youtube.js` | aba YouTube: player (IFrame API), busca (Data API), anúncios, volume |
-| `js/spotify-premium.js` | aba Spotify Premium: login PKCE, Web Playback SDK, volume, busca |
-| `js/spotify-link.js` | aba Link Spotify: player embutido (30 s sem login) |
-| `js/audio.js` | aba Áudio (MP3): arquivo, BPM do áudio/Deezer, pasta de músicas |
-| `js/drive.js` | Google Drive: login, escolher pasta, listar e baixar cifras |
-| `js/partitura.js` | leitura da cifra: texto do PDF, OCR, pautas, compassos, fórmula e andamento escritos, ritornelos/casas/D.S. |
-| `js/letra.js` | letra sincronizada (LRCLIB) e alinhamento com as linhas do PDF |
-| `js/tempo.js` | mapa tempo → posição na cifra, BPM, fórmula de compasso, "Toque" |
-| `js/roteiro-letra.js` | Roteiro das cifras com letra (linhas, repetições, pulos) |
-
-Os módulos das abas exportam o que o resto do app usa e uma função `iniciar…()` com o que antes rodava
-direto ao carregar a página; o `app.js` chama essas funções no mesmo ponto de antes, então a ordem de
-inicialização não mudou. Um módulo não pode reatribuir uma variável importada: para isso o dono exporta
-uma função (`setCurPath`, `setPlSkipFind`, `setPendingAuto`, `setGFolder`, `setFollow`, `setPopId`).
-
-Importe sempre com aspas simples e caminho relativo (`import { x } from './nomes.js';`): na publicação, o
-workflow acrescenta `?v=<commit>` a esses caminhos para o navegador não misturar arquivos de versões diferentes.
-Por serem módulos, o app precisa de um servidor (`npm start`); abrir o `index.html` direto (file://) não funciona.
+O mapa dos módulos, o estado compartilhado, os fluxos e o que fica guardado no navegador estão em
+[`DOCUMENTACAO.md`](../DOCUMENTACAO.md), na raiz do repositório.
 
 ## Testes
 
-Os testes de ponta a ponta usam o Playwright num Chromium. Os testes usam o Playwright num Chromium
-e não acessam a internet: o pdf.js vem do pacote npm `pdfjs-dist` (mesma versão do app) e
+Os testes de ponta a ponta usam o Playwright num Chromium e não acessam a internet: o pdf.js vem do pacote npm `pdfjs-dist` (mesma versão do app) e
 YouTube, Spotify, Google, Deezer e LRCLIB são trocados por versões falsas ou bloqueados
 (veja `fixtures.mjs`).
 
