@@ -145,7 +145,7 @@
     </div>
 
     <!-- Modo 1: embed, sem login de desenvolvedor. O visual segue o player do Premium (capa, título, controles);
-         o player do Spotify fica escondido embaixo, porque é ele que toca (iFrame API) e é nele que se entra na conta. -->
+         o player do Spotify fica escondido embaixo (sem botão para abrir), porque é ele que toca (iFrame API). -->
     <div class="pane" id="paneLink">
       <div class="now" id="ePlayer">
         <div class="art" id="eArt">♪</div>
@@ -167,9 +167,8 @@
         <button class="go">Carregar</button>
       </form>
       <small id="eMsg" role="status" hidden></small>
-      <div class="embed" id="embedBox" data-fechado><div id="embed"></div></div>
-      <button class="ghost" id="embedBtn" type="button" aria-expanded="false" aria-controls="embedBox">Mostrar o player do Spotify</button>
-      <small>A música completa toca se você estiver logado no Spotify neste navegador (open.spotify.com); sem login, o Spotify toca só uma prévia de 30 segundos. O volume e a troca de música ficam no Premium: o player do Spotify não deixa o app mexer neles.</small>
+      <div class="embed" id="embedBox" aria-hidden="true"><div id="embed"></div></div>
+      <small>A música completa toca se você estiver logado no Spotify neste navegador (entre em open.spotify.com); sem login, o Spotify toca só uma prévia de 30 segundos. O volume e a troca de música ficam no Premium: o player do Spotify não deixa o app mexer neles.</small>
     </div>
 
     <!-- Modo YouTube: IFrame Player API (sem Spotify Premium) -->

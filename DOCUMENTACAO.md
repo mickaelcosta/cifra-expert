@@ -85,7 +85,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/memoria.js` | funções puras da memória por cifra (`lembrar`, `guardar`, `guardarMusica`, `musicaDaAba`, `esquecer`, `resumo`) |
 | `js/youtube.js` | aba YouTube: IFrame Player API, busca pela Data API (com cache), detecção de anúncio, volume |
 | `js/spotify-premium.js` | aba Spotify Premium: login PKCE, renovação do token, Web Playback SDK, volume, busca de faixas |
-| `js/spotify-link.js` | aba Link Spotify: visual do player do Premium (capa e nome pelo oEmbed, voltar ao começo, ±10 s, play, barra de tempo) comandando o player embutido do Spotify, que fica escondido embaixo (iFrame API, prévia de 30 s sem login); avisos da aba em `#eMsg` (`linkAviso`) |
+| `js/spotify-link.js` | aba Link Spotify: visual do player do Premium (capa e nome pelo oEmbed, voltar ao começo, ±10 s, play, barra de tempo) comandando o player embutido do Spotify, que fica escondido embaixo, sem botão para abrir (iFrame API; para ouvir a música inteira, entra-se em open.spotify.com no mesmo navegador, prévia de 30 s sem login); avisos da aba em `#eMsg` (`linkAviso`) |
 | `js/audio.js` | aba Áudio (MP3): arquivo de áudio, medição de BPM do áudio, BPM público do Deezer, pasta de músicas pareada com as cifras |
 | `js/drive.js` | Google Drive: login (Google Identity Services), escolher pasta, listar PDFs e tabs recursivamente, baixar a cifra |
 | `js/partitura.js` | leitura do PDF: linhas de texto, OCR de páginas escaneadas (Tesseract), pautas e barras de compasso lidas da imagem, fórmula de compasso e andamento escritos, modelo da partitura com ritornelos/casas/D.C./D.S./Coda/Fine |

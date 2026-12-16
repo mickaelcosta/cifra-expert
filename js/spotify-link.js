@@ -73,12 +73,6 @@ export function iniciarSpotifyLink() {
   $('eBack').onclick = () => eCtl && eCtl.seek(Math.max(0, ePos / 1000 - 10));
   $('eFwd').onclick = () => eCtl && eCtl.seek(ePos / 1000 + 10);
   $('eTrack').onclick = e => { if (!eCtl || !eDur) return; const r = e.currentTarget.getBoundingClientRect(); eCtl.seek((e.clientX - r.left) / r.width * eDur / 1000); };
-  $('embedBtn').onclick = () => {
-    const box = $('embedBox'), abrir = box.hasAttribute('data-fechado');
-    box.toggleAttribute('data-fechado', !abrir);
-    $('embedBtn').setAttribute('aria-expanded', String(abrir));
-    $('embedBtn').textContent = abrir ? 'Esconder o player do Spotify' : 'Mostrar o player do Spotify';
-  };
   es.src = 'https://open.spotify.com/embed/iframe-api/v1';
   es.async = true;
   document.body.append(es);

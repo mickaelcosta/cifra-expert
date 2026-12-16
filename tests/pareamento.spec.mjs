@@ -126,12 +126,10 @@ test.describe('Spotify', () => {
     await expect(page.locator('#eTitle')).toHaveText('Pra São Jorge');
     await expect(page.locator('#eArt')).toHaveCSS('background-image', /data:image/);
 
-    /* o player do Spotify fica na página, mas fechado; o botão mostra e esconde */
+    /* o player do Spotify fica na página (com o iframe), mas sem aparecer e sem botão para abrir */
     await expect(page.locator('#embedBox')).toHaveCSS('height', '0px');
-    await page.locator('#embedBtn').click();
-    expect(await page.locator('#embedBox').evaluate(e => e.offsetHeight)).toBeGreaterThan(100);
-    await page.locator('#embedBtn').click();
-    await expect(page.locator('#embedBox')).toHaveCSS('height', '0px');
+    await expect(page.locator('#embedBox iframe')).toHaveCount(1);
+    await expect(page.locator('#embedBtn')).toHaveCount(0);
 
     await page.locator('#ePlay').click();
     await expect(page.locator('#ePlay')).toHaveAttribute('aria-label', 'Pausar');

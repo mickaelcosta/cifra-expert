@@ -153,10 +153,9 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 #paneYt .res button{grid-template-columns:64px 1fr}
 #ytKeyBox{margin-top:12px}
 .embed{border-radius:12px;overflow:hidden;min-height:152px;background:var(--side2)}
-/* fechado, o player do Spotify continua na página (é ele que toca a música pela iFrame API), só que com altura zero:
-   com display:none o navegador poderia não carregar ou segurar o iframe */
-.embed[data-fechado]{height:0;min-height:0}
-#embedBtn{justify-self:start}
+/* o player do Spotify da aba Link continua na página (é ele que toca a música pela iFrame API), só que com altura zero
+   e sem ocupar espaço na grade: com display:none o navegador poderia não carregar ou segurar o iframe */
+#embedBox{height:0;min-height:0;margin-top:-14px}
 #eMsg.erro{color:#ff8a80}
 .msg{font-size:14px;color:var(--warn)}
 .music details{background:var(--side2);border-radius:12px;padding:12px 14px;font-size:14px}
