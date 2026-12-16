@@ -9,7 +9,8 @@ export const CHAVES = ['ce_marks:', 'ce_score:', 'ce_lscore:', 'ce_bpm:', 'ce_si
 
 /* { musicas: { yt, prem, link, file }, rate, zoom, rot, lp: [A, B], faixa: { i, nome } }: uma música por aba
    Nas tabs do Guitar Pro/MusicXML (ver tab.js) valem também: faixa, zoom em %, rate, metro, trecho: [tick início,
-   tick fim], som: 'musica' e sinc: [marcas de sincronia { barIndex, barPosition, barOccurence, millisecondOffset }]
+   tick fim], som: 'musica', sinc: [marcas de sincronia { barIndex, barPosition, barOccurence, millisecondOffset }]
+   e mudas: [índices das trilhas silenciadas]
    (a versão anterior guardava uma só em `musica`; ela vale para a aba dela) */
 export function lembrar(nome, st = store) {
   if (!nome) return {};
@@ -64,6 +65,7 @@ export function resumo(nome, st = store) {
   if (Array.isArray(m.sinc) && m.sinc.length) out.push(m.sinc.length === 1 ? '1 marca de sincronia na tab' : m.sinc.length + ' marcas de sincronia na tab');
   if (Array.isArray(m.trecho)) out.push('Trecho marcado na tab');
   if (m.metro) out.push('Metrônomo ligado');
+  if (Array.isArray(m.mudas)) out.push(m.mudas.length === 1 ? '1 trilha silenciada na tab' : m.mudas.length ? m.mudas.length + ' trilhas silenciadas na tab' : 'Todas as trilhas da tab tocando');
   if (Array.isArray(m.lp) && m.lp.length === 2) out.push('Trecho A–B: ' + fmt(m.lp[0]) + ' a ' + fmt(m.lp[1]));
   return out;
 }

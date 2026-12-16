@@ -252,8 +252,19 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .zbar .tctl button{min-height:30px;padding:0 12px;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line)}
 .zbar .tctl button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#000}
 .zbar .tctl [hidden]{display:none}
-/* o menu já tem o seu botão de tocar (#zPlay), que toca a tab */
-.zbar #tabPlay{display:none}
+/* o menu já tem o seu botão de tocar (#zPlay), que toca a tab. O seletor precisa do #tabMid: a regra
+   ".zbar #tabMid .ib" (display:grid) é mais específica e mostrava um segundo botão de tocar */
+.zbar #tabMid #tabPlay{display:none}
+/* trilhas silenciadas (#tabMix): lista com uma caixa por trilha; no menu do modo estudo abre para cima */
+.mixWrap #tabMixPop{width:min(280px,86vw);gap:8px;padding:12px;color:var(--ink);font-size:14px;line-height:1.35;cursor:default;text-align:left}
+.mixWrap #tabMixPop ul{list-style:none;margin:0;padding:0;display:grid;gap:2px;max-height:50vh;overflow:auto}
+.mixWrap #tabMixPop label{display:flex;align-items:center;gap:8px;padding:4px 2px;cursor:pointer}
+.mixWrap #tabMixPop input{width:18px;height:18px;accent-color:var(--acc);margin:0}
+.mixWrap #tabMixPop small{color:var(--mute)}
+.zbar .mixWrap #tabMixPop{top:auto;bottom:calc(100% + 10px);left:0;right:auto}
+#tabMix.has{position:relative}
+#tabMix.has::after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:#ff5c5c}
+.mixWrap[hidden]{display:none}
 .tabsheet.marcando .tabarea{cursor:crosshair}
 @media (max-width:820px){.tabbar{flex-wrap:wrap}.tabbar .fn{flex-basis:100%;margin:0 0 2px 6px}}
 /* área da tab: papel branco (o alphaTab desenha em preto) e as cores do cursor, do compasso e das notas tocando */
