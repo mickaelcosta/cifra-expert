@@ -6,7 +6,7 @@
 import { $, esc, fmt, PLAY, PAUSE } from './util.js';
 import { semExt } from './nomes.js';
 import { lembrar, guardar } from './memoria.js';
-import { cur, musicaTocar, musicaDaTab } from './app.js';
+import { cur, musicaTocar, musicaDaTab, teclasNaMusica } from './app.js';
 
 /* Versão fixa no endereço: o conteúdo nunca muda, então o service worker guarda esses arquivos para usar
    sem internet (ver sw.js). Os testes trocam este endereço pelo pacote npm de mesma versão (fixtures.mjs). */
@@ -25,7 +25,8 @@ function alphaTab() {
 
 /* T = a tab aberta, ou null. Fica separada do S (o PDF aberto) porque nada do que lê o PDF (páginas, pautas,
    Roteiro) vale aqui: o próprio arquivo já diz notas, compassos e tempo.
-   { name, file, api, score, el, faixa, som: 'arquivo' | 'musica', sinc: [marcas de sincronia], marcando } */
+   { name, file, api, score, el, faixa, som: 'arquivo' | 'musica', sinc: [marcas de sincronia], marcando,
+     mudas: Set dos índices das trilhas silenciadas no som do arquivo } */
 export let T = null;
 const ZOOMS = [50, 60, 75, 90, 100, 110, 125, 150, 175, 200];
 const RATES = [0.5, 0.6, 0.75, 0.9, 1, 1.1, 1.2];
@@ -55,6 +56,9 @@ export async function abrirTab(file, tok, atual) {
   let faixa = score.tracks.findIndex(t => t.name === mem.faixa?.nome);
   if (faixa < 0) faixa = mem.faixa?.i < score.tracks.length ? mem.faixa.i : 0;
   const sinc = Array.isArray(mem.sinc) ? mem.sinc.filter(p => p.barIndex < score.masterBars.length) : [];
+  /* trilhas silenciadas: as guardadas desta tab ou, na primeira vez, as que o próprio arquivo já traz mudas */
+  const mudas = new Set(Array.isArray(mem.mudas) ? mem.mudas.filter(i => i < score.tracks.length)
+    : score.tracks.filter(tr => tr.playbackInfo?.isMute).map(tr => tr.index));
   if (sinc.length) score.applyFlatSyncPoints(sinc);
 
   const el = document.createElement('div'); el.className = 'tabsheet'; el.tabIndex = 0;
@@ -74,7 +78,7 @@ export async function abrirTab(file, tok, atual) {
       enablePlaybackRangeSelection: true
     }
   });
-  T = { name: file.name, file, api, score, el, faixa, som: 'arquivo', sinc, marcando: false, at };
+  T = { name: file.name, file, api, score, el, faixa, som: 'arquivo', sinc, marcando: false, at, mudas };
   const t = T;
   api.error.on(err => { if (T === t) aviso(lerErro(err)); });
   api.renderFinished.on(() => {
@@ -86,6 +90,7 @@ export async function abrirTab(file, tok, atual) {
     if (T !== t || t.som !== 'arquivo') return;
     $('tabPlay').disabled = $('tabStop').disabled = false;
     api.playbackSpeed = t.rate; api.metronomeVolume = t.metro ? 1 : 0;
+    aplicarMudas();
   });
   api.playerStateChanged.on(e => { if (T === t && t.som === 'arquivo') playUi(e.state === 1); });
   api.playerPositionChanged.on(e => { if (T === t && t.som === 'arquivo') $('tabTime').textContent = fmt(e.currentTime) + ' / ' + fmt(e.endTime); });
@@ -109,7 +114,7 @@ export async function abrirTab(file, tok, atual) {
   $('tabPlay').disabled = $('tabStop').disabled = true;
   $('tabTime').textContent = 'Carregando o som…';
   aviso('');
-  playUi(false); zoomUi(); somUi(); loopUi();
+  playUi(false); zoomUi(); somUi(); loopUi(); mixUi();
   $('tabbar').hidden = false;
   api.renderScore(score, [faixa]);
   /* a tab que da última vez tocou com a música volta tocando com ela */
@@ -120,6 +125,7 @@ export async function abrirTab(file, tok, atual) {
 export function fecharTab() {
   if (T) { const t = T; T = null; try { t.api.destroy(); } catch {} }
   cancelAnimationFrame(segue);
+  mixOpen(false);
   $('tabbar').hidden = true;
 }
 /* tocando agora? (o som do arquivo, ou a música que a tab está seguindo) */
@@ -133,6 +139,41 @@ export function tabZoom(d) {
   if (!T) return;
   setZoom(d > 0 ? ZOOMS.find(z => z > zoom) ?? zoom : [...ZOOMS].reverse().find(z => z < zoom) ?? zoom);
 }
+
+/* vai para o começo do compasso seguinte (d = 1) ou do anterior (d = -1). Usa os compassos na ordem em
+   que tocam (com as repetições), então "seguinte" segue a música mesmo num ritornelo. Com o som "Com a
+   música", o alphaTab leva a música junto (seekTo do handler, em setSom). */
+export function tabCompasso(d) {
+  const lk = T?.api.tickCache?.masterBars;
+  if (!lk?.length) return;
+  /* a posição vai e volta por milissegundos, então pode cair 1 ou 2 ticks antes do começo do compasso: a folga
+     de 20 ticks evita que → fique preso no mesmo compasso */
+  const tick = T.api.tickPosition + 20;
+  const i = Math.max(0, lk.findLastIndex(m => m.start <= tick));
+  const j = Math.max(0, Math.min(lk.length - 1, i + d));
+  T.api.tickPosition = lk[j].start;
+}
+
+/* ---------- Trilhas silenciadas ----------
+   Cada trilha toca ou fica muda no som do arquivo (ex.: tirar a guitarra que você vai tocar, ou a bateria).
+   É independente da faixa mostrada (#tabTrack). O sintetizador guarda o mudo por canal, mas só depois de
+   pronto: por isso aplicarMudas() roda de novo no playerReady e ao voltar para o som do arquivo. */
+function aplicarMudas() {
+  const t = T;
+  if (!t || !t.api.isReadyForPlayback) return;
+  for (const tr of t.score.tracks) t.api.changeTrackMute([tr], t.mudas.has(tr.index));
+}
+function mixUi() {
+  if (!T) return;
+  const n = T.mudas.size;
+  $('tabMixList').innerHTML = T.score.tracks.map((tr, i) =>
+    `<li><label><input type="checkbox" data-i="${i}"${T.mudas.has(i) ? '' : ' checked'}> ${esc(tr.name || 'Faixa ' + (i + 1))}</label></li>`).join('');
+  $('tabMix').classList.toggle('has', n > 0);
+  const dica = n ? (n === 1 ? '1 trilha silenciada' : n + ' trilhas silenciadas') : 'Silenciar trilhas';
+  $('tabMix').title = dica + ' (por exemplo, a guitarra que você vai tocar)';
+  $('tabMix').setAttribute('aria-label', dica);
+}
+function mixOpen(v) { $('tabMixPop').hidden = !v; $('tabMix').setAttribute('aria-expanded', v); }
 
 function lerErro(err) {
   const m = String(err?.message || err || '');
@@ -223,13 +264,16 @@ function setSom(som) {
   } else {
     $('tabTime').textContent = 'Carregando o som…';
     $('tabPlay').disabled = $('tabStop').disabled = !t.api.isReadyForPlayback;
-    if (t.api.isReadyForPlayback) { t.api.playbackSpeed = t.rate; t.api.metronomeVolume = t.metro ? 1 : 0; $('tabTime').textContent = fmt(0) + ' / ' + fmt(t.api.endTime || 0); }
+    if (t.api.isReadyForPlayback) { t.api.playbackSpeed = t.rate; t.api.metronomeVolume = t.metro ? 1 : 0; aplicarMudas(); $('tabTime').textContent = fmt(0) + ' / ' + fmt(t.api.endTime || 0); }
   }
 }
 function somUi() {
   if (!T) return;
   const m = T.som === 'musica';
   $('tabRate').hidden = $('tabMetro').hidden = $('tabLoop').hidden = m;
+  /* com a música da coluna da direita o arquivo não toca, então não há trilha para silenciar */
+  $('tabMix').parentNode.hidden = m;
+  if (m) mixOpen(false);
   $('tabMark').hidden = !m;
   $('tabMarkClr').hidden = !m || !T.sinc.length;
   $('tabMetro').setAttribute('aria-pressed', T.metro);
@@ -301,9 +345,31 @@ export function iniciarTab() {
     a.href = u; a.download = T.name; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(u), 10000);
   };
-  /* Espaço toca/pausa com o foco na tab (depois de um clique nela), como nos players da coluna da música */
+  $('tabMix').onclick = e => { e.stopPropagation(); mixOpen($('tabMixPop').hidden); };
+  $('tabMixPop').onclick = e => e.stopPropagation();
+  document.addEventListener('click', () => { if (!$('tabMixPop').hidden) mixOpen(false); });
+  $('tabMixList').onchange = e => {
+    const i = +e.target.dataset.i;
+    if (!T || !T.score.tracks[i]) return;
+    if (e.target.checked) T.mudas.delete(i); else T.mudas.add(i);
+    aplicarMudas(); mixUi();
+    /* guarda só o que difere do próprio arquivo (que pode já vir com trilhas mudas); [] = todas tocando */
+    const lista = [...T.mudas].sort((a, b) => a - b);
+    const doArquivo = T.score.tracks.filter(tr => tr.playbackInfo?.isMute).map(tr => tr.index).join();
+    guardar(T.name, { mudas: lista.join() === doArquivo ? null : lista });
+  };
+  /* Atalhos com a tab aberta: espaço toca/para, → compasso seguinte, ← compasso anterior.
+     Não valem depois de um clique na coluna da música (lá as mesmas teclas são do player, ver app.js),
+     nem escrevendo, na lista de cifras ou num campo de escolha (lá as setas e o espaço já têm uso). */
+  const teclaDaTab = e => !!T && !teclasNaMusica() && !e.metaKey && !e.ctrlKey && !e.altKey &&
+    !e.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), #tree, #tabMixPop');
   document.addEventListener('keydown', e => {
-    if (!T || e.key !== ' ' || !e.target.closest?.('.tabsheet')) return;
-    e.preventDefault(); tabPlayPause();
+    const k = e.key;
+    if ((k !== ' ' && k !== 'ArrowRight' && k !== 'ArrowLeft') || !teclaDaTab(e)) return;
+    e.preventDefault();
+    if (k === ' ') { if (!e.repeat) tabPlayPause(); }
+    else tabCompasso(k === 'ArrowRight' ? 1 : -1);
   });
+  /* sem isto, o espaço solto em cima de um botão com foco (o tocar, por exemplo) clicaria nele de novo */
+  document.addEventListener('keyup', e => { if (e.key === ' ' && teclaDaTab(e)) e.preventDefault(); });
 }

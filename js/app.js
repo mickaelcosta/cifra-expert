@@ -1120,7 +1120,10 @@ $('scrollOn').onclick = () => { scrollOn = !scrollOn; store.set('ce_scroll', scr
    Espaço = tocar/pausar, ← → = 10 s, ↑ ↓ = volume 5%. Clicou na cifra ou em outra aba? Espaço e setas voltam a rolar a cifra.
    Em campo de texto as teclas são do campo; num controle deslizante (velocidade) as setas continuam movendo o controle. */
 let keyArea = '';
-document.addEventListener('pointerdown', e => { keyArea = e.target.closest?.('.music, .zbar') ? 'music' : 'other'; }, true);
+/* com uma tab aberta, o menu do modo estudo é da tab: as teclas ficam com ela (atalhos em tab.js) */
+document.addEventListener('pointerdown', e => { keyArea = e.target.closest?.('.music') || (!T && e.target.closest?.('.zbar')) ? 'music' : 'other'; }, true);
+/* as teclas de atalho estão com a música (clique na coluna da música)? tab.js usa para não disputar as teclas */
+export const teclasNaMusica = () => keyArea === 'music';
 const keyTyping = t => !!t.closest?.('textarea,select,[contenteditable]:not([contenteditable="false"]),input:not([type=range],[type=checkbox],[type=radio],[type=button],[type=submit],[type=file])');
 const keyOn = e => keyArea === 'music' && (curTab === 'prem' || curTab === 'file' || curTab === 'yt') && !e.metaKey && !e.ctrlKey && !e.altKey && !keyTyping(e.target);
 let fBump = 0;

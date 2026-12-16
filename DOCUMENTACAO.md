@@ -79,7 +79,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/instalar.js` | registra o `sw.js` (e manda para ele a lista dos arquivos já carregados, para a primeira visita já ficar guardada) e mostra o convite para instalar no celular/tablet (`#instalar`) |
 | `js/util.js` | utilidades sem estado: `$` (getElementById), `fmt` (ms → m:ss), `esc` (HTML), `store` (localStorage que não quebra em modo privado), `stem`, `byName`, `trackId` |
 | `js/nomes.js` | funções puras sobre nomes: tipos de arquivo da árvore (`isPdf`, `isTab`, `isCifra`, `tipoDe`, `semExt`), busca sem acento da árvore (`fold`, `hiName`), limpeza de nomes de arquivo (`tidyName`, `clean`), pareamento cifra ↔ música (`nameScore`, `bestMatch`, `findSheetIn`), YouTube (`ytIdOf`, `ytParse`, `isoMs`) |
-| `js/tab.js` | tabs do Guitar Pro (3 a 8) e MusicXML: carrega o alphaTab, desenha tab e partitura no `#view`, barra `#tabbar` (tocar/parar, tempo, faixa, zoom, som do arquivo ou "Com a música", velocidade, metrônomo, trecho repetido, marcas de sincronia, baixar), memória por cifra; estado próprio `T` |
+| `js/tab.js` | tabs do Guitar Pro (3 a 8) e MusicXML: carrega o alphaTab, desenha tab e partitura no `#view`, barra `#tabbar` (tocar/parar, tempo, faixa, trilhas silenciadas, zoom, som do arquivo ou "Com a música", velocidade, metrônomo, trecho repetido, marcas de sincronia, baixar), atalhos de teclado da tab, memória por cifra; estado próprio `T` |
 | `js/afinador.js` | afinador pelo microfone (`#afin`, botão `#afBtn` no cabeçalho): microfone, laço de leitura, agulha, cordas, preferências em `ce_afin` |
 | `js/afinacao.js` | funções puras do afinador: afinações dos instrumentos (`AFINACOES`), nome da nota e cents (`notaDe`), corda mais perto (`cordaPerto`), detecção da frequência (`detectar`, método de McLeod) |
 | `js/memoria.js` | funções puras da memória por cifra (`lembrar`, `guardar`, `guardarMusica`, `musicaDaAba`, `esquecer`, `resumo`) |
@@ -127,9 +127,9 @@ registra o service worker (fica separado para a instalação e as atualizações
 
 Com uma **tab** aberta (Guitar Pro/MusicXML), `S` fica `null`: tudo o que lê o PDF (páginas, marcas, Roteiro,
 rolagem, modo estudo) não vale para ela. A tab tem o seu próprio estado, `T` em `js/tab.js`
-(`{ name, file, api, score, el, faixa, som, sinc, marcando, rate, metro }`). O `app.js` pergunta a ela por
+(`{ name, file, api, score, el, faixa, som, sinc, marcando, rate, metro, mudas }`). O `app.js` pergunta a ela por
 `tabTocando()` (modo estudo, tela acesa) e usa `tabPlayPause()`/`tabZoom()` no menu do modo estudo; a tab usa do
-`app.js` `cur()`, `musicaTocar(on)` e `musicaDaTab(file, g)`.
+`app.js` `cur()`, `musicaTocar(on)`, `musicaDaTab(file, g)` e `teclasNaMusica()` (para não disputar as teclas com o player).
 
 **Posição na cifra (`pf`)**: número da página (0, 1, …) mais a fração da altura dela. Não muda com zoom
 nem com a largura da tela; `pxOf(pf)` converte para pixels.
@@ -210,6 +210,11 @@ cur().meta()     // { title, artist } da música
 3. **Som do arquivo** (padrão): o sintetizador do alphaTab (soundfont `sonivox.sf2`). Velocidade (`#tabRate`,
    50% a 120%, sem mudar o tom), metrônomo (`#tabMetro`) e "Repetir" (`#tabLoop`): arrastar sobre as notas marca
    o trecho (`playbackRange`, em ticks); sem trecho, repete a música inteira.
+   **Trilhas silenciadas** (`#tabMix`, lista `#tabMixPop`): uma caixa por trilha; desmarcar silencia a trilha no
+   som do arquivo (`api.changeTrackMute`), sem mudar a faixa mostrada. O sintetizador só aceita o mudo depois de
+   pronto, por isso `aplicarMudas()` roda no `playerReady` e ao voltar de "Com a música" (onde o botão some).
+   Na primeira vez valem as trilhas que o próprio arquivo já traz mudas; a bolinha vermelha no ícone avisa que
+   há trilha silenciada.
 4. **Com a música** (`#tabSom`): o alphaTab passa para `PlayerMode.EnabledExternalMedia` e não toca nada; a cada
    quadro recebe `cur().pos()` (`updatePosition`) e manda tocar, pausar e pular pela música da aba aberta
    (`musicaTocar`, `cur().seek`). A música vem de `musicaDaTab` no `app.js`, igual a uma cifra: a guardada para a
@@ -220,12 +225,18 @@ cur().meta()     // { title, artist } da música
    `api.updateSyncPoints`); o alphaTab ajusta o andamento entre as marcas. Sem marca, a tab anda no andamento
    escrito, começando junto com a música. Numa parte com repetição, a marca vale para a primeira vez.
 5. **Modo estudo**: igual ao das cifras (`zSet` aceita `S` ou `T`); os botões `#tabMid` e `#tabCtl` vão para o
-   menu flutuante e o `#zPlay` toca a tab. Entra sozinho quando a tab começa a tocar.
+   menu flutuante e o `#zPlay` (o botão verde) toca a tab; o `#tabPlay` fica escondido no menu
+   (`.zbar #tabMid #tabPlay`). Entra sozinho quando a tab começa a tocar.
 6. **Cifra e tab da mesma música** (`parDe` em `nomes.js`): se a árvore tem um PDF e uma tab com o mesmo nome,
    aparece "Ver a tab" (`#pdfPar`) na barra do PDF e "Ver a cifra" (`#tabPar`) na da tab (`parUi`, `abrirItem`).
-7. Memória por cifra (`ce_cifra:`): faixa, zoom, velocidade, metrônomo, trecho, som e marcas de sincronia
+7. Memória por cifra (`ce_cifra:`): faixa, zoom, velocidade, metrônomo, trecho, trilhas silenciadas, som e marcas de sincronia
    voltam ao abrir a tab de novo; com som "Com a música", a música tocada 5 s também fica guardada para a aba.
 8. Abrir outra cifra, ou excluir a tab aberta, chama `fecharTab()`, que para o som e destrói o alphaTab.
+9. **Atalhos com a tab aberta** (`iniciarTab`): Espaço toca/para, → vai para o começo do compasso seguinte e
+   ← para o do anterior (`tabCompasso`, pelos compassos na ordem em que tocam, com as repetições; com "Com a
+   música" a música vai junto). Valem em qualquer lugar da tela, menos escrevendo, na lista de cifras e depois de
+   um clique na coluna da música, onde as teclas são do player (ver abaixo). No modo estudo da tab, um clique no
+   menu flutuante deixa as teclas com a tab.
 
 ### Playlist do Spotify
 
@@ -311,8 +322,9 @@ novo quando a aba volta para a tela (o navegador solta sozinho ao esconder). Sem
 
 ### Atalhos de teclado do player
 
-Valem depois de um clique na coluna da música (ou no menu do modo estudo): Espaço toca/pausa, ← → pulam
-10 s, ↑ ↓ mudam o volume em 5%. Um clique na cifra devolve as teclas para a rolagem da cifra.
+Valem depois de um clique na coluna da música (ou no menu do modo estudo de uma cifra PDF): Espaço toca/pausa,
+← → pulam 10 s, ↑ ↓ mudam o volume em 5%. Um clique na cifra devolve as teclas para a rolagem da cifra; com uma
+tab aberta, devolve para os atalhos da tab (passo 9 das tabs).
 Ver o comentário antes de `keyArea` em `app.js`.
 
 ### Boas-vindas e login do Spotify
@@ -382,7 +394,7 @@ cifra (`<prefixo><nome do PDF>`).
 
 | Prefixo | Valor |
 | --- | --- |
-| `ce_cifra:` | memória por cifra (`memoria.js`): `{ musicas: { yt, prem, link, file }, rate, zoom, rot, lp }`; nas tabs também `faixa: { i, nome }`, `metro`, `trecho: [tick início, tick fim]`, `som: 'musica'` e `sinc: [marcas de sincronia]` (zoom em %) |
+| `ce_cifra:` | memória por cifra (`memoria.js`): `{ musicas: { yt, prem, link, file }, rate, zoom, rot, lp }`; nas tabs também `faixa: { i, nome }`, `metro`, `trecho: [tick início, tick fim]`, `som: 'musica'`, `sinc: [marcas de sincronia]` e `mudas: [índices das trilhas silenciadas]`, só quando diferem do arquivo (zoom em %) |
 | `ce_marks:` | marcas de sincronia (`S.marks`) |
 | `ce_score:` | Roteiro da partitura (`S.edits`) |
 | `ce_lscore:` | Roteiro da letra (`S.ledits`) |
