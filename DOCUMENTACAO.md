@@ -288,14 +288,18 @@ toque e ele cobriria botões), menos em `tests/instalar.spec.mjs`. O service wor
    acha a frequência pela autocorrelação normalizada (McLeod). `suavizar()` segue a nota aos poucos e ignora uma
    leitura solta muito longe (pula só quando duas seguidas concordam, ou seja, trocou de corda), e `mola()` move a
    agulha como um ponteiro analógico (desliza, passa um pouquinho e assenta; sem `transition` no CSS). Os textos
-   (nota, Hz, cents, aviso) mudam só ~10 vezes por segundo, para dar para ler.
+   (nota, Hz, cents, aviso) mudam só ~10 vezes por segundo, para dar para ler. Com a nota acima de ~160 Hz a leitura
+   usa só a metade mais nova das amostras, e a agulha responde mais rápido nas cordas agudas.
 4. Instrumentos (`AFINACOES`): violão, violão 7 cordas (Dó grave), cavaquinho (D G B D), bandolim (G D A E) e
    "Qualquer nota" (cromático). A corda-alvo é a mais perto em cents; tocar num botão de corda trava nela
-   (tocar de novo volta ao automático). Até ±5 cents conta como afinada (botão fica verde na sessão).
-   O arco do medidor fica pintado do centro até a agulha: vermelho quando a corda está alta, azul quando está baixa.
+   (tocar de novo volta ao automático). Até ±2,5 cents conta como afinada (botão fica verde na sessão).
+   O medidor vai de −50 a +50 cents em 21 gomos de 5 cents; o do meio (verde, ±2,5 cents) é o "afinado", e por isso
+   o número de gomos é ímpar. Os gomos do meio até a agulha acendem: vermelhos quando a corda está alta, azuis quando
+   está baixa (`acender`).
    Mensagens: "baixa, aperte um pouco", "alta, afrouxe um pouco" (passou de 50 cents: "bem mais").
 5. "Lá 440 Hz" muda o Lá de referência (430 a 450). Instrumento e Lá ficam em `ce_afin`.
-6. Fechar (×, Esc ou toque no fundo) para as trilhas do microfone e fecha o `AudioContext`; com o app em segundo
+6. Enquanto o afinador está aberto e ouvindo, a tela não apaga nem escurece (Wake Lock, `telaAcesa`); solta ao fechar.
+7. Fechar (×, Esc ou toque no fundo) para as trilhas do microfone e fecha o `AudioContext`; com o app em segundo
    plano o microfone também é solto e volta sozinho ao voltar.
 
 ### Tela acesa enquanto a música toca

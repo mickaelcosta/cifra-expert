@@ -419,10 +419,11 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 .afNota b{font-size:64px;font-weight:800;letter-spacing:-.02em}
 .afNota small{color:var(--mute);font-size:15px;min-height:1.3em}
 .afMedidor svg{display:block;width:100%;max-width:340px;margin:0 auto}
-.afArco{fill:none;stroke:var(--line);stroke-width:10;stroke-linecap:round}
-.afFaixa{fill:none;stroke-width:10}.afFaixa.alto{stroke:#e5484d}.afFaixa.baixo{stroke:#2f7fe0}
-.afVerde{fill:none;stroke:var(--acc);stroke-width:10}
-.afTracos line{stroke:var(--mute);stroke-width:2}
+.afSeg{fill:none;stroke:var(--line);stroke-width:12}
+.afSeg.verde{stroke:color-mix(in srgb,var(--acc) 55%,var(--line))}
+.afin:has(.afMsg.ok) .afSeg.verde{stroke:var(--acc)}
+.afSeg.alto{stroke:#e5484d}.afSeg.baixo{stroke:#2f7fe0}
+.afTracos line{stroke:var(--mute);stroke-width:1.5}.afTracos line.meio{stroke:var(--ink);stroke-width:2.5}
 .afMedidor text{fill:var(--mute);font-size:10px}
 /* sem transição no giro: quem move a agulha é a mola em js/afinador.js, a cada quadro */
 .afAgulha{stroke:var(--ink);stroke-width:4;stroke-linecap:round;transform-origin:100px 100px;transition:stroke .2s}

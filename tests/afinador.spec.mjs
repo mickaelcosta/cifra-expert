@@ -15,6 +15,12 @@ async function microfoneFalso(page, { negar = false } = {}) {
       silencio() { ganho.gain.value = 0; },
       ativas: () => trilhas.filter(t => t.readyState === 'live').length
     };
+    /* Wake Lock falso: __tela.ativa diz se a tela está sendo mantida acesa */
+    const tela = window.__tela = { pedidos: 0, ativa: false };
+    Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => {
+      tela.pedidos++; tela.ativa = true;
+      const l = new EventTarget(); l.release = async () => { tela.ativa = false; l.dispatchEvent(new Event('release')); }; return l;
+    } } });
     navigator.mediaDevices.getUserMedia = async () => {
       window.__mic.pedidos++;
       if (negar) throw new DOMException('negado', 'NotAllowedError');
@@ -46,18 +52,24 @@ test('acha a corda, mostra se está baixa, alta ou afinada, e desliga o microfon
   await expect(page.locator('#afMsg')).toHaveText('Corda 5ª (A): afinada ✓');
   await expect(page.locator('#afCordas button').nth(1)).toHaveClass(/alvo/);
   await expect(page.locator('#afCordas button').nth(1)).toHaveClass(/ok/);
+  await expect(page.locator('.afSeg')).toHaveCount(21);   /* escala de 21 gomos de 5 cents: o do meio é o afinado */
+  await expect(page.locator('.afSeg.alto, .afSeg.baixo')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.__tela.ativa)).toBe(true); /* tela não apaga */
 
   /* Mi grave um pouco baixo */
   await page.evaluate(() => window.__mic.freq(80.5));
   await expect(page.locator('#afMsg')).toHaveText('Corda 6ª (E): baixa, aperte um pouco');
   await expect(page.locator('#afCents')).toHaveText(/^−[34]\d cents$/);
-  await expect(page.locator('#afFaixa')).toHaveClass(/baixo/); /* arco azul até a agulha */
+  /* ~−40 cents: os gomos azuis do −5 até o −40 (7 ou mais); nenhum vermelho */
+  await expect.poll(() => page.locator('.afSeg.baixo').count()).toBeGreaterThanOrEqual(7);
+  await expect(page.locator('.afSeg.alto')).toHaveCount(0);
 
   /* Si um pouco alto */
   await page.evaluate(() => window.__mic.freq(250));
   await expect(page.locator('#afMsg')).toHaveText('Corda 2ª (B): alta, afrouxe um pouco');
-  await expect(page.locator('#afFaixa')).toHaveClass(/alto/); /* arco vermelho */
-  await expect(page.locator('#afFaixa')).not.toHaveAttribute('d', '');
+  /* 250 Hz é +24 cents do Si: a agulha está no gomo do +25, e acendem os 5 vermelhos (+5 a +25) */
+  await expect(page.locator('.afSeg.alto')).toHaveCount(5);
+  await expect(page.locator('.afSeg.baixo')).toHaveCount(0);
 
   /* silêncio: a última nota fica um pouco e depois volta a esperar */
   await page.evaluate(() => window.__mic.silencio());
@@ -66,6 +78,7 @@ test('acha a corda, mostra se está baixa, alta ou afinada, e desliga o microfon
   await page.locator('#afX').click();
   await expect(af).toBeHidden();
   await expect.poll(() => page.evaluate(() => window.__mic.ativas())).toBe(0);
+  await expect.poll(() => page.evaluate(() => window.__tela.ativa)).toBe(false); /* e solta a tela ao fechar */
 });
 
 test('cavaquinho e bandolim, corda escolhida à mão, Lá de referência e o que fica guardado', async ({ page }) => {

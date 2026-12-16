@@ -98,7 +98,7 @@ export function mediana(v) {
    suavizar: segue a nota aos poucos (média exponencial em cents, a cada leitura) em vez de pular de leitura em leitura.
    Uma leitura solta muito longe (salto de oitava, ataque da palheta) é ignorada; duas seguidas que concordam longe
    querem dizer que a corda mudou, e aí ela pula direto para lá. est = { f, longe } (longe: a leitura em espera). */
-export function suavizar(est, f, { peso = 0.3, salto = 60 } = {}) {
+export function suavizar(est, f, { peso = 0.5, salto = 60 } = {}) {
   if (!est.f) return { f, longe: 0 };
   const d = centsEntre(f, est.f);
   if (Math.abs(d) > salto) {
@@ -111,7 +111,7 @@ export function suavizar(est, f, { peso = 0.3, salto = 60 } = {}) {
 /* mola: a agulha é puxada para o alvo e freada pelo atrito, como um ponteiro analógico. Amortecimento um pouco
    abaixo do crítico (1) faz ela assentar com um balanço leve, sem tremer. Passos de até 8 ms para não "explodir"
    num quadro lento. est = { pos, vel }; dt em segundos. */
-export function mola(est, alvo, dt, { rigidez = 160, amortecimento = 0.8 } = {}) {
+export function mola(est, alvo, dt, { rigidez = 400, amortecimento = 0.8 } = {}) {
   const atrito = 2 * amortecimento * Math.sqrt(rigidez);
   dt = Math.min(Math.max(dt, 0), 0.1);
   const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
