@@ -52,7 +52,7 @@ test('acha a corda, mostra se está baixa, alta ou afinada, e desliga o microfon
   await expect(page.locator('#afMsg')).toHaveText('Corda 5ª (A): afinada ✓');
   await expect(page.locator('#afCordas button').nth(1)).toHaveClass(/alvo/);
   await expect(page.locator('#afCordas button').nth(1)).toHaveClass(/ok/);
-  await expect(page.locator('.afSeg')).toHaveCount(18);   /* escala de 18 gomos de 5 cents */
+  await expect(page.locator('.afSeg')).toHaveCount(21);   /* escala de 21 gomos de 5 cents: o do meio é o afinado */
   await expect(page.locator('.afSeg.alto, .afSeg.baixo')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.__tela.ativa)).toBe(true); /* tela não apaga */
 
@@ -60,15 +60,15 @@ test('acha a corda, mostra se está baixa, alta ou afinada, e desliga o microfon
   await page.evaluate(() => window.__mic.freq(80.5));
   await expect(page.locator('#afMsg')).toHaveText('Corda 6ª (E): baixa, aperte um pouco');
   await expect(page.locator('#afCents')).toHaveText(/^−[34]\d cents$/);
-  /* −38 a −50 cents: os gomos azuis do −5 até a agulha (pelo menos 7 dos 9 do lado baixo); nenhum vermelho */
+  /* ~−40 cents: os gomos azuis do −5 até o −40 (7 ou mais); nenhum vermelho */
   await expect.poll(() => page.locator('.afSeg.baixo').count()).toBeGreaterThanOrEqual(7);
   await expect(page.locator('.afSeg.alto')).toHaveCount(0);
 
   /* Si um pouco alto */
   await page.evaluate(() => window.__mic.freq(250));
   await expect(page.locator('#afMsg')).toHaveText('Corda 2ª (B): alta, afrouxe um pouco');
-  /* 250 Hz é +24 cents do Si: 4 gomos vermelhos (5–10, 10–15, 15–20, 20–25) */
-  await expect(page.locator('.afSeg.alto')).toHaveCount(4);
+  /* 250 Hz é +24 cents do Si: a agulha está no gomo do +25, e acendem os 5 vermelhos (+5 a +25) */
+  await expect(page.locator('.afSeg.alto')).toHaveCount(5);
   await expect(page.locator('.afSeg.baixo')).toHaveCount(0);
 
   /* silêncio: a última nota fica um pouco e depois volta a esperar */

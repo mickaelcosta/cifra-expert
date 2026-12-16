@@ -292,9 +292,10 @@ toque e ele cobriria botões), menos em `tests/instalar.spec.mjs`. O service wor
    usa só a metade mais nova das amostras, e a agulha responde mais rápido nas cordas agudas.
 4. Instrumentos (`AFINACOES`): violão, violão 7 cordas (Dó grave), cavaquinho (D G B D), bandolim (G D A E) e
    "Qualquer nota" (cromático). A corda-alvo é a mais perto em cents; tocar num botão de corda trava nela
-   (tocar de novo volta ao automático). Até ±5 cents conta como afinada (botão fica verde na sessão).
-   O medidor vai de −45 a +45 cents em 18 gomos de 5 cents (os 2 do meio, verdes, são o "afinado"). Os gomos do
-   afinado até a agulha acendem: vermelhos quando a corda está alta, azuis quando está baixa (`acender`).
+   (tocar de novo volta ao automático). Até ±2,5 cents conta como afinada (botão fica verde na sessão).
+   O medidor vai de −50 a +50 cents em 21 gomos de 5 cents; o do meio (verde, ±2,5 cents) é o "afinado", e por isso
+   o número de gomos é ímpar. Os gomos do meio até a agulha acendem: vermelhos quando a corda está alta, azuis quando
+   está baixa (`acender`).
    Mensagens: "baixa, aperte um pouco", "alta, afrouxe um pouco" (passou de 50 cents: "bem mais").
 5. "Lá 440 Hz" muda o Lá de referência (430 a 450). Instrumento e Lá ficam em `ce_afin`.
 6. Enquanto o afinador está aberto e ouvindo, a tela não apaga nem escurece (Wake Lock, `telaAcesa`); solta ao fechar.

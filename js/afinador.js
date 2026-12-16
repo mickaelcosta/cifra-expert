@@ -6,11 +6,12 @@ import { AFINACOES, freqDe, notaDe, cordaPerto, centsEntre, detectar, suavizar, 
 import { cur, musicaTocar } from './app.js';
 import { tabTocando, tabPlayPause } from './tab.js';
 
-const AFINADO = 5;     /* até ±5 cents conta como afinado (o ouvido não separa menos que isso numa corda) */
+const AFINADO = 2.5;   /* até ±2,5 cents (o gomo do meio) conta como afinado */
 const SEGURA = 1500;   /* ms que a última nota fica na tela depois que o som acaba, para dar tempo de ler */
-/* escala de ±45 cents em 18 gomos de 5 cents, como os afinadores de ponteiro: os 2 do meio (±5) são o "afinado" */
-const ESCALA = 45, GOMO = 5;
-const ARCO = 60 / ESCALA;  /* graus da agulha por cent: ±45 cents = ±60° */
+/* escala de −50 a +50 cents em 21 gomos de 5 cents, como os afinadores de ponteiro. Número ímpar de propósito:
+   o gomo do meio (−2,5 a +2,5) é a nota afinada. Os gomos ficam centrados nos múltiplos de 5 cents. */
+const GOMO = 5, LADO = 10, ESCALA = (LADO + 0.5) * GOMO;
+const ARCO = 60 / ESCALA;  /* graus da agulha por cent: a ponta do último gomo (52,5 cents) = 60° */
 
 let tela = null, ctx = null, fluxo = null, analisador = null, buf = null, laco = 0, ultimoQuadro = 0, ultimoTexto = 0;
 let leitura = { f: 0, longe: 0 }, agulha = { pos: 0, vel: 0 }, alvoGraus = 0, ultimoSom = 0, travada = -1;
@@ -156,20 +157,20 @@ function desenharMedidor() {
   const R = 84, p = (g, r = R) => { const a = (g - 90) * Math.PI / 180; return (100 + r * Math.cos(a)).toFixed(1) + ' ' + (100 + r * Math.sin(a)).toFixed(1); };
   /* um gomo por faixa de 5 cents, com uma folguinha entre eles */
   let gomos = '';
-  for (let k = -ESCALA / GOMO; k < ESCALA / GOMO; k++) {
-    const g1 = k * GOMO * ARCO + 0.9, g2 = (k + 1) * GOMO * ARCO - 0.9;
-    gomos += `<path class="afSeg${k === -1 || k === 0 ? ' verde' : ''}" data-k="${k}" d="M${p(g1)} A${R} ${R} 0 0 1 ${p(g2)}"/>`;
+  for (let k = -LADO; k <= LADO; k++) {
+    const g1 = (k - 0.5) * GOMO * ARCO + 0.8, g2 = (k + 0.5) * GOMO * ARCO - 0.8;
+    gomos += `<path class="afSeg${k === 0 ? ' verde' : ''}" data-k="${k}" d="M${p(g1)} A${R} ${R} 0 0 1 ${p(g2)}"/>`;
   }
-  /* traço em cada divisa; maiores no meio, em ±25 e nas pontas */
+  /* um traço no meio de cada gomo; maiores no 0, em ±25 e em ±50 */
   let tr = '';
-  for (let c = -ESCALA; c <= ESCALA; c += GOMO) {
-    const l = c === 0 || Math.abs(c) === ESCALA ? 15 : Math.abs(c) === 25 ? 11 : 7;
+  for (let c = -LADO * GOMO; c <= LADO * GOMO; c += GOMO) {
+    const l = c % 50 === 0 ? 15 : Math.abs(c) === 25 ? 11 : 7;
     tr += `<line class="${c ? '' : 'meio'}" x1="${p(c * ARCO, R - 6).split(' ')[0]}" y1="${p(c * ARCO, R - 6).split(' ')[1]}" x2="${p(c * ARCO, R - 6 - l).split(' ')[0]}" y2="${p(c * ARCO, R - 6 - l).split(' ')[1]}"/>`;
   }
   $('afMedidor').innerHTML = `<svg viewBox="0 0 200 112" aria-hidden="true">
     <g class="afGomos" id="afGomos">${gomos}</g>
     <g class="afTracos">${tr}</g>
-    <text x="22" y="108">−${ESCALA}</text><text x="178" y="108" text-anchor="end">+${ESCALA}</text>
+    <text x="22" y="108">−${LADO * GOMO}</text><text x="178" y="108" text-anchor="end">+${LADO * GOMO}</text>
     <line id="afAgulha" class="afAgulha" x1="100" y1="100" x2="100" y2="22"/>
     <circle cx="100" cy="100" r="6" class="afEixo"/>
   </svg>`;
@@ -179,12 +180,13 @@ function desenharMedidor() {
    O gomo em que a agulha está também acende, mesmo que ela esteja só no começo dele. */
 let aceso = '';
 function acender(c) {
-  const n = Math.abs(c) <= AFINADO ? 0 : Math.sign(c) * Math.min(ESCALA / GOMO, Math.ceil((Math.abs(c) - AFINADO) / GOMO));
+  /* n = gomo onde a agulha está (0 = o do meio) */
+  const n = Math.abs(c) <= AFINADO ? 0 : Math.sign(c) * Math.min(LADO, Math.max(1, Math.round(Math.abs(c) / GOMO)));
   const chave = String(n);
   if (chave === aceso) return; /* só mexe no desenho quando muda de gomo */
   aceso = chave;
   for (const el of $('afGomos').children) {
-    const k = +el.dataset.k, alto = n > 0 && k >= 1 && k <= n, baixo = n < 0 && k <= -2 && k >= n - 1;
+    const k = +el.dataset.k, alto = n > 0 && k >= 1 && k <= n, baixo = n < 0 && k <= -1 && k >= n;
     el.classList.toggle('alto', alto); el.classList.toggle('baixo', baixo);
   }
 }
