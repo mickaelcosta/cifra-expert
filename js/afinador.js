@@ -14,7 +14,7 @@ const GOMO = 5, LADO = 10, ESCALA = (LADO + 0.5) * GOMO;
 const ARCO = 60 / ESCALA;  /* graus da agulha por cent: a ponta do último gomo (52,5 cents) = 60° */
 
 let tela = null, ctx = null, fluxo = null, analisador = null, buf = null, laco = 0, ultimoQuadro = 0, ultimoTexto = 0;
-let leitura = { f: 0, longe: 0 }, agulha = { pos: 0, vel: 0 }, alvoGraus = 0, ultimoSom = 0, travada = -1;
+let leitura = { f: 0, longe: 0, conta: 0 }, agulha = { pos: 0, vel: 0 }, alvoGraus = 0, ultimoSom = 0, travada = -1;
 const afinadas = new Set();
 const pref = (() => { try { return { inst: 'violao', la: 440, ...JSON.parse(store.get('ce_afin') || '{}') }; } catch { return { inst: 'violao', la: 440 }; } })();
 if (!AFINACOES[pref.inst]) pref.inst = 'violao';
@@ -78,7 +78,7 @@ function desligar() {
    A cada quadro da tela (~60 por segundo): lê o som, suaviza a frequência (suavizar) e move a agulha com a mola,
    para ela deslizar como um ponteiro analógico em vez de saltar. Os textos mudam só ~10 vezes por segundo,
    senão os números piscam rápido demais para ler. */
-const zerar = () => { leitura = { f: 0, longe: 0 }; ultimoSom = 0; alvoGraus = 0; };
+const zerar = () => { leitura = { f: 0, longe: 0, conta: 0 }; ultimoSom = 0; alvoGraus = 0; };
 function passo(agora) {
   laco = requestAnimationFrame(passo);
   const dt = ultimoQuadro ? (agora - ultimoQuadro) / 1000 : 0;

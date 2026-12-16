@@ -285,8 +285,9 @@ toque e ele cobriria botões), menos em `tests/instalar.spec.mjs`. O service wor
 2. Só então pede o microfone (`getUserMedia`, sem cancelamento de eco, redução de ruído e ganho automático, que
    distorcem a nota). O `AudioContext` nasce dentro do clique, porque o Safari do iPhone exige um gesto.
 3. Um `AnalyserNode` (4096 amostras) é lido a cada quadro da tela (~60 vezes por segundo); `detectar()` (`afinacao.js`)
-   acha a frequência pela autocorrelação normalizada (McLeod). `suavizar()` segue a nota aos poucos e ignora uma
-   leitura solta muito longe (pula só quando duas seguidas concordam, ou seja, trocou de corda), e `mola()` move a
+   acha a frequência pela autocorrelação normalizada (McLeod). `suavizar()` segue a nota aos poucos e ignora variações
+   bruscas de mais de 10 cents (2 gomos, `SALTO`), como o ataque da palheta; só vai para lá quando 6 leituras seguidas
+   (~0,1 s, `CONFIRMA`) concordam, ou seja, a nota mudou de verdade, e `mola()` move a
    agulha como um ponteiro analógico (desliza, passa um pouquinho e assenta; sem `transition` no CSS). Os textos
    (nota, Hz, cents, aviso) mudam só ~10 vezes por segundo, para dar para ler. Com a nota acima de ~160 Hz a leitura
    usa só a metade mais nova das amostras, e a agulha responde mais rápido nas cordas agudas.

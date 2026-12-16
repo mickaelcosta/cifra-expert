@@ -96,16 +96,21 @@ export function mediana(v) {
 
 /* ---------- Movimento da agulha ----------
    suavizar: segue a nota aos poucos (média exponencial em cents, a cada leitura) em vez de pular de leitura em leitura.
-   Uma leitura solta muito longe (salto de oitava, ataque da palheta) é ignorada; duas seguidas que concordam longe
-   querem dizer que a corda mudou, e aí ela pula direto para lá. est = { f, longe } (longe: a leitura em espera). */
-export function suavizar(est, f, { peso = 0.5, salto = 60 } = {}) {
-  if (!est.f) return { f, longe: 0 };
+   Variação brusca de mais de SALTO (10 cents = 2 gomos da escala) é ignorada: é o ataque da palheta ou um harmônico
+   passageiro, e faria a agulha pular sem controle. Só quando CONFIRMA leituras seguidas (~0,1 s) concordam entre si
+   longe do valor atual é que a nota mudou de verdade (girou a tarraxa rápido, trocou de corda), e a agulha vai para lá.
+   est = { f, longe, conta }: longe é a nota "em espera" e conta, quantas leituras seguidas concordaram com ela. */
+export const SALTO = 10, CONFIRMA = 6;
+export function suavizar(est, f, { peso = 0.5, salto = SALTO, confirma = CONFIRMA } = {}) {
+  if (!est.f) return { f, longe: 0, conta: 0 };
   const d = centsEntre(f, est.f);
   if (Math.abs(d) > salto) {
-    if (est.longe && Math.abs(centsEntre(f, est.longe)) < 30) return { f, longe: 0 };
-    return { f: est.f, longe: f };
+    const junto = est.longe && Math.abs(centsEntre(f, est.longe)) <= salto;
+    const conta = junto ? est.conta + 1 : 1;
+    if (conta >= confirma) return { f, longe: 0, conta: 0 };
+    return { f: est.f, longe: junto ? est.longe * 2 ** (0.5 * centsEntre(f, est.longe) / 1200) : f, conta };
   }
-  return { f: est.f * 2 ** (peso * d / 1200), longe: 0 };
+  return { f: est.f * 2 ** (peso * d / 1200), longe: 0, conta: 0 };
 }
 
 /* mola: a agulha é puxada para o alvo e freada pelo atrito, como um ponteiro analógico. Amortecimento um pouco

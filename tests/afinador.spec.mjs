@@ -65,10 +65,10 @@ test('acha a corda, mostra se está baixa, alta ou afinada, e desliga o microfon
   await expect(page.locator('.afSeg.alto')).toHaveCount(0);
 
   /* Si um pouco alto */
-  await page.evaluate(() => window.__mic.freq(250));
+  await page.evaluate(() => window.__mic.freq(251.25));
   await expect(page.locator('#afMsg')).toHaveText('Corda 2ª (B): alta, afrouxe um pouco');
-  /* 250 Hz é +24 cents do Si: a agulha está no gomo do +25, e acendem os 5 vermelhos (+5 a +25) */
-  await expect(page.locator('.afSeg.alto')).toHaveCount(5);
+  /* 251,25 Hz é +30 cents do Si (bem no meio do gomo, longe das divisas): acendem os 6 vermelhos (+5 a +30) */
+  await expect(page.locator('.afSeg.alto')).toHaveCount(6);
   await expect(page.locator('.afSeg.baixo')).toHaveCount(0);
 
   /* silêncio: a última nota fica um pouco e depois volta a esperar */
