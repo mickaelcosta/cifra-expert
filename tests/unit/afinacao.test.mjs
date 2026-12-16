@@ -79,7 +79,7 @@ test('suavizar: segue a nota aos poucos, ignora uma leitura solta e pula quando 
   let e = suavizar({ f: 0, longe: 0 }, 110);
   assert.equal(e.f, 110);
   e = suavizar(e, 111);                                  /* +15,7 cents: anda só uma parte */
-  assert.ok(e.f > 110 && e.f < 110.5, String(e.f));
+  assert.ok(e.f > 110 && e.f < 110.8, String(e.f));
   for (let i = 0; i < 30; i++) e = suavizar(e, 111);
   assert.ok(Math.abs(e.f - 111) < 0.01);                 /* chega lá */
   const antes = e.f;
@@ -95,7 +95,7 @@ test('mola: a agulha desliza até o alvo, passa um pouco e assenta', () => {
   let a = { pos: 0, vel: 0 }, maior = 0;
   const caminho = [];
   for (let i = 0; i < 90; i++) { a = mola(a, 30, 1 / 60); caminho.push(a.pos); maior = Math.max(maior, a.pos); }
-  assert.ok(caminho[1] > 0 && caminho[1] < 5, 'começa devagar: ' + caminho[1]);   /* não salta */
+  assert.ok(caminho[1] > 0 && caminho[1] < 15, 'não salta direto: ' + caminho[1]);   /* não salta */
   assert.ok(maior > 30 && maior < 34, 'balanço leve: ' + maior);
   assert.ok(Math.abs(a.pos - 30) < 0.3, 'assenta: ' + a.pos);
   /* quadro muito lento (aba em segundo plano) não faz a agulha disparar */

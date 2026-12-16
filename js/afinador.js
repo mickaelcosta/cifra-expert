@@ -8,9 +8,11 @@ import { tabTocando, tabPlayPause } from './tab.js';
 
 const AFINADO = 5;     /* até ±5 cents conta como afinado (o ouvido não separa menos que isso numa corda) */
 const SEGURA = 1500;   /* ms que a última nota fica na tela depois que o som acaba, para dar tempo de ler */
-const ARCO = 1.2;      /* graus da agulha por cent: ±50 cents = ±60° */
+/* escala de ±45 cents em 18 gomos de 5 cents, como os afinadores de ponteiro: os 2 do meio (±5) são o "afinado" */
+const ESCALA = 45, GOMO = 5;
+const ARCO = 60 / ESCALA;  /* graus da agulha por cent: ±45 cents = ±60° */
 
-let ctx = null, fluxo = null, analisador = null, buf = null, laco = 0, ultimoQuadro = 0, ultimoTexto = 0;
+let tela = null, ctx = null, fluxo = null, analisador = null, buf = null, laco = 0, ultimoQuadro = 0, ultimoTexto = 0;
 let leitura = { f: 0, longe: 0 }, agulha = { pos: 0, vel: 0 }, alvoGraus = 0, ultimoSom = 0, travada = -1;
 const afinadas = new Set();
 const pref = (() => { try { return { inst: 'violao', la: 440, ...JSON.parse(store.get('ce_afin') || '{}') }; } catch { return { inst: 'violao', la: 440 }; } })();
@@ -47,10 +49,23 @@ async function ligar() {
   buf = new Float32Array(analisador.fftSize);
   zerar();
   msg('Toque uma corda', '');
+  telaAcesa();
   laco = requestAnimationFrame(passo);
 }
 
+/* com o afinador aberto o celular/tablet não apaga nem escurece a tela: as mãos estão no instrumento.
+   O navegador solta sozinho quando o app vai para segundo plano; ao voltar, ligar() pede de novo. */
+async function telaAcesa() {
+  if (!('wakeLock' in navigator) || tela) return;
+  try {
+    const t = await navigator.wakeLock.request('screen');
+    if (!fluxo) return t.release().catch(() => {}); /* fechou enquanto pedia */
+    tela = t; t.addEventListener('release', () => { if (tela === t) tela = null; });
+  } catch { /* recusado (economia de bateria): o afinador funciona igual */ }
+}
+
 function desligar() {
+  tela?.release().catch(() => {}); tela = null;
   cancelAnimationFrame(laco); laco = 0;
   fluxo?.getTracks().forEach(t => t.stop()); fluxo = null;
   analisador = null;
@@ -68,7 +83,8 @@ function passo(agora) {
   const dt = ultimoQuadro ? (agora - ultimoQuadro) / 1000 : 0;
   ultimoQuadro = agora;
   analisador.getFloatTimeDomainData(buf);
-  const r = detectar(buf, ctx.sampleRate);
+  /* corda aguda (acima de ~160 Hz) cabe na metade mais nova das amostras: a agulha responde ~40 ms mais rápido */
+  const r = leitura.f > 160 ? detectar(buf.subarray(buf.length >> 1), ctx.sampleRate, { min: 100 }) || detectar(buf, ctx.sampleRate) : detectar(buf, ctx.sampleRate);
   if (r) {
     leitura = suavizar(leitura, r.freq);
     ultimoSom = agora;
@@ -87,11 +103,11 @@ function alvoDe(f) {
   const alvo = !lista.length ? -1 : travada >= 0 ? travada : cordaPerto(f, lista, pref.la);
   return { alvo, c: alvo >= 0 ? centsEntre(f, freqDe(lista[alvo], pref.la)) : notaDe(f, pref.la).cents };
 }
-const grausDe = f => Math.max(-60, Math.min(60, alvoDe(f).c * ARCO));
+const grausDe = f => Math.max(-64, Math.min(64, alvoDe(f).c * ARCO));
 function moverAgulha() {
   const g = Math.max(-64, Math.min(64, agulha.pos)); /* passa um pouquinho do fim da escala, como um ponteiro de verdade */
   $('afAgulha').style.transform = `rotate(${g.toFixed(2)}deg)`;
-  faixa(Math.abs(g) <= AFINADO * ARCO ? 0 : Math.max(-60, Math.min(60, g)));
+  acender(g / ARCO);
 }
 
 /* ---------- Tela ---------- */
@@ -137,32 +153,40 @@ function desenharCordas() {
 }
 
 function desenharMedidor() {
-  /* traços de 10 em 10 cents; a faixa verde é o "afinado" */
-  const p = g => { const a = (g - 90) * Math.PI / 180; return [100 + 84 * Math.cos(a), 100 + 84 * Math.sin(a)]; };
-  let tr = '';
-  for (let c = -50; c <= 50; c += 10) {
-    const g = c * ARCO, [x1, y1] = p(g), a = (g - 90) * Math.PI / 180, l = c % 50 ? 8 : 14;
-    tr += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${(100 + (84 - l) * Math.cos(a)).toFixed(1)}" y2="${(100 + (84 - l) * Math.sin(a)).toFixed(1)}"/>`;
+  const R = 84, p = (g, r = R) => { const a = (g - 90) * Math.PI / 180; return (100 + r * Math.cos(a)).toFixed(1) + ' ' + (100 + r * Math.sin(a)).toFixed(1); };
+  /* um gomo por faixa de 5 cents, com uma folguinha entre eles */
+  let gomos = '';
+  for (let k = -ESCALA / GOMO; k < ESCALA / GOMO; k++) {
+    const g1 = k * GOMO * ARCO + 0.9, g2 = (k + 1) * GOMO * ARCO - 0.9;
+    gomos += `<path class="afSeg${k === -1 || k === 0 ? ' verde' : ''}" data-k="${k}" d="M${p(g1)} A${R} ${R} 0 0 1 ${p(g2)}"/>`;
   }
-  const [vx1, vy1] = p(-AFINADO * ARCO), [vx2, vy2] = p(AFINADO * ARCO);
+  /* traço em cada divisa; maiores no meio, em ±25 e nas pontas */
+  let tr = '';
+  for (let c = -ESCALA; c <= ESCALA; c += GOMO) {
+    const l = c === 0 || Math.abs(c) === ESCALA ? 15 : Math.abs(c) === 25 ? 11 : 7;
+    tr += `<line class="${c ? '' : 'meio'}" x1="${p(c * ARCO, R - 6).split(' ')[0]}" y1="${p(c * ARCO, R - 6).split(' ')[1]}" x2="${p(c * ARCO, R - 6 - l).split(' ')[0]}" y2="${p(c * ARCO, R - 6 - l).split(' ')[1]}"/>`;
+  }
   $('afMedidor').innerHTML = `<svg viewBox="0 0 200 112" aria-hidden="true">
-    <path class="afArco" d="M${p(-60).map(v => v.toFixed(1)).join(' ')} A84 84 0 0 1 ${p(60).map(v => v.toFixed(1)).join(' ')}"/>
-    <path id="afFaixa" class="afFaixa" d=""/>
-    <path class="afVerde" d="M${vx1.toFixed(1)} ${vy1.toFixed(1)} A84 84 0 0 1 ${vx2.toFixed(1)} ${vy2.toFixed(1)}"/>
+    <g class="afGomos" id="afGomos">${gomos}</g>
     <g class="afTracos">${tr}</g>
-    <text x="22" y="108">−50</text><text x="178" y="108" text-anchor="end">+50</text>
-    <line id="afAgulha" class="afAgulha" x1="100" y1="100" x2="100" y2="24"/>
+    <text x="22" y="108">−${ESCALA}</text><text x="178" y="108" text-anchor="end">+${ESCALA}</text>
+    <line id="afAgulha" class="afAgulha" x1="100" y1="100" x2="100" y2="22"/>
     <circle cx="100" cy="100" r="6" class="afEixo"/>
   </svg>`;
 }
 
-/* faixa do centro (afinado) até a agulha: vermelha quando a corda está alta, azul quando está baixa */
-function faixa(g) {
-  const f = $('afFaixa');
-  f.setAttribute('class', 'afFaixa ' + (g > 0 ? 'alto' : 'baixo'));
-  if (Math.abs(g) < 0.5) return f.setAttribute('d', '');
-  const p = a => { const r = (a - 90) * Math.PI / 180; return (100 + 84 * Math.cos(r)).toFixed(1) + ' ' + (100 + 84 * Math.sin(r)).toFixed(1); };
-  f.setAttribute('d', `M${p(0)} A84 84 0 0 ${g > 0 ? 1 : 0} ${p(g)}`);
+/* acende os gomos do "afinado" até a agulha: vermelhos quando a corda está alta, azuis quando está baixa.
+   O gomo em que a agulha está também acende, mesmo que ela esteja só no começo dele. */
+let aceso = '';
+function acender(c) {
+  const n = Math.abs(c) <= AFINADO ? 0 : Math.sign(c) * Math.min(ESCALA / GOMO, Math.ceil((Math.abs(c) - AFINADO) / GOMO));
+  const chave = String(n);
+  if (chave === aceso) return; /* só mexe no desenho quando muda de gomo */
+  aceso = chave;
+  for (const el of $('afGomos').children) {
+    const k = +el.dataset.k, alto = n > 0 && k >= 1 && k <= n, baixo = n < 0 && k <= -2 && k >= n - 1;
+    el.classList.toggle('alto', alto); el.classList.toggle('baixo', baixo);
+  }
 }
 
 const laTexto = () => { $('afLa').textContent = `Lá ${pref.la} Hz`; };
