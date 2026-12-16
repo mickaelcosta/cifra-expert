@@ -6,7 +6,7 @@ import { fold, hiName, tidyName, bestMatch, findSheetIn, clean, GENERIC, isTab, 
 import { yP, yReady, yPlaying, yMeta, yId, yVol, yMuted, yRate, yPosNow, yPlayingNow, yDurNow, yVolSet, ytEnsure, ytAuto, ytAbrir, yToggle, ySeek, iniciarYouTube } from './youtube.js';
 import { au, fMeta, fName, loadAudio, aItems, aRender, audioForSheet, aPlay, iniciarAudio } from './audio.js';
 import { REDIRECT, login, tokenReq, api, VOL_ON, VOL_OFF, vol, volMuted, volSet, sdk, deviceId, pPlaying, pPos, pDur, pAt, pMeta, pUri, setPendingAuto, spCid, playUri, startSdk, render, searchTracks, iniciarSpotifyPremium } from './spotify-premium.js';
-import { eCtl, ePaused, ePos, eDur, eAt, eMeta, linkUri, linkAbrir, iniciarSpotifyLink } from './spotify-link.js';
+import { eCtl, ePaused, ePos, eDur, eAt, eMeta, linkUri, linkAbrir, linkAviso, iniciarSpotifyLink } from './spotify-link.js';
 import { lembrar, guardar, esquecer, resumo, musicaDaAba, guardarMusica } from './memoria.js';
 import { lineModel, lineOn, lineMap, uRect, lineOrderText, drawLineEditor, openLinePop } from './roteiro-letra.js';
 import { lerp, timeMap, isScore, tempoNow, tempoUi, scoreMap, mRect, iniciarTempo } from './tempo.js';
@@ -453,8 +453,7 @@ async function musicaNaAba(aba) {
   if (aba === 'yt') ytAuto(g);
   else if (aba === 'prem') { if (!store.get('ce_tok')) return; if (deviceId) runAuto(g); else { setPendingAuto(g); $('searchInput').value = q; } }
   else if (aba === 'link') {
-    $('eTitle').textContent = q;
-    $('eArtist').innerHTML = 'A busca automática usa o modo Spotify Premium. Aqui, <a style="color:var(--acc)" href="https://open.spotify.com/search/' + encodeURIComponent(q) + '">procure no Spotify</a> e cole o link acima.';
+    linkAviso('A busca automática usa o modo Spotify Premium. Aqui, <a style="color:var(--acc)" href="https://open.spotify.com/search/' + encodeURIComponent(q) + '">procure “' + esc(q) + '” no Spotify</a> e cole o link no campo acima.');
   }
 }
 /* tab tocando "Com a música" (tab.js): procura a música dela como numa cifra aberta, uma vez por abertura.
@@ -678,8 +677,7 @@ async function autoFind(file, g0) {
     abasDaCifra.add('yt'); tab('yt');
     if (!musicaVolta(musicaDaAba(file.name, 'yt'))) ytAuto(g);
   } else {
-    $('eTitle').textContent = q;
-    $('eArtist').innerHTML = 'A busca automática usa o modo Spotify Premium. Aqui, <a style="color:var(--acc)" href="https://open.spotify.com/search/' + encodeURIComponent(q) + '">procure no Spotify</a> e cole o link acima.';
+    linkAviso('A busca automática usa o modo Spotify Premium. Aqui, <a style="color:var(--acc)" href="https://open.spotify.com/search/' + encodeURIComponent(q) + '">procure “' + esc(q) + '” no Spotify</a> e cole o link no campo acima.');
   }
 }
 $('results').onclick = e => { const b = e.target.closest('button[data-uri]'); if (b) playUri(b.dataset.uri); };

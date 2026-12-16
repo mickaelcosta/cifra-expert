@@ -144,26 +144,32 @@
       <button role="tab" id="tabLink" aria-selected="true">Link Spotify</button>
     </div>
 
-    <!-- Modo 1: embed, sem login de desenvolvedor -->
+    <!-- Modo 1: embed, sem login de desenvolvedor. O visual segue o player do Premium (capa, título, controles);
+         o player do Spotify fica escondido embaixo, porque é ele que toca (iFrame API) e é nele que se entra na conta. -->
     <div class="pane" id="paneLink">
-      <form class="row" id="linkForm">
-        <input type="text" id="linkInput" placeholder="Cole o link da música no Spotify" aria-label="Link do Spotify">
-        <button class="go">Carregar</button>
-      </form>
-      <div class="now">
+      <div class="now" id="ePlayer">
+        <div class="art" id="eArt">♪</div>
         <div>
           <p class="title" id="eTitle">Nenhuma música carregada</p>
           <p class="artist" id="eArtist">No app do Spotify: Compartilhar → Copiar link da música</p>
         </div>
         <div class="ctrls">
-          <button class="sm" id="eBack" aria-label="Voltar 10 segundos">−10s</button>
+          <button class="ic" id="eRestart" title="Voltar ao começo da música" aria-label="Voltar ao começo da música"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+          <button class="ic" id="eBack" title="Voltar 10 segundos" aria-label="Voltar 10 segundos"><svg viewBox="0 0 24 24"><path d="M11.99 5V1l-5 5 5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6h-2c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/><text x="12" y="16" font-size="6.5" font-weight="700" text-anchor="middle">10</text></svg></button>
           <button class="play" id="ePlay" aria-label="Tocar"></button>
-          <button class="sm" id="eFwd" aria-label="Avançar 10 segundos">+10s</button>
+          <button class="ic" id="eFwd" title="Avançar 10 segundos" aria-label="Avançar 10 segundos"><svg viewBox="0 0 24 24"><path d="M12.01 5V1l5 5-5 5V7c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6h2c0 4.42-3.58 8-8 8s-8-3.58-8-8 3.58-8 8-8z"/><text x="12" y="16" font-size="6.5" font-weight="700" text-anchor="middle">10</text></svg></button>
+          <span class="ic" aria-hidden="true"></span>
         </div>
         <div class="prog"><span id="eCur">0:00</span><div class="track" id="eTrack"><i id="eFill"></i></div><span id="eDur">0:00</span></div>
       </div>
-      <div class="embed"><div id="embed"></div></div>
-      <small>Neste modo a música completa toca se você estiver logado no Spotify neste navegador (open.spotify.com). Sem login, o Spotify toca só uma prévia de 30 segundos.</small>
+      <form class="row" id="linkForm">
+        <input type="text" id="linkInput" placeholder="Cole o link da música no Spotify" aria-label="Link do Spotify">
+        <button class="go">Carregar</button>
+      </form>
+      <small id="eMsg" role="status" hidden></small>
+      <div class="embed" id="embedBox" data-fechado><div id="embed"></div></div>
+      <button class="ghost" id="embedBtn" type="button" aria-expanded="false" aria-controls="embedBox">Mostrar o player do Spotify</button>
+      <small>A música completa toca se você estiver logado no Spotify neste navegador (open.spotify.com); sem login, o Spotify toca só uma prévia de 30 segundos. O volume e a troca de música ficam no Premium: o player do Spotify não deixa o app mexer neles.</small>
     </div>
 
     <!-- Modo YouTube: IFrame Player API (sem Spotify Premium) -->

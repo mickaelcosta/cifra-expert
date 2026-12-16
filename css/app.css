@@ -94,9 +94,9 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .ctrls{display:flex;align-items:center;justify-content:center;gap:14px}
 .ctrls .play{width:64px;height:64px;padding:0;background:var(--acc);color:#000;display:grid;place-content:center}
 .ctrls .sm{background:transparent;color:var(--sideink);border:1px solid #444;min-height:40px;padding:0 14px;font-size:14px}
-#player .ctrls{gap:18px;flex-wrap:nowrap}
-#player .ctrls .play{width:45px;height:45px}
-#player .ctrls .play svg{width:20px;height:20px}
+#player .ctrls,#ePlayer .ctrls{gap:18px;flex-wrap:nowrap}
+#player .ctrls .play,#ePlayer .ctrls .play{width:45px;height:45px}
+#player .ctrls .play svg,#ePlayer .ctrls .play svg{width:20px;height:20px}
 .ctrls .ic{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;background:transparent;color:var(--sideink);border:0;display:grid;place-content:center}
 .ctrls .ic svg{width:22px;height:22px;fill:currentColor}
 .ctrls .ic:disabled{opacity:.3;cursor:default}
@@ -153,6 +153,11 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 #paneYt .res button{grid-template-columns:64px 1fr}
 #ytKeyBox{margin-top:12px}
 .embed{border-radius:12px;overflow:hidden;min-height:152px;background:var(--side2)}
+/* fechado, o player do Spotify continua na página (é ele que toca a música pela iFrame API), só que com altura zero:
+   com display:none o navegador poderia não carregar ou segurar o iframe */
+.embed[data-fechado]{height:0;min-height:0}
+#embedBtn{justify-self:start}
+#eMsg.erro{color:#ff8a80}
 .msg{font-size:14px;color:var(--warn)}
 .music details{background:var(--side2);border-radius:12px;padding:12px 14px;font-size:14px}
 .music details summary{cursor:pointer;font-weight:600}

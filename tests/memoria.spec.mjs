@@ -142,7 +142,7 @@ test.describe('memória da música não troca de aba', () => {
     await page.locator('#tabLink').click();
     await page.locator('#pdfInput').setInputFiles(await pdf('Espelho - João Nogueira.pdf'));
     await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
-    await expect(page.locator('#eTitle')).toHaveText('Espelho João Nogueira');
+    await expect(page.locator('#eMsg')).toContainText('Espelho João Nogueira');
     await expect(page.locator('#tabLink')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#tabYt')).toHaveAttribute('aria-selected', 'false');
 
