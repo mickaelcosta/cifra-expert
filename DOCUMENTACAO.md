@@ -85,7 +85,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/memoria.js` | funções puras da memória por cifra (`lembrar`, `guardar`, `guardarMusica`, `musicaDaAba`, `esquecer`, `resumo`) |
 | `js/youtube.js` | aba YouTube: IFrame Player API, busca pela Data API (com cache), detecção de anúncio, volume |
 | `js/spotify-premium.js` | aba Spotify Premium: login PKCE, renovação do token, Web Playback SDK, volume, busca de faixas |
-| `js/spotify-link.js` | aba Link Spotify: player embutido (iFrame API do Spotify, prévia de 30 s, sem login) |
+| `js/spotify-link.js` | aba Link Spotify: visual do player do Premium (capa e nome pelo oEmbed, voltar ao começo, ±10 s, play, barra de tempo) comandando o player embutido do Spotify, que fica escondido embaixo (iFrame API, prévia de 30 s sem login); avisos da aba em `#eMsg` (`linkAviso`) |
 | `js/audio.js` | aba Áudio (MP3): arquivo de áudio, medição de BPM do áudio, BPM público do Deezer, pasta de músicas pareada com as cifras |
 | `js/drive.js` | Google Drive: login (Google Identity Services), escolher pasta, listar PDFs e tabs recursivamente, baixar a cifra |
 | `js/partitura.js` | leitura do PDF: linhas de texto, OCR de páginas escaneadas (Tesseract), pautas e barras de compasso lidas da imagem, fórmula de compasso e andamento escritos, modelo da partitura com ritornelos/casas/D.C./D.S./Coda/Fine |
@@ -158,7 +158,7 @@ cur().meta()     // { title, artist } da música
    - um **MP3 com o mesmo nome** na pasta da cifra, ou na pasta de músicas do modo Áudio (`audioForSheet`);
    - senão, a **busca automática** (`autoFind`): adivinha título e artista pelo nome do arquivo ou pelas
      primeiras linhas do PDF (`guess`) e procura na aba certa (YouTube, Spotify Premium, ou mostra o link
-     de busca no Link Spotify).
+     de busca no Link Spotify, na linha de aviso `#eMsg`, sem apagar a música que já estava carregada).
 2. `showDoc()` monta as páginas, aplica a memória da cifra (giro, zoom, velocidade, trecho A–B), cria `S`,
    começa a leitura do texto (`readRows`) e desenha as páginas (`renderPages`, que também roda
    `findStaves` numa imagem de 1400 px de largura).
@@ -410,7 +410,7 @@ Uma chave nova por cifra que deve ser apagada por "Esquecer" entra em `CHAVES` (
 | alphaTab 1.9.0 (jsDelivr, licença MPL-2.0) | ler, desenhar e tocar tabs do Guitar Pro e MusicXML; fonte das notas (Bravura) e soundfont vêm do mesmo endereço, e o service worker guarda tudo para uso sem internet | `tab.js`, `sw.js` |
 | YouTube IFrame API + Data API v3 | tocar e buscar vídeos (chave `APP_YT_KEY`, restrita ao domínio do site) | `youtube.js` |
 | Spotify Web API, Web Playback SDK, login PKCE | aba Premium e playlists (ID `APP_SPOTIFY_CID`) | `spotify-premium.js`, playlist em `app.js` |
-| Spotify iFrame API | aba Link Spotify | `spotify-link.js` |
+| Spotify iFrame API + oEmbed (`open.spotify.com/oembed`) | aba Link Spotify: tocar (só tocar, pausar e pular; sem volume nem troca de música) e nome + capa da faixa (o oEmbed não traz o artista) | `spotify-link.js` |
 | Google Identity Services + Drive API v3 (`drive.readonly`) | pasta de cifras no Drive (ID `APP_GOOGLE_CID`) | `drive.js` |
 | LRCLIB | letra sincronizada | `letra.js` |
 | Deezer (JSONP) | BPM público da música | `audio.js` |

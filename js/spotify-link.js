@@ -1,4 +1,6 @@
 // Aba Link Spotify: player embutido (iFrame API do Spotify), 30 s sem login.
+// O visual é o do player do Premium (capa, título, controles, barra de tempo); o player do Spotify fica escondido
+// embaixo, porque é ele que toca. A iFrame API só sabe tocar, pausar e pular para um ponto: sem volume nem troca de música.
 import { $, PLAY, PAUSE, fmt, store, trackId } from './util.js';
 
 /* ---------- Modo 1: Embed (iFrame API) ---------- */
@@ -16,8 +18,12 @@ function makeCtl(uri) {
     });
   });
 }
+/* avisos da aba (link errado, busca automática) ficam numa linha própria, sem apagar a música carregada */
+export function linkAviso(html, erro) {
+  $('eMsg').innerHTML = html || ''; $('eMsg').hidden = !html; $('eMsg').classList.toggle('erro', !!erro);
+}
 function loadLink(uri) {
-  store.set('ce_link', uri); linkUri = uri;
+  store.set('ce_link', uri); linkUri = uri; linkAviso('');
   loadMeta(uri);
   if (eCtl) eCtl.loadUri(uri);
   else if (eApi) makeCtl(uri);
@@ -25,12 +31,20 @@ function loadLink(uri) {
 async function loadMeta(uri) {
   eMeta = { title: '', artist: '' };
   $('eTitle').textContent = 'Música carregada';
-  $('eArtist').textContent = 'Use o botão de tocar abaixo';
+  $('eArtist').textContent = 'Toque no play para ouvir';
+  capa('');
+  /* o oEmbed do Spotify (sem login) dá o nome e a capa, mas não o artista */
   try {
     const r = await fetch('https://open.spotify.com/oembed?url=' + encodeURIComponent('https://open.spotify.com/track/' + uri.split(':').pop()));
     const j = await r.json();
-    if (j.title) { $('eTitle').textContent = j.title; eMeta = { title: j.title, artist: '' }; }
+    if (uri !== linkUri) return;
+    if (j.title) { $('eTitle').textContent = j.title; eMeta = { title: j.title, artist: '' }; $('eArtist').textContent = 'Spotify'; }
+    capa(j.thumbnail_url || '');
   } catch {}
+}
+function capa(url) {
+  $('eArt').style.backgroundImage = url ? `url("${url.replace(/"/g, '%22')}")` : '';
+  $('eArt').textContent = url ? '' : '♪';
 }
 /* o link guardado para a cifra (memória por cifra) */
 export function linkAbrir(uri) {
@@ -51,13 +65,20 @@ export function iniciarSpotifyLink() {
   $('linkForm').onsubmit = e => {
     e.preventDefault();
     const id = trackId($('linkInput').value);
-    if (!id) { $('eArtist').textContent = 'Link não reconhecido. Use um link de música (open.spotify.com/track/…).'; return; }
+    if (!id) { linkAviso('Link não reconhecido. Use um link de música (open.spotify.com/track/…).', true); return; }
     loadLink('spotify:track:' + id);
   };
   $('ePlay').onclick = () => eCtl && eCtl.togglePlay();
+  $('eRestart').onclick = () => eCtl && eCtl.seek(0);
   $('eBack').onclick = () => eCtl && eCtl.seek(Math.max(0, ePos / 1000 - 10));
   $('eFwd').onclick = () => eCtl && eCtl.seek(ePos / 1000 + 10);
   $('eTrack').onclick = e => { if (!eCtl || !eDur) return; const r = e.currentTarget.getBoundingClientRect(); eCtl.seek((e.clientX - r.left) / r.width * eDur / 1000); };
+  $('embedBtn').onclick = () => {
+    const box = $('embedBox'), abrir = box.hasAttribute('data-fechado');
+    box.toggleAttribute('data-fechado', !abrir);
+    $('embedBtn').setAttribute('aria-expanded', String(abrir));
+    $('embedBtn').textContent = abrir ? 'Esconder o player do Spotify' : 'Mostrar o player do Spotify';
+  };
   es.src = 'https://open.spotify.com/embed/iframe-api/v1';
   es.async = true;
   document.body.append(es);
