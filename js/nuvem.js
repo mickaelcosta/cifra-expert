@@ -1,0 +1,281 @@
+// Conta e nuvem (Supabase): quem entra tem a memória das cifras, as preferências e as cifras "Enviadas pelo app"
+// guardadas na conta, e vê tudo igual em outro aparelho. Sem entrar, o app funciona como sempre, só neste navegador.
+// Fala direto com a API do Supabase (Auth, banco pelo PostgREST e Storage) com fetch, sem biblioteca: o app não tem build.
+// O banco e as regras de acesso estão em supabase/esquema.sql.
+import { $, store, esc, observarStore } from './util.js';
+
+/* Projeto Supabase do app. A chave "publishable"/anon é pública (feita para ficar no navegador): quem protege os
+   dados são as regras de acesso por usuário do esquema.sql. `ce_supa` ({ url, key }) troca por outro projeto (testes). */
+const APP_SUPA_URL = '';
+const APP_SUPA_KEY = '';
+export function config(st = store) {
+  try { const c = JSON.parse(st.get('ce_supa') || 'null'); if (c?.url && c?.key) return { url: c.url.replace(/\/$/, ''), key: c.key }; } catch {}
+  return APP_SUPA_URL && APP_SUPA_KEY ? { url: APP_SUPA_URL, key: APP_SUPA_KEY } : null;
+}
+
+/* ---------- O que vai para a nuvem ----------
+   Memória por cifra (todas as chaves por cifra, menos a leitura OCR, que é só um atalho e pode ser grande) e as
+   preferências que valem em qualquer aparelho. Tamanho de painel, volume e tokens dos serviços são de cada aparelho. */
+const POR_CIFRA = ['ce_cifra:', 'ce_marks:', 'ce_score:', 'ce_lscore:', 'ce_bpm:', 'ce_sig:'];
+const PREFS = ['ce_ocultas', 'ce_afin', 'ce_premium', 'ce_zoom2', 'ce_rate', 'ce_scroll'];
+export const vaiParaNuvem = k => PREFS.includes(k) || POR_CIFRA.some(p => k.startsWith(p) && k.length > p.length);
+/* cifras enviadas pelo app ficam na tabela como `up:<nome>` → { h: nome do arquivo no Storage, at, tam } */
+const UP = 'up:';
+/* limite de arquivo do plano grátis do Supabase */
+const MAX_ARQ = 50 * 1024 * 1024;
+
+/* fila: chaves mudadas aqui e ainda não guardadas na nuvem. Fica no localStorage para não se perder ao fechar */
+export const fila = {
+  ler: (st = store) => { try { const a = JSON.parse(st.get('ce_nuvem_fila') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } },
+  por: (k, st = store) => { const a = fila.ler(st); if (!a.includes(k)) st.set('ce_nuvem_fila', JSON.stringify(a.concat(k))); },
+  tirar: (ks, st = store) => { const a = fila.ler(st).filter(k => !ks.includes(k)); st.set('ce_nuvem_fila', a.length ? JSON.stringify(a) : null); }
+};
+
+/* Junta o que veio da nuvem com o que está no aparelho. A nuvem vence, menos nas chaves que mudaram aqui e
+   ainda estão na fila (essas vão subir e vencer lá). Devolve só o que precisa ser escrito no aparelho. */
+export function aplicarLinhas(linhas, pendentes, ler) {
+  const out = [];
+  for (const { chave, valor } of linhas) {
+    if (chave.startsWith(UP) || !vaiParaNuvem(chave) || pendentes.includes(chave)) continue;
+    if (ler(chave) !== valor) out.push([chave, valor]);
+  }
+  return out;
+}
+
+/* ---------- Sessão ----------
+   ce_conta = { a: access token, r: refresh token, x: expira em (ms), email, id }. ce_nuvem_uid diz de qual conta são o
+   cursor (ce_nuvem_at), o mapa dos arquivos na nuvem (ce_nuvem_up) e a fila: outra conta neste aparelho começa do zero. */
+let cfg = null, deps = null, ocupado = null, tPush = 0, aplicando = false, estado = '';
+const conta = () => { try { return JSON.parse(store.get('ce_conta') || 'null'); } catch { return null; } };
+export const logado = () => !!conta()?.r;
+
+async function token() {
+  const c = conta();
+  if (!c?.r) return null;
+  if (c.x > Date.now() + 60e3) return c.a;
+  const r = await fetch(cfg.url + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: cfg.key, 'content-type': 'application/json' }, body: JSON.stringify({ refresh_token: c.r }) });
+  /* refresh recusado (sessão apagada ou expirada no Supabase): sai da conta, mas sem apagar nada do aparelho */
+  if (r.status === 400 || r.status === 401) { sair(true); deps.flash('Sua sessão na nuvem terminou. Entre de novo para continuar guardando.'); return null; }
+  if (!r.ok) throw new Error('auth ' + r.status);
+  const j = await r.json();
+  guardarSessao(j);
+  return j.access_token;
+}
+function guardarSessao(j) {
+  const u = j.user || conta() || {};
+  store.set('ce_conta', JSON.stringify({ a: j.access_token, r: j.refresh_token, x: Date.now() + (+j.expires_in || 3600) * 1000, email: u.email || '', id: u.id || conta()?.id }));
+}
+async function req(caminho, op = {}) {
+  const a = await token();
+  if (!a) throw new Error('sem sessão');
+  const r = await fetch(cfg.url + caminho, { ...op, headers: { apikey: cfg.key, authorization: 'Bearer ' + a, ...op.headers } });
+  if (!r.ok) throw new Error(caminho.split('?')[0] + ' ' + r.status);
+  return r;
+}
+
+/* Volta do login (Google ou link do e-mail): o Supabase devolve a sessão no fim do endereço (#access_token=…).
+   Vem antes de tudo e limpa o endereço, para o token não ficar no histórico. */
+async function voltaDoLogin() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (!h.get('access_token') && !h.get('error_description')) return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (h.get('error_description')) { deps.flash('Não deu para entrar: ' + h.get('error_description')); return false; }
+  const j = { access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_in: h.get('expires_in') };
+  const r = await fetch(cfg.url + '/auth/v1/user', { headers: { apikey: cfg.key, authorization: 'Bearer ' + j.access_token } }).catch(() => null);
+  if (!r?.ok) { deps.flash('Não deu para entrar: o login não foi confirmado.'); return false; }
+  guardarSessao({ ...j, user: await r.json() });
+  deps.flash('Conta conectada: ' + conta().email + '. Guardando suas cifras na nuvem…');
+  return true;
+}
+
+const ENDERECO = () => location.origin + location.pathname;
+async function entrarGoogle() {
+  /* o login troca de página: a árvore de cifras é guardada antes, como no login do Spotify */
+  await deps.antesDeSair();
+  location.href = cfg.url + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(ENDERECO());
+}
+async function entrarEmail(email) {
+  const r = await fetch(cfg.url + '/auth/v1/otp?redirect_to=' + encodeURIComponent(ENDERECO()), {
+    method: 'POST', headers: { apikey: cfg.key, 'content-type': 'application/json' }, body: JSON.stringify({ email, create_user: true })
+  }).catch(() => null);
+  if (r?.ok) return '';
+  if (r?.status === 429) return 'Muitos pedidos seguidos. Espere alguns minutos e tente de novo.';
+  return 'Não deu para mandar o e-mail' + (r ? ' (erro ' + r.status + ').' : ': sem internet?');
+}
+/* sair não apaga nada do aparelho: as cifras e a memória continuam aqui, só param de ir para a nuvem */
+function sair(semAviso) {
+  const c = conta();
+  if (c?.a && !semAviso) fetch(cfg.url + '/auth/v1/logout', { method: 'POST', headers: { apikey: cfg.key, authorization: 'Bearer ' + c.a } }).catch(() => {});
+  /* na próxima entrada a conta é juntada de novo com o aparelho (o que mudar aqui fora da conta também sobe) */
+  for (const k of ['ce_conta', 'ce_nuvem_uid', 'ce_nuvem_at', 'ce_nuvem_up', 'ce_nuvem_fila', 'ce_nuvem_quando']) store.set(k, null);
+  estado = '';
+  ui();
+}
+
+/* ---------- Sincronizar ----------
+   1. puxa da tabela o que mudou desde o cursor (tudo, na primeira vez desta conta neste aparelho);
+   2. na primeira vez, põe na fila o que só existe aqui (migração do que já estava guardado no navegador);
+   3. baixa/apaga as cifras enviadas que mudaram em outro aparelho e sobe as daqui que a nuvem não tem;
+   4. sobe a fila. */
+export function sincronizar() {
+  if (!cfg || !logado() || !navigator.onLine) { ui(); return Promise.resolve(); }
+  return ocupado ||= (async () => {
+    estado = 'indo'; ui();
+    try {
+      const c = conta(), primeira = store.get('ce_nuvem_uid') !== c.id;
+      if (primeira) { for (const k of ['ce_nuvem_at', 'ce_nuvem_up']) store.set(k, null); store.set('ce_nuvem_uid', c.id); }
+      const linhas = await puxar();
+      const escrever = aplicarLinhas(linhas, fila.ler(), k => store.get(k));
+      aplicando = true;
+      try { for (const [k, v] of escrever) store.set(k, v); } finally { aplicando = false; }
+      if (primeira) {
+        const naNuvem = new Set(linhas.map(l => l.chave));
+        for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (vaiParaNuvem(k) && !naNuvem.has(k)) fila.por(k); }
+      }
+      await arquivos(linhas.filter(l => l.chave.startsWith(UP)));
+      await subir();
+      estado = 'ok'; store.set('ce_nuvem_quando', String(Date.now()));
+      if (primeira) deps.flash('Pronto: suas cifras e o que o app lembra delas estão guardados na nuvem.');
+    } catch (e) {
+      console.warn('Cifra Expert: nuvem', e);
+      estado = navigator.onLine ? 'erro' : '';
+    } finally { ocupado = null; ui(); }
+  })();
+}
+async function puxar() {
+  /* alguns segundos de folga no cursor: uma gravação que demorou a terminar no servidor não fica de fora */
+  const desde = store.get('ce_nuvem_at'), out = [];
+  const filtro = desde ? '&atualizado=gt.' + encodeURIComponent(new Date(Date.parse(desde) - 10e3).toISOString()) : '';
+  for (let o = 0; ; o += 1000) {
+    const r = await req('/rest/v1/dados?select=chave,valor,atualizado&order=atualizado.asc&limit=1000&offset=' + o + filtro);
+    const pg = await r.json();
+    out.push(...pg);
+    if (pg.length < 1000) break;
+  }
+  if (out.length) store.set('ce_nuvem_at', out[out.length - 1].atualizado);
+  return out;
+}
+const mapaUp = () => { try { return JSON.parse(store.get('ce_nuvem_up') || '{}') || {}; } catch { return {}; } };
+const setMapaUp = m => store.set('ce_nuvem_up', JSON.stringify(m));
+/* nome no Storage: um resumo do nome da cifra, porque o Storage recusa acentos e alguns símbolos no caminho */
+async function hashNome(nome) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nome));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 40);
+}
+async function arquivos(linhas) {
+  const mapa = mapaUp(), pend = fila.ler(), uid = conta().id;
+  const locais = new Map((await deps.upAll()).map(r => [r.name, r]));
+  for (const { chave, valor } of linhas) {
+    const nome = chave.slice(UP.length);
+    if (pend.includes(chave)) continue;
+    if (valor == null) {
+      delete mapa[nome];
+      if (locais.has(nome)) { await deps.upDel(nome); locais.delete(nome); deps.aoSumir(nome); }
+      continue;
+    }
+    let v; try { v = JSON.parse(valor); } catch { continue; }
+    mapa[nome] = v.at;
+    const l = locais.get(nome);
+    if (l && l.at >= v.at) continue;
+    const r = await req('/storage/v1/object/authenticated/cifras/' + uid + '/' + v.h);
+    const f = new File([await r.blob()], nome, { type: deps.tipoDe(nome) });
+    await deps.upSave(f, v.at);
+    locais.set(nome, { name: nome, blob: f, at: v.at });
+    deps.aoChegar(f);
+  }
+  setMapaUp(mapa);
+  /* sobem as daqui que a nuvem não tem (ou tem mais velhas) */
+  for (const [nome, l] of locais) if (!(mapa[nome] >= l.at) && !pend.includes(UP + nome)) await enviar(nome, l.blob, l.at);
+}
+async function enviar(nome, blob, at) {
+  if (blob.size > MAX_ARQ) { deps.flash('“' + nome + '” passa de 50 MB e não foi para a nuvem.'); return; }
+  const h = await hashNome(nome), uid = conta().id;
+  await req('/storage/v1/object/cifras/' + uid + '/' + h, { method: 'POST', headers: { 'x-upsert': 'true', 'content-type': blob.type || 'application/octet-stream' }, body: blob });
+  await linhas([{ chave: UP + nome, valor: JSON.stringify({ h, at, tam: blob.size }) }]);
+  const m = mapaUp(); m[nome] = at; setMapaUp(m);
+}
+const linhas = ls => req('/rest/v1/dados', {
+  method: 'POST', headers: { 'content-type': 'application/json', prefer: 'resolution=merge-duplicates,return=minimal' },
+  body: JSON.stringify(ls.map(l => ({ user_id: conta().id, ...l })))
+});
+async function subir() {
+  const ks = fila.ler();
+  if (!ks.length) return;
+  const uid = conta().id;
+  /* arquivo apagado aqui: some do Storage e fica a linha `up:<nome>` vazia, que apaga nos outros aparelhos */
+  for (const k of ks.filter(k => k.startsWith(UP))) {
+    const nome = k.slice(UP.length), l = (await deps.upAll()).find(r => r.name === nome);
+    if (l) { await enviar(nome, l.blob, l.at); continue; }
+    const v = mapaUp();
+    await req('/storage/v1/object/cifras/' + uid + '/' + await hashNome(nome), { method: 'DELETE' }).catch(() => {});
+    await linhas([{ chave: k, valor: null }]);
+    delete v[nome]; setMapaUp(v);
+  }
+  const ch = ks.filter(k => !k.startsWith(UP));
+  for (let i = 0; i < ch.length; i += 500) await linhas(ch.slice(i, i + 500).map(k => ({ chave: k, valor: store.get(k) })));
+  fila.tirar(ks);
+}
+/* mudanças seguidas (ex.: arrastar o zoom) sobem juntas, 2 s depois da última */
+function logo() { clearTimeout(tPush); tPush = setTimeout(sincronizar, 2000); }
+
+/* chamados pelo app.js quando uma cifra entra ou sai da pasta "Enviadas pelo app" */
+export function arquivoGuardado(nome) { if (cfg && logado()) { fila.por(UP + nome); logo(); } }
+export const arquivoApagado = arquivoGuardado;
+
+/* ---------- Tela ---------- */
+const NUVEM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 19a4.5 4.5 0 01-.9-8.9 6 6 0 0111.6-1.6A5 5 0 0117.5 19z"/></svg>';
+function quando() {
+  const t = +store.get('ce_nuvem_quando');
+  if (!t) return '';
+  const m = Math.round((Date.now() - t) / 60e3);
+  return m < 1 ? 'agora há pouco' : m < 60 ? 'há ' + m + ' min' : 'às ' + new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+function ui() {
+  const b = $('contaBtn');
+  if (!b) return;
+  b.hidden = !cfg;
+  const c = conta();
+  b.classList.toggle('on', !!c);
+  b.classList.toggle('erro', estado === 'erro');
+  b.innerHTML = NUVEM + '<span>' + (c ? 'Nuvem' : 'Entrar') + '</span>';
+  b.title = c ? 'Conta: ' + c.email + (estado === 'indo' ? ' · guardando…' : estado === 'erro' ? ' · não deu para guardar, tenta de novo sozinho' : '') : 'Entrar para guardar suas cifras na nuvem';
+  $('contaFora').hidden = !!c; $('contaDentro').hidden = !c;
+  if (c) {
+    $('contaEmail').textContent = c.email;
+    $('contaEstado').textContent = !navigator.onLine ? 'Sem internet: o que mudar aqui vai para a nuvem quando a conexão voltar.'
+      : estado === 'indo' ? 'Guardando…'
+      : estado === 'erro' ? 'Não deu para falar com a nuvem agora. O app tenta de novo sozinho.'
+      : 'Tudo guardado na nuvem' + (quando() ? ', ' + quando() : '') + '.';
+  }
+}
+function abrir() {
+  $('contaMsg').textContent = ''; $('contaMsg').classList.remove('err');
+  ui(); $('conta').showModal();
+}
+
+export function iniciarNuvem(d) {
+  deps = d; cfg = config();
+  ui();
+  if (!cfg) return;
+  $('contaBtn').onclick = abrir;
+  $('contaGoogle').onclick = e => { e.preventDefault(); entrarGoogle(); };
+  $('contaForm').onsubmit = async e => {
+    if (e.submitter?.value !== 'email') return;
+    e.preventDefault();
+    const email = $('contaEmailIn').value.trim(), msg = $('contaMsg');
+    if (!/^\S+@\S+\.\S+$/.test(email)) { msg.textContent = 'Digite um e-mail válido.'; msg.classList.add('err'); return; }
+    msg.classList.remove('err'); msg.textContent = 'Enviando…';
+    const erro = await entrarEmail(email);
+    msg.classList.toggle('err', !!erro);
+    msg.innerHTML = erro ? esc(erro) : 'Pronto! Abra o e-mail enviado para <b>' + esc(email) + '</b> <b>neste aparelho</b> e toque no link para entrar.';
+  };
+  $('contaSync').onclick = e => { e.preventDefault(); sincronizar(); };
+  $('contaSair').onclick = e => { e.preventDefault(); sair(); $('conta').close(); deps.flash('Você saiu da conta. Suas cifras continuam neste aparelho.'); };
+  observarStore((k, v) => { if (!aplicando && logado() && vaiParaNuvem(k)) { fila.por(k); logo(); } });
+  addEventListener('online', sincronizar);
+  addEventListener('offline', ui);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar(); });
+  /* outros aparelhos: confere a cada minuto com o app aberto */
+  setInterval(() => { if (document.visibilityState === 'visible') sincronizar(); }, 60e3);
+  voltaDoLogin().then(() => { ui(); sincronizar(); });
+}

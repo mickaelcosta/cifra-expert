@@ -15,6 +15,7 @@ import { readRows, findStaves, orderText } from './partitura.js';
 import { gTok, gExp, gFolder, setGFolder, driveSrc, driveOpen, driveStart, iniciarDrive } from './drive.js';
 import { abrirTab, fecharTab, iniciarTab, T, tabTocando, tabPlayPause, tabZoom } from './tab.js';
 import { iniciarAfinador } from './afinador.js';
+import { iniciarNuvem, arquivoGuardado, arquivoApagado } from './nuvem.js';
 
 
 /* ---------- PDF ---------- */
@@ -140,8 +141,9 @@ async function upAll() {
 async function upDel(name) {
   try { const db = await upDb(); await new Promise((ok, no) => { const t = db.transaction('up', 'readwrite'); t.objectStore('up').delete(name); t.oncomplete = ok; t.onerror = () => no(t.error); }); return true; } catch { return false; }
 }
-async function upSave(file) {
-  try { const db = await upDb(); await new Promise((ok, no) => { const t = db.transaction('up', 'readwrite'); t.objectStore('up').put({ name: file.name, blob: file, at: Date.now() }); t.oncomplete = ok; t.onerror = () => no(t.error); }); return true; } catch { return false; }
+/* at: quando a cifra foi enviada; a que vem da nuvem (nuvem.js) guarda o do aparelho que enviou */
+async function upSave(file, at = Date.now()) {
+  try { const db = await upDb(); await new Promise((ok, no) => { const t = db.transaction('up', 'readwrite'); t.objectStore('up').put({ name: file.name, blob: file, at }); t.oncomplete = ok; t.onerror = () => no(t.error); }); return true; } catch { return false; }
 }
 /* ---------- A árvore de cifras sobrevive ao recarregar a página ----------
    O login do Spotify troca de página (vai ao spotify.com e volta), e isso apagava a árvore da memória.
@@ -307,7 +309,7 @@ $('delConfirm').addEventListener('close', async () => {
     if (S?.name === name) { loopReset(); musKey = ''; }
   }
   treeItems = treeItems.filter(i => i !== it);
-  if (it.up) { upItems = upItems.filter(u => u.name !== name); await upDel(name); }
+  if (it.up) { upItems = upItems.filter(u => u.name !== name); await upDel(name); arquivoApagado(name); }
   else { hidItems.push(it); setOcultas(ocultas().concat(it.path)); treeSave(); }
   /* a cifra excluída que estava aberta fecha: a tela volta para "Solte aqui o PDF da cifra" */
   if (curPath === it.path) { curPath = null; fecharCifra(); }
@@ -354,6 +356,7 @@ $('tree').addEventListener('contextmenu', e => {
    Devolve false se o navegador não deixou guardar (ela fica na árvore só até recarregar). */
 export async function guardarNaArvore(file) {
   const saved = await upSave(file);
+  if (saved) arquivoGuardado(file.name);
   upItems = upItems.filter(u => u.name !== file.name).concat({ name: file.name, file });
   const root = treeItems[0]?.path.split('/')[0] || 'Cifras';
   treeItems = treeItems.filter(i => !(i.up && i.file.name === file.name));
@@ -364,6 +367,27 @@ export async function guardarNaArvore(file) {
   curPath = it.path; $('treeFilter').value = ''; renderTree();
   if (aItems.length) aRender();
   return saved;
+}
+/* cifra enviada em outro aparelho que chegou pela nuvem (nuvem.js): entra na árvore sem abrir nem mudar a seleção */
+function upChegou(file) {
+  upItems = upItems.filter(u => u.name !== file.name).concat({ name: file.name, file });
+  const velha = treeItems.find(i => i.up && i.file.name === file.name);
+  if (velha) { velha.file = file; return; }
+  if (!treeItems.length && !hidItems.length) { buildTreeQuiet(); return; }
+  const root = treeItems[0]?.path.split('/')[0] || 'Cifras';
+  treeItems.push({ path: root + '/' + UP_DIR + '/' + file.name, file, up: true });
+  contagem(); renderTree();
+  if (aItems.length) aRender();
+}
+/* cifra enviada apagada em outro aparelho: some daqui também (se estiver aberta, fecha) */
+function upSumiu(name) {
+  upItems = upItems.filter(u => u.name !== name);
+  const it = treeItems.find(i => i.up && i.file.name === name);
+  if (!it) return;
+  treeItems = treeItems.filter(i => i !== it);
+  if (curPath === it.path) { curPath = null; fecharCifra(); }
+  contagem(); renderTree();
+  if (aItems.length) aRender();
 }
 $('tree').onclick = e => {
   const x = e.target.closest('button.fx');
@@ -1539,6 +1563,9 @@ $('pickHelp').onclick = welcomeOpen;
 $('wFile').onclick = () => { welcomeClose(); $('pdfInput').click(); };
 $('wDir').onclick = () => { welcomeClose(); $('dirInput').click(); };
 $('wDrive').onclick = () => { welcomeClose(); driveStart(); };
+
+/* conta e nuvem (nuvem.js): aqui no fim porque ela pode avisar algo (flash) logo ao abrir */
+iniciarNuvem({ upAll, upSave, upDel, tipoDe, flash, aoChegar: upChegou, aoSumir: upSumiu, antesDeSair: treeSaveJump });
 
 /* ---------- Início: volta do login do Spotify, aba inicial e boas-vindas ----------
    O login do Spotify troca de página e volta com ?code=… (ou ?error=…) na URL. */

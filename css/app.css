@@ -422,6 +422,18 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 .afBtn{display:flex;align-items:center;gap:6px;background:transparent;color:var(--ink);border:1px solid var(--line);padding:0 14px 0 10px}
 .afBtn svg{width:20px;height:20px;fill:currentColor}
 @media(max-width:520px){.afBtn{padding:0 10px}.afBtn span{display:none}}
+/* conta e nuvem (js/nuvem.js): nuvem cheia quando conectado, borda vermelha se não deu para guardar */
+.afBtn.conta[hidden]{display:none}
+.afBtn.conta svg{fill:none;stroke:currentColor;stroke-width:1.8}
+.afBtn.conta.on svg{fill:currentColor;stroke:none}
+.afBtn.conta.erro{border-color:#c0392b}
+.gd.conta #contaFora,.gd.conta #contaDentro{display:grid;gap:12px}
+.gd.conta [hidden]{display:none!important}
+.gd.conta .ou{font-size:14px;color:var(--mute)}
+.gd.conta .linha{display:flex;gap:8px}
+.gd.conta .linha input{flex:1;min-width:0}
+.gd.conta #contaMsg:empty{display:none}
+.gd.conta #contaMsg.err{color:#c0392b}
 .afin{width:min(440px,96vw);max-height:96vh;max-height:96svh}
 .afin .in{max-height:96vh;max-height:96svh}
 .afin .in{gap:10px;padding:14px 18px 18px}
