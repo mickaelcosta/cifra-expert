@@ -1,7 +1,7 @@
 // Testes unitários do afinador (js/afinacao.js): npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AFINACOES, midiDe, freqDe, notaDe, cordaPerto, detectar, mediana, suavizar, mola } from '../../js/afinacao.js';
+import { AFINACOES, midiDe, freqDe, notaDe, cordaPerto, detectar, mediana, suavizar, mola, SALTO } from '../../js/afinacao.js';
 
 /* som de corda falso: nota + harmônicos (o 2º mais forte que a nota, como na corda grave do violão) + um pouco de ruído */
 function corda(freq, { taxa = 48000, n = 4096, harm = [0.6, 1, 0.5, 0.3], ruido = 0.02, amp = 0.3 } = {}) {
@@ -75,20 +75,27 @@ test('mediana', () => {
   assert.equal(mediana([4, 1, 2, 100]), 3);
 });
 
-test('suavizar: segue a nota aos poucos, ignora uma leitura solta e pula quando a corda muda', () => {
-  let e = suavizar({ f: 0, longe: 0 }, 110);
+test('suavizar: segue a nota aos poucos e ignora saltos de mais de 10 cents que não se confirmam', () => {
+  let e = suavizar({ f: 0, longe: 0, conta: 0 }, 110);
   assert.equal(e.f, 110);
-  e = suavizar(e, 111);                                  /* +15,7 cents: anda só uma parte */
-  assert.ok(e.f > 110 && e.f < 110.8, String(e.f));
-  for (let i = 0; i < 30; i++) e = suavizar(e, 111);
-  assert.ok(Math.abs(e.f - 111) < 0.01);                 /* chega lá */
+  e = suavizar(e, 110.5);                                /* +7,9 cents: anda só uma parte */
+  assert.ok(e.f > 110 && e.f < 110.5, String(e.f));
+  for (let i = 0; i < 30; i++) e = suavizar(e, 110.5);
+  assert.ok(Math.abs(e.f - 110.5) < 0.01);               /* chega lá */
   const antes = e.f;
-  e = suavizar(e, 222);                                  /* oitava solta: ignora */
+  /* palhetada: 5 leituras a +20 cents e volta; a agulha não se mexe */
+  for (let i = 0; i < 5; i++) { e = suavizar(e, antes * 2 ** (20 / 1200)); assert.equal(e.f, antes); }
+  e = suavizar(e, antes);
+  assert.equal(e.conta, 0);
+  /* leituras longe que não concordam entre si (oitava, ruído) também não */
+  for (const f of [221, 147, 300, 98, 221, 147]) { e = suavizar(e, f); assert.equal(e.f, antes); }
+  e = suavizar(e, antes);                                /* uma leitura perto zera a espera */
+  /* 6 seguidas concordando longe: trocou de corda, vai direto para lá */
+  for (let i = 0; i < 5; i++) e = suavizar(e, 147 + i * 0.05);
   assert.equal(e.f, antes);
-  e = suavizar(e, 147);                                  /* outra leitura longe e diferente: ainda espera */
-  assert.equal(e.f, antes);
-  e = suavizar(e, 147.2);                                /* duas concordam: trocou de corda */
+  e = suavizar(e, 147.2);
   assert.equal(e.f, 147.2);
+  assert.equal(SALTO, 10);
 });
 
 test('mola: a agulha desliza até o alvo, passa um pouco e assenta', () => {

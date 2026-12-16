@@ -38,7 +38,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `afinador.spec.mjs` | afinador: só pede o microfone ao abrir, acha a corda (violão, cavaquinho, bandolim, qualquer nota), baixa/alta/afinada, corda travada, Lá de referência guardado, microfone negado, pausa a música, escala de 21 gomos que acendem até a agulha, tela acesa enquanto aberto, e desliga o microfone ao fechar. O microfone é um oscilador falso (`getUserMedia` trocado no teste) |
 | `memoria.spec.mjs` | a cifra reabre do jeito que ficou (velocidade, zoom, giro, A–B, vídeo do YouTube) e “Esquecer” |
 | `unit/nomes.test.mjs` | pareamento por nome, busca sem acento, links e títulos do YouTube, tipos de arquivo da árvore (PDF/tab) e o par cifra ↔ tab (`parDe`) |
-| `unit/afinacao.test.mjs` | afinador: notas, cents, corda mais perto e a detecção da frequência em sons de corda sintéticos (todas as cordas, 44,1 e 48 kHz, menos de 2 cents de erro), silêncio e ruído, a suavização das leituras e a mola da agulha |
+| `unit/afinacao.test.mjs` | afinador: notas, cents, corda mais perto e a detecção da frequência em sons de corda sintéticos (todas as cordas, 44,1 e 48 kHz, menos de 2 cents de erro), silêncio e ruído, a suavização das leituras (ignora saltos de mais de 10 cents) e a mola da agulha |
 | `unit/memoria.test.mjs` | memória por cifra: guardar, esquecer, resumo do que está guardado |
 
 No GitHub, o workflow `.github/workflows/testes-e-publicacao.yml` roda tudo a cada push e em cada PR.
