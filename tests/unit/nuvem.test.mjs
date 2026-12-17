@@ -34,7 +34,8 @@ test('o que vem da nuvem vence, menos o que mudou aqui e ainda não subiu', () =
     [['ce_bpm:A.pdf', '90'], ['ce_sig:A.pdf', null], ['ce_rate', '0.8']]);
 });
 
-test('sem projeto configurado não há conta; ce_supa troca o projeto', () => {
-  assert.equal(config(novo()), null);
+test('vale o projeto do app; ce_supa troca o projeto', () => {
+  assert.match(config(novo()).url, /^https:\/\/\w+\.supabase\.co$/);
+  assert.match(config(novo()).key, /^sb_publishable_/);
   assert.deepEqual(config(novo({ ce_supa: JSON.stringify({ url: 'https://x.supabase.co/', key: 'k' }) })), { url: 'https://x.supabase.co', key: 'k' });
 });

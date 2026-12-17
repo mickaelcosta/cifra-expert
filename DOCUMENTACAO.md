@@ -259,8 +259,8 @@ O botão do relógio mostra o resumo, e "Esquecer" (com confirmação) apaga tud
 
 ### Conta e nuvem (`js/nuvem.js`)
 
-Só aparece com um projeto Supabase configurado (`APP_SUPA_URL`/`APP_SUPA_KEY` no `nuvem.js`, ou `ce_supa`). Sem
-entrar, nada muda: tudo fica só no navegador.
+Projeto Supabase do app: `APP_SUPA_URL`/`APP_SUPA_KEY` no `nuvem.js` ("Cifra Expert", região São Paulo, plano grátis;
+`ce_supa` troca por outro, como nos testes). Sem entrar, nada muda: tudo fica só no navegador.
 
 1. **Entrar**: botão `#contaBtn` (nuvem no cabeçalho) → "Entrar com Google" troca de página (a árvore é guardada antes
    com `treeSaveJump`, como no login do Spotify) ou "Receber link" manda um e-mail. Nos dois casos o Supabase volta

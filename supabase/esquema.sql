@@ -13,6 +13,8 @@ create table if not exists public.dados (
 );
 create index if not exists dados_atualizado on public.dados (user_id, atualizado);
 alter table public.dados enable row level security;
+-- O app fala com o banco pela Data API: a tabela precisa estar liberada para quem entrou (as regras abaixo limitam a cada um)
+grant select, insert, update, delete on public.dados to authenticated;
 
 drop policy if exists "cada um com o seu" on public.dados;
 create policy "cada um com o seu" on public.dados for all to authenticated

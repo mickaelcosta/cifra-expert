@@ -6,8 +6,8 @@ import { $, store, esc, observarStore } from './util.js';
 
 /* Projeto Supabase do app. A chave "publishable"/anon é pública (feita para ficar no navegador): quem protege os
    dados são as regras de acesso por usuário do esquema.sql. `ce_supa` ({ url, key }) troca por outro projeto (testes). */
-const APP_SUPA_URL = '';
-const APP_SUPA_KEY = '';
+const APP_SUPA_URL = 'https://fwksnukhdmrjttdvqrzl.supabase.co';
+const APP_SUPA_KEY = 'sb_publishable_aaaCLGnSpEGy0gHCUv3d-Q_fyY7GJzf';
 export function config(st = store) {
   try { const c = JSON.parse(st.get('ce_supa') || 'null'); if (c?.url && c?.key) return { url: c.url.replace(/\/$/, ''), key: c.key }; } catch {}
   return APP_SUPA_URL && APP_SUPA_KEY ? { url: APP_SUPA_URL, key: APP_SUPA_KEY } : null;

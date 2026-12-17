@@ -59,10 +59,15 @@ async function outroAparelho(browser, sb, extra = {}) {
   return page;
 }
 
-test('sem o projeto Supabase configurado, o botão da conta nem aparece', async ({ page }) => {
+test('sem entrar, o botão mostra "Entrar" e nada vai para a nuvem', async ({ page }) => {
+  const pedidos = [];
+  page.on('request', r => { if (r.url().includes('supabase.co')) pedidos.push(r.url()); });
   await page.goto('/');
-  await expect(page.locator('#afBtn')).toBeVisible();
-  await expect(page.locator('#contaBtn')).toBeHidden();
+  await expect(page.locator('#contaBtn')).toHaveText('Entrar');
+  await page.evaluate(() => localStorage.setItem('ce_bpm:X.pdf', '90'));
+  await page.reload();
+  await expect(page.locator('#contaBtn')).toHaveText('Entrar');
+  expect(pedidos).toEqual([]);
 });
 
 test.describe('com a nuvem', () => {
