@@ -1,6 +1,7 @@
 // Leitura da cifra: texto do PDF, OCR de cifras escaneadas, pautas, compassos, fórmula de compasso,
 // andamento escrito e o modelo da partitura (ritornelos, casas, D.C./D.S.).
 import { store } from './util.js';
+import { avisarErro } from './erros.js';
 import { toks } from './nomes.js';
 import { S, flash } from './app.js';
 
@@ -46,7 +47,7 @@ async function ocrPage(page, vp, name, i, n, tok) {
     store.set(key, JSON.stringify(out.map(o => [Math.round(o.x * 10) / 10, Math.round(o.y * 10) / 10, Math.round(o.h * 10) / 10, Math.round(o.w * 10) / 10, o.s])));
     flash(out.length ? 'Cifra escaneada lida por OCR.' : 'Não encontrei texto na imagem da cifra.');
     return out;
-  } catch (e) { flash('Não deu para ler a cifra escaneada (OCR).'); return null; }
+  } catch (e) { avisarErro('ocr', e); flash('Não deu para ler a cifra escaneada (OCR).'); return null; }
 }
 
 /* linhas de texto do PDF (para casar com a letra) */

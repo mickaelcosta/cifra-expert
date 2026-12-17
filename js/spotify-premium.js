@@ -1,5 +1,6 @@
 // Aba Spotify Premium: login PKCE, Web Playback SDK, volume e busca.
 import { $, PLAY, PAUSE, fmt, store, esc, trackId } from './util.js';
+import { avisarErro } from './erros.js';
 import { treeSaveJump, plStop, plTrack, runAuto } from './app.js';
 
 /* ID público do app no Spotify (não é segredo); quem quiser usa o seu em "Usar meu próprio…" */
@@ -98,7 +99,7 @@ export async function playUri(uri, paused) {
   if (!deviceId) { $('devState').textContent = 'O player ainda está conectando, tente de novo em instantes.'; return; }
   if (paused) { pendingPause = uri; await sdk.setVolume(0); setTimeout(() => { if (pendingPause === uri) { pendingPause = null; sdk.setVolume(volNow()); } }, 4000); }
   try { await api('/me/player/play?device_id=' + deviceId, { method: 'PUT', body: JSON.stringify({ uris: [uri] }) }); }
-  catch (err) { pendingPause = null; sdk.setVolume(volNow()); $('devState').textContent = 'Não foi possível tocar: ' + err.message; }
+  catch (err) { avisarErro('premium-tocar', err); pendingPause = null; sdk.setVolume(volNow()); $('devState').textContent = 'Não foi possível tocar: ' + err.message; }
 }
 export function startSdk() {
   $('setup').hidden = true; $('player').hidden = false;
@@ -108,9 +109,9 @@ export function startSdk() {
     sdk.addListener('ready', ({ device_id }) => { deviceId = device_id; $('devState').textContent = 'Player conectado à sua conta.'; if (pendingAuto) { const g = pendingAuto; pendingAuto = null; if (g.uri) playUri(g.uri, true); else runAuto(g); } });
     sdk.addListener('not_ready', () => { deviceId = null; $('devState').textContent = 'Player desconectado.'; });
     sdk.addListener('player_state_changed', showState);
-    sdk.addListener('authentication_error', ({ message }) => { $('devState').textContent = 'Erro de login: ' + message; });
+    sdk.addListener('authentication_error', ({ message }) => { avisarErro('premium-player', 'Spotify: authentication_error: ' + message); $('devState').textContent = 'Erro de login: ' + message; });
     sdk.addListener('account_error', () => { $('devState').textContent = 'Esta conta não é Premium ou não está liberada no app (User Management).'; });
-    sdk.addListener('initialization_error', ({ message }) => { $('devState').textContent = 'Seu navegador não suporta o player: ' + message; });
+    sdk.addListener('initialization_error', ({ message }) => { avisarErro('premium-player', 'Spotify: initialization_error: ' + message); $('devState').textContent = 'Seu navegador não suporta o player: ' + message; });
     sdk.connect();
   };
   const s = document.createElement('script');

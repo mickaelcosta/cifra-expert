@@ -4,6 +4,7 @@
 // com marcas de sincronia para o cursor seguir a gravação.
 // Quem decide abrir é o openPdf() do app.js (pelo nome do arquivo, ver isTab em nomes.js).
 import { $, esc, fmt, PLAY, PAUSE } from './util.js';
+import { avisarErro } from './erros.js';
 import { semExt } from './nomes.js';
 import { lembrar, guardar } from './memoria.js';
 import { cur, musicaTocar, musicaDaTab, teclasNaMusica } from './app.js';
@@ -45,6 +46,7 @@ export async function abrirTab(file, tok, atual) {
     /* lê o arquivo antes de criar o desenho: assim um arquivo estragado vira uma mensagem clara */
     score = at.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(buf), new at.Settings());
   } catch (err) {
+    avisarErro('abrir-tab', err);
     if (atual(tok)) v.innerHTML = '<div class="drop"><b>Não deu para abrir a tablatura</b><span>' + esc(lerErro(err)) + '</span></div>';
     return;
   }
