@@ -5,7 +5,7 @@ import { store } from './util.js';
 
 /* DSN do projeto no Sentry. Não é segredo (fica no site, como a chave do YouTube); vazio = monitoramento desligado.
    ce_sentry_dsn (localStorage) troca pelo de outro projeto: serve para testar no localhost. */
-const APP_SENTRY_DSN = '';
+const APP_SENTRY_DSN = 'https://5abec64fdd73e64d5f2c497fba1d319f@o4512617483141120.ingest.us.sentry.io/4512617537404928';
 /* só erros, sem gravação de tela nem medição de desempenho; o hash garante que o arquivo do CDN é o esperado */
 const SDK = 'https://browser.sentry-cdn.com/11.27.0/bundle.min.js';
 const SDK_HASH = 'sha384-XiZTam6We4YwWupp2e8dAT8iBJ20X7T61cRNZt+B+IWl+uNI8pWrSLb8oq/1ww+T';
