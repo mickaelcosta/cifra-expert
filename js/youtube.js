@@ -1,5 +1,6 @@
 // Aba YouTube: IFrame Player API + busca pela YouTube Data API.
 import { $, PLAY, PAUSE, fmt, store, esc } from './util.js';
+import { avisarErro } from './erros.js';
 import { findSheetIn, ytIdOf, isoMs, ytParse, norm, semExt } from './nomes.js';
 import { setPlSkipFind, openPdf, curPath, setCurPath, treeItems, renderTree, curTab, findSheet, now, rate, rateUi, flash } from './app.js';
 import { driveOpen } from './drive.js';
@@ -86,7 +87,7 @@ function ytApi() {
 }
 export async function ytEnsure() {
   if (yP) return;
-  try { await ytApi(); } catch (err) { $('yInfo').textContent = 'Erro: ' + err.message + '. Verifique a internet.'; return; }
+  try { await ytApi(); } catch (err) { avisarErro('youtube-carregar', err); $('yInfo').textContent = 'Erro: ' + err.message + '. Verifique a internet.'; return; }
   if (yP) return;
   yP = new YT.Player('yt', {
     width: '100%', height: '100%',
@@ -113,6 +114,8 @@ export async function ytEnsure() {
       onError: e => {
         /* 101/150: o dono do vídeo não deixa tocar fora do YouTube; 100: vídeo removido. Na busca automática, tenta o próximo. */
         if (yAuto && yAuto.i + 1 < yAuto.list.length) { yAuto.i++; ytLoad({ ...yAuto.list[yAuto.i], auto: true }); return; }
+        /* 100/101/150 são do vídeo, não do app: só os outros códigos vão para o monitoramento */
+        if (![100, 101, 150].includes(e.data)) avisarErro('youtube-tocar', 'YouTube: erro ' + e.data, { codigo: e.data });
         $('yInfo').textContent = e.data === 101 || e.data === 150 ? 'Esse vídeo não deixa tocar fora do YouTube. Escolha outro da lista ou busque de novo.'
           : e.data === 100 ? 'Vídeo não encontrado (removido ou privado).' : 'O YouTube não conseguiu tocar esse vídeo (erro ' + e.data + ').';
       }
@@ -182,7 +185,7 @@ export async function ytAuto(g) {
     yWantSheet = false;
     ytLoad({ ...list[0], meta: { title: g.title, artist: g.artist }, auto: true });
     $('yInfo').textContent = 'Encontrado. Dê play: a cifra acompanha. Não é a gravação certa? Escolha outra abaixo.';
-  } catch (err) { $('yInfo').innerHTML = 'Busca no YouTube: ' + esc(err.message) + '. Ou ' + ytSearchLink(q) + ' e cole o link acima.'; }
+  } catch (err) { avisarErro('youtube-busca', err); $('yInfo').innerHTML = 'Busca no YouTube: ' + esc(err.message) + '. Ou ' + ytSearchLink(q) + ' e cole o link acima.'; }
 }
 /* tocou um vídeo escolhido por você: abre a cifra dele, se estiver na sua pasta */
 function ytSheet(m, raw) {

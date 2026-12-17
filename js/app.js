@@ -2,6 +2,7 @@
 // marcas e Roteiro da partitura, rolagem automática (frame()), modo estudo e boas-vindas.
 // Mapa do código, estado compartilhado (S, cur()) e o que fica guardado: DOCUMENTACAO.md.
 import { $, PLAY, PAUSE, fmt, store, esc, stem, byName } from './util.js';
+import { avisarErro } from './erros.js';
 import { fold, hiName, tidyName, bestMatch, findSheetIn, clean, GENERIC, isTab, isCifra, tipoDe, semExt, parDe } from './nomes.js';
 import { yP, yReady, yPlaying, yMeta, yId, yVol, yMuted, yRate, yPosNow, yPlayingNow, yDurNow, yVolSet, ytEnsure, ytAuto, ytAbrir, yToggle, ySeek, iniciarYouTube } from './youtube.js';
 import { au, fMeta, fName, loadAudio, aItems, aRender, audioForSheet, aPlay, iniciarAudio } from './audio.js';
@@ -63,7 +64,7 @@ export async function openPdf(file) {
   if (back) guess(file).then(g => { if (tok === openTok) lastGuess = g; });
   else if (!fromMusic && !(ai && curTab === 'file')) autoFind(file);
   let doc;
-  try { doc = await docP; } catch (err) { if (tok === openTok) $('view').innerHTML = '<div class="drop"><b>Não deu para abrir o PDF</b><span>' + esc(err.message || err) + '</span></div>'; return; }
+  try { doc = await docP; } catch (err) { avisarErro('abrir-pdf', err); if (tok === openTok) $('view').innerHTML = '<div class="drop"><b>Não deu para abrir o PDF</b><span>' + esc(err.message || err) + '</span></div>'; return; }
   if (tok === openTok) showDoc(doc, file.name, tok);
 }
 export const isAudio = f => /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|oga|flac|opus)$/i.test(f.name);
@@ -621,6 +622,7 @@ $('plBtn').onclick = async () => {
   try { plCache = await plLoad(); plRender(); }
   catch (err) {
     plCache = null;
+    avisarErro('playlist-listar', err);
     const scope = /scope|permiss|forbidden|401|403/i.test(err.message);
     L.innerHTML = scope
       ? '<li><small>Para ver suas playlists, o app precisa de uma permissão nova do Spotify.</small> <button class="ghost" type="button" id="plRelog">Conectar de novo</button></li>'
@@ -635,7 +637,7 @@ async function plPlay(p, offset) {
     await api('/me/player/play?device_id=' + deviceId, { method: 'PUT', body: JSON.stringify({ context_uri: p.uri, ...(offset != null ? { offset: { position: offset } } : {}) }) });
     plCur = { uri: p.uri, name: p.name }; plLastUri = null; plCtrls();
     return true;
-  } catch (err) { plSay('Não foi possível tocar: ' + err.message); return false; }
+  } catch (err) { avisarErro('playlist-tocar', err); plSay('Não foi possível tocar: ' + err.message); return false; }
 }
 $('plList').onclick = async e => {
   const bt = e.target.closest('button[data-tr]');
@@ -1582,7 +1584,7 @@ iniciarNuvem({ upAll, upSave, upDel, tipoDe, flash, aoChegar: upChegou, aoSumir:
   if (q.get('code')) {
     tab('prem');
     try { await tokenReq({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: REDIRECT, code_verifier: sessionStorage.getItem('ce_ver') || '' }); }
-    catch (err) { $('premMsg').textContent = err.message; }
+    catch (err) { avisarErro('spotify-login', err); $('premMsg').textContent = err.message; }
     history.replaceState(null, '', REDIRECT);
   }
   if (store.get('ce_tok')) { const t = store.get('ce_tab'); tab(t === 'yt' || t === 'link' ? t : 'prem'); startSdk(); }
