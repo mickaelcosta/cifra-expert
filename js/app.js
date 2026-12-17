@@ -1574,7 +1574,7 @@ $('wDir').onclick = () => { welcomeClose(); $('dirInput').click(); };
 $('wDrive').onclick = () => { welcomeClose(); driveStart(); };
 
 /* conta e nuvem (nuvem.js): aqui no fim porque ela pode avisar algo (flash) logo ao abrir */
-iniciarNuvem({ upAll, upSave, upDel, tipoDe, flash, aoChegar: upChegou, aoSumir: upSumiu, antesDeSair: treeSaveJump });
+iniciarNuvem({ upAll, upSave, upDel, tipoDe, flash, avisarErro, aoChegar: upChegou, aoSumir: upSumiu, antesDeSair: treeSaveJump });
 
 /* ---------- Início: volta do login do Spotify, aba inicial e boas-vindas ----------
    O login do Spotify troca de página e volta com ?code=… (ou ?error=…) na URL. */

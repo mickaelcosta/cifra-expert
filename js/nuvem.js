@@ -3,7 +3,6 @@
 // Fala direto com a API do Supabase (Auth, banco pelo PostgREST e Storage) com fetch, sem biblioteca: o app não tem build.
 // O banco e as regras de acesso estão em supabase/esquema.sql.
 import { $, store, esc, observarStore } from './util.js';
-import { avisarErro } from './erros.js';
 
 /* Projeto Supabase do app. A chave "publishable"/anon é pública (feita para ficar no navegador): quem protege os
    dados são as regras de acesso por usuário do esquema.sql. `ce_supa` ({ url, key }) troca por outro projeto (testes). */
@@ -141,7 +140,7 @@ export function sincronizar() {
       console.warn('Cifra Expert: nuvem', e);
       estado = navigator.onLine ? 'erro' : '';
       /* a mensagem só tem o caminho da API e o status (ex.: "/rest/v1/dados 500"), nada de nome de cifra */
-      if (navigator.onLine) avisarErro('nuvem-sincronizar', e);
+      if (navigator.onLine) deps.avisarErro?.('nuvem-sincronizar', e);
     } finally { ocupado = null; ui(); }
   })();
 }
