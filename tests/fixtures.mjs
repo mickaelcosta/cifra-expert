@@ -62,36 +62,42 @@ export const test = base.extend({
   /* convite para instalar o app (celular/tablet): desligado, porque cobriria botões no projeto tablet */
   convite: [false, { option: true }],
   page: async ({ page, storage, convite }, use) => {
-    if (!convite) await page.addInitScript(() => { try { localStorage.setItem('ce_instalar', 'ok'); } catch {} });
-    const [pdfJs, pdfWorker] = await Promise.all([readFile(pdfBuild('pdf.min.js'), 'utf8'), readFile(pdfBuild('pdf.worker.min.js'), 'utf8')]);
-    /* no contexto, e não só na página: o alphaTab busca arquivos também de dentro dos workers dele */
-    await page.context().route(u => u.href.startsWith(AT_CDN), alphaTabLocal);
-    /* o som da tab roda num AudioWorklet, e o Playwright não intercepta o pedido do worklet: aqui ele é buscado
-       pela página (que passa pelas rotas) e entregue ao worklet como blob */
-    await page.addInitScript(cdn => {
-      const orig = window.AudioWorklet?.prototype.addModule;
-      if (orig) AudioWorklet.prototype.addModule = async function (url, o) {
-        if (String(url).startsWith(cdn)) url = URL.createObjectURL(new Blob([await (await fetch(url)).text()], { type: 'text/javascript' }));
-        return orig.call(this, url, o);
-      };
-    }, AT_CDN);
-    await page.route(u => !/^http:\/\/localhost[:/]/.test(u.href), route => {
-      const url = route.request().url();
-      if (url.includes('/pdf.js/3.11.174/pdf.min.js')) return route.fulfill(js(pdfJs));
-      if (url.includes('/pdf.js/3.11.174/pdf.worker.min.js')) return route.fulfill(js(pdfWorker));
-      if (url.startsWith(AT_CDN)) return alphaTabLocal(route);
-      if (url.startsWith('https://www.youtube.com/iframe_api')) return route.fulfill(js(FAKE_YT + `window.__ytTitles = ${JSON.stringify(Object.fromEntries(YT_RESULTS.items.map(i => [i.id.videoId, i.snippet.title])))};`));
-      if (url.startsWith('https://www.googleapis.com/youtube/v3/search')) return route.fulfill({ json: YT_RESULTS });
-      if (url.startsWith('https://www.googleapis.com/youtube/v3/videos')) return route.fulfill({ json: { items: YT_RESULTS.items.map(i => ({ id: i.id.videoId, contentDetails: { duration: 'PT3M' } })) } });
-      if (url.startsWith('https://open.spotify.com/embed/iframe-api') || url.startsWith('https://sdk.scdn.co/')) return route.fulfill(js(''));
-      if (url.startsWith('https://lrclib.net/')) return route.fulfill({ status: 404, json: {} });
-      if (url.startsWith('https://fonts.')) return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
-      return route.abort();
-    });
-    if (Object.keys(storage).length) await page.addInitScript(s => { if (!sessionStorage.__seeded) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); sessionStorage.__seeded = 1; } }, storage);
+    await prepararPagina(page, { storage, convite });
     await use(page);
   }
 });
+
+/* rotas sem internet e localStorage inicial de uma página; exportado para testes que abrem um segundo aparelho
+   (outro contexto do navegador, ver nuvem.spec.mjs) */
+export async function prepararPagina(page, { storage = {}, convite = false } = {}) {
+  if (!convite) await page.addInitScript(() => { try { localStorage.setItem('ce_instalar', 'ok'); } catch {} });
+  const [pdfJs, pdfWorker] = await Promise.all([readFile(pdfBuild('pdf.min.js'), 'utf8'), readFile(pdfBuild('pdf.worker.min.js'), 'utf8')]);
+  /* no contexto, e não só na página: o alphaTab busca arquivos também de dentro dos workers dele */
+  await page.context().route(u => u.href.startsWith(AT_CDN), alphaTabLocal);
+  /* o som da tab roda num AudioWorklet, e o Playwright não intercepta o pedido do worklet: aqui ele é buscado
+     pela página (que passa pelas rotas) e entregue ao worklet como blob */
+  await page.addInitScript(cdn => {
+    const orig = window.AudioWorklet?.prototype.addModule;
+    if (orig) AudioWorklet.prototype.addModule = async function (url, o) {
+      if (String(url).startsWith(cdn)) url = URL.createObjectURL(new Blob([await (await fetch(url)).text()], { type: 'text/javascript' }));
+      return orig.call(this, url, o);
+    };
+  }, AT_CDN);
+  await page.route(u => !/^http:\/\/localhost[:/]/.test(u.href), route => {
+    const url = route.request().url();
+    if (url.includes('/pdf.js/3.11.174/pdf.min.js')) return route.fulfill(js(pdfJs));
+    if (url.includes('/pdf.js/3.11.174/pdf.worker.min.js')) return route.fulfill(js(pdfWorker));
+    if (url.startsWith(AT_CDN)) return alphaTabLocal(route);
+    if (url.startsWith('https://www.youtube.com/iframe_api')) return route.fulfill(js(FAKE_YT + `window.__ytTitles = ${JSON.stringify(Object.fromEntries(YT_RESULTS.items.map(i => [i.id.videoId, i.snippet.title])))};`));
+    if (url.startsWith('https://www.googleapis.com/youtube/v3/search')) return route.fulfill({ json: YT_RESULTS });
+    if (url.startsWith('https://www.googleapis.com/youtube/v3/videos')) return route.fulfill({ json: { items: YT_RESULTS.items.map(i => ({ id: i.id.videoId, contentDetails: { duration: 'PT3M' } })) } });
+    if (url.startsWith('https://open.spotify.com/embed/iframe-api') || url.startsWith('https://sdk.scdn.co/')) return route.fulfill(js(''));
+    if (url.startsWith('https://lrclib.net/')) return route.fulfill({ status: 404, json: {} });
+    if (url.startsWith('https://fonts.')) return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
+    return route.abort();
+  });
+  if (Object.keys(storage).length) await page.addInitScript(s => { if (!sessionStorage.__seeded) { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); sessionStorage.__seeded = 1; } }, storage);
+}
 export { expect };
 
 /* já passou pela tela de boas-vindas */

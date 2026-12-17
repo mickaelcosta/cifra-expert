@@ -58,7 +58,7 @@ jobs:
       - name: Montar o site (só os arquivos do app, sem testes nem ferramentas)
         run: |
           mkdir _site
-          rsync -a --exclude '.git*' --exclude '_site' --exclude 'node_modules' --exclude 'tests' \
+          rsync -a --exclude '.git*' --exclude '_site' --exclude 'node_modules' --exclude 'tests' --exclude 'supabase' \
             --exclude 'package*.json' --exclude 'playwright.config.mjs' --exclude 'test-results' --exclude 'playwright-report' --exclude '*.md' ./ _site/
           # o navegador guarda js/css por 10 min no Pages: a versão no endereço garante que index.html, js e css sejam da mesma publicação
           V=${GITHUB_SHA::8}

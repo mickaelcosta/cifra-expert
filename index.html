@@ -42,6 +42,7 @@
         <button id="roteiro" aria-pressed="false" hidden title="Mostra os compassos numerados e a ordem em que são tocados (ritornelos, casas, D.S., Coda). Clique num compasso para corrigir.">Roteiro</button>
         <button id="zHead" type="button" title="Só a cifra na tela, com as funções num menu flutuante (abre sozinho quando a música começa)"><svg viewBox="0 0 24 24"><path d="M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5z"/></svg>Modo estudo</button>
       </span>
+      <button class="afBtn conta" id="contaBtn" type="button" hidden></button>
       <button class="afBtn" id="afBtn" type="button" aria-label="Afinador" title="Afinador pelo microfone (violão, cavaquinho, bandolim)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h2v8a3 3 0 0 0 6 0V2h2v8a5 5 0 0 1-4 4.9V22h-2v-7.1A5 5 0 0 1 7 10z"/></svg><span>Afinador</span></button>
       <span class="menu">
         <button class="pick" id="pickBtn" aria-haspopup="true" aria-expanded="false">Abrir arquivo ou pasta</button>
@@ -126,7 +127,7 @@
       </div>
     </div>
     </div>
-    <div class="status" id="status" hidden><span id="syncInfo" aria-live="polite"></span><button id="marksClr" hidden>Apagar marcas</button><button id="statusX" aria-label="Fechar a ajuda" title="Fechar">×</button></div><button id="helpBtn" class="helpBtn" hidden aria-label="Mostrar a ajuda" title="Mostrar a ajuda">?</button>
+    <div class="status aviso" id="aviso" role="status" hidden></div><div class="status" id="status" hidden><span id="syncInfo" aria-live="polite"></span><button id="marksClr" hidden>Apagar marcas</button><button id="statusX" aria-label="Fechar a ajuda" title="Fechar">×</button></div><button id="helpBtn" class="helpBtn" hidden aria-label="Mostrar a ajuda" title="Mostrar a ajuda">?</button>
     <div class="zbar" id="zbar" hidden role="toolbar" aria-label="Modo estudo">
       <button class="zi" id="zPlay" type="button" aria-label="Tocar" title="Tocar / pausar"></button>
       <span class="zt" id="zTg"></span>
@@ -392,6 +393,28 @@
 
 <!-- Google Drive: configuração -->
 <!-- Memória por cifra: confirmar antes de apagar -->
+<!-- Conta e nuvem (js/nuvem.js) -->
+<dialog class="gd conta" id="conta" aria-labelledby="contaT">
+  <form method="dialog" class="in" id="contaForm" novalidate>
+    <div id="contaFora">
+      <h2 id="contaT">Guardar suas cifras na nuvem</h2>
+      <p class="muted">Entre para ter as cifras enviadas pelo app, a música escolhida em cada aba, os Roteiros, as marcas e os ajustes de cada cifra em todos os seus aparelhos. Sem entrar, tudo continua só neste navegador.</p>
+      <button class="pri" id="contaGoogle" type="button">Entrar com Google</button>
+      <p class="ou">ou receba um link de entrada por e-mail, sem senha:</p>
+      <div class="linha"><input type="email" id="contaEmailIn" placeholder="seu@email.com" aria-label="Seu e-mail" autocomplete="email"><button class="sec" value="email">Receber link</button></div>
+    </div>
+    <div id="contaDentro" hidden>
+      <h2>Sua conta</h2>
+      <p>Conectado como <b id="contaEmail"></b></p>
+      <p class="muted" id="contaEstado"></p>
+      <p class="muted">Cifras das suas pastas e do Google Drive não sobem: só o que o app lembra delas. Abra a mesma cifra em outro aparelho e tudo volta.</p>
+      <div class="acts"><button class="sec" id="contaSair" type="button">Sair</button><button class="sec" id="contaSync" type="button">Sincronizar agora</button></div>
+    </div>
+    <p class="muted" id="contaMsg" role="status"></p>
+    <div class="acts"><button class="sec" value="cancel" formnovalidate>Fechar</button></div>
+  </form>
+</dialog>
+
 <dialog class="gd memAsk" id="memConfirm" aria-labelledby="memConfirmT">
   <form method="dialog" class="in">
     <h2 id="memConfirmT">Esquecer tudo desta cifra?</h2>

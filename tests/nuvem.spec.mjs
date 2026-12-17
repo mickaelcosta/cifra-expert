@@ -1,0 +1,158 @@
+// Conta e nuvem (js/nuvem.js): login, migração do que já estava no navegador, outro aparelho recebe, apagar chega
+// aos outros e sair não apaga nada. O Supabase é falso (banco e arquivos em memória neste processo de teste).
+import { test, expect, VOLTOU, PDF, prepararPagina } from './fixtures.mjs';
+import { readFile } from 'node:fs/promises';
+
+const SUPA = 'https://teste.supabase.co';
+const CFG = { ce_supa: JSON.stringify({ url: SUPA, key: 'chave-publica' }) };
+const USER = { id: '11111111-2222-3333-4444-555555555555', email: 'mickael@teste.com' };
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+
+/* Supabase falso: Auth (login devolve a sessão no #), PostgREST da tabela `dados` e o bucket `cifras` */
+function supabaseFalso() {
+  const sb = { dados: new Map(), arquivos: new Map(), otp: [], relogio: Date.parse('2026-12-17T12:00:00Z') };
+  sb.rota = async route => {
+    const q = route.request(), u = new URL(q.url()), p = u.pathname, m = q.method();
+    const resp = (o = {}) => route.fulfill({ status: 200, ...o, headers: { ...CORS, ...o.headers } });
+    if (m === 'OPTIONS') return resp({ status: 204 });
+    if (p === '/auth/v1/authorize') return route.fulfill({ status: 302, headers: { location: u.searchParams.get('redirect_to') + '#access_token=A1&refresh_token=R1&expires_in=3600&token_type=bearer' } });
+    if (p === '/auth/v1/user') return resp({ json: USER });
+    if (p === '/auth/v1/otp') { sb.otp.push({ ...q.postDataJSON(), redirect: u.searchParams.get('redirect_to') }); return resp({ json: {} }); }
+    if (p === '/auth/v1/logout') return resp({ status: 204 });
+    if (p === '/auth/v1/token') return resp({ json: { access_token: 'A2', refresh_token: 'R2', expires_in: 3600, user: USER } });
+    if (q.headers().authorization?.startsWith('Bearer A') !== true) return resp({ status: 401, json: {} });
+    if (p === '/rest/v1/dados' && m === 'GET') {
+      const gt = u.searchParams.get('atualizado')?.replace(/^gt\./, '');
+      const linhas = [...sb.dados].map(([chave, v]) => ({ chave, ...v })).filter(l => !gt || l.atualizado > gt).sort((a, b) => a.atualizado < b.atualizado ? -1 : 1);
+      return resp({ json: linhas.slice(+u.searchParams.get('offset') || 0, (+u.searchParams.get('offset') || 0) + (+u.searchParams.get('limit') || 1e9)) });
+    }
+    if (p === '/rest/v1/dados' && m === 'POST') {
+      for (const l of q.postDataJSON()) {
+        if (l.user_id !== USER.id) return resp({ status: 403, json: {} });
+        sb.dados.set(l.chave, { valor: l.valor, atualizado: new Date(sb.relogio += 1000).toISOString() });
+      }
+      return resp({ status: 201 });
+    }
+    const arq = p.match(/^\/storage\/v1\/object\/(?:authenticated\/)?cifras\/(.+)$/)?.[1];
+    if (arq) {
+      if (!arq.startsWith(USER.id + '/')) return resp({ status: 403, json: {} });
+      if (m === 'POST') { sb.arquivos.set(arq, q.postDataBuffer()); return resp({ json: { Key: 'cifras/' + arq } }); }
+      if (m === 'DELETE') { sb.arquivos.delete(arq); return resp({ json: {} }); }
+      return sb.arquivos.has(arq) ? resp({ body: sb.arquivos.get(arq), contentType: 'application/pdf' }) : resp({ status: 404, json: {} });
+    }
+    return resp({ status: 404, json: {} });
+  };
+  return sb;
+}
+
+async function enviar(page, nome) {
+  await page.locator('#pdfInput').setInputFiles({ name: nome, mimeType: 'application/pdf', buffer: await readFile(PDF) });
+  await expect(page.locator('#pdfName')).toHaveText(nome);
+}
+/* outro aparelho: outro contexto do navegador (localStorage e IndexedDB próprios), já com a conta conectada */
+async function outroAparelho(browser, sb, extra = {}) {
+  const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width: 1400, height: 900 } });
+  const page = await ctx.newPage();
+  const sessao = { ce_conta: JSON.stringify({ a: 'A1', r: 'R1', x: Date.now() + 3600e3, email: USER.email, id: USER.id }) };
+  await prepararPagina(page, { storage: { ...VOLTOU, ...CFG, ...sessao, ...extra } });
+  await page.route(u => u.href.startsWith(SUPA), sb.rota);
+  return page;
+}
+
+test('sem entrar, o botão mostra "Entrar" e nada vai para a nuvem', async ({ page }) => {
+  const pedidos = [];
+  page.on('request', r => { if (r.url().includes('supabase.co')) pedidos.push(r.url()); });
+  await page.goto('/');
+  await expect(page.locator('#contaBtn')).toHaveText('Entrar');
+  await page.evaluate(() => localStorage.setItem('ce_bpm:X.pdf', '90'));
+  await page.reload();
+  await expect(page.locator('#contaBtn')).toHaveText('Entrar');
+  expect(pedidos).toEqual([]);
+});
+
+test.describe('com a nuvem', () => {
+  test.use({ storage: { ...VOLTOU, ...CFG } });
+
+  test('entrar com Google leva o que já estava no navegador; outro aparelho recebe; apagar chega lá; sair não apaga nada', async ({ page, browser }) => {
+    const sb = supabaseFalso();
+    await page.route(u => u.href.startsWith(SUPA), sb.rota);
+    await page.goto('/');
+    /* antes de entrar: uma cifra enviada e um BPM guardado, só neste navegador */
+    await enviar(page, 'Carinhoso - Pixinguinha.pdf');
+    await page.evaluate(() => localStorage.setItem('ce_bpm:Carinhoso - Pixinguinha.pdf', '92'));
+    await expect(page.locator('#contaBtn')).toHaveText('Entrar');
+
+    await page.locator('#contaBtn').click();
+    await expect(page.locator('#conta')).toBeVisible();
+    await page.locator('#contaGoogle').click();
+    await expect(page.locator('#contaBtn')).toHaveText('Nuvem');
+    await expect(page).toHaveURL(/\/$/); /* o token não fica no endereço */
+    await expect.poll(() => sb.dados.get('up:Carinhoso - Pixinguinha.pdf')?.valor ?? null).not.toBeNull();
+    await expect.poll(() => sb.dados.get('ce_bpm:Carinhoso - Pixinguinha.pdf')?.valor).toBe('92');
+    expect(sb.arquivos.size).toBe(1);
+    /* a árvore volta depois do login (página trocada), com a cifra enviada */
+    await expect(page.locator('#tree button.f', { hasText: 'Carinhoso' })).toHaveCount(1);
+
+    /* o outro aparelho recebe a cifra e a memória dela */
+    const b = await outroAparelho(browser, sb);
+    await b.goto('/');
+    await expect(b.locator('#tree button.f', { hasText: 'Carinhoso' })).toHaveCount(1);
+    expect(await b.evaluate(() => localStorage.getItem('ce_bpm:Carinhoso - Pixinguinha.pdf'))).not.toBeNull();
+    await b.locator('#sideBtn').click();
+    await b.locator('#tree summary', { hasText: 'Enviadas pelo app' }).click();
+    await b.locator('#tree button.f', { hasText: 'Carinhoso' }).click();
+    await expect(b.locator('.sheet .pg canvas').first()).toBeVisible();
+
+    /* apagada no outro aparelho: some da nuvem e, ao sincronizar, daqui também */
+    await b.locator('#tree button.f', { hasText: 'Carinhoso' }).click({ button: 'right' });
+    await b.locator('#delOk').click();
+    await expect.poll(() => sb.dados.get('up:Carinhoso - Pixinguinha.pdf')?.valor, { timeout: 10_000 }).toBeNull();
+    expect(sb.arquivos.size).toBe(0);
+    await page.locator('#contaBtn').click();
+    await page.locator('#contaSync').click();
+    await expect(page.locator('#tree button.f', { hasText: 'Carinhoso' })).toHaveCount(0);
+    await expect(page.locator('#pdfName')).toHaveText('Nenhuma cifra aberta');
+    /* "também esquecer o que o app guardou dela" vem marcado para cifra enviada: a memória some nos dois */
+    expect(await page.evaluate(() => localStorage.getItem('ce_bpm:Carinhoso - Pixinguinha.pdf'))).toBeNull();
+    await page.evaluate(() => localStorage.setItem('ce_bpm:Espelho.pdf', '70'));
+
+    /* sair: a conta sai, o que está no aparelho fica */
+    await page.locator('#contaSair').click();
+    await expect(page.locator('#contaBtn')).toHaveText('Entrar');
+    expect(await page.evaluate(() => localStorage.getItem('ce_conta'))).toBeNull();
+    expect(await page.evaluate(() => localStorage.getItem('ce_bpm:Espelho.pdf'))).toBe('70');
+    await b.context().close();
+  });
+
+  test('entrar por e-mail manda o link para voltar a este endereço', async ({ page }) => {
+    const sb = supabaseFalso();
+    await page.route(u => u.href.startsWith(SUPA), sb.rota);
+    await page.goto('/');
+    await page.locator('#contaBtn').click();
+    await page.locator('#contaEmailIn').fill('errado');
+    await page.locator('#contaEmailIn').press('Enter');
+    await expect(page.locator('#contaMsg')).toHaveText('Digite um e-mail válido.');
+    await page.locator('#contaEmailIn').fill(USER.email);
+    await page.getByRole('button', { name: 'Receber link' }).click();
+    await expect(page.locator('#contaMsg')).toContainText('Abra o e-mail enviado para ' + USER.email);
+    expect(sb.otp).toEqual([{ email: USER.email, create_user: true, redirect: new URL('/', page.url()).href }]);
+    /* a volta pelo link do e-mail é igual à do Google: a sessão vem no # */
+    await page.goto('about:blank');
+    await page.goto('/#access_token=A1&refresh_token=R1&expires_in=3600&token_type=bearer&type=magiclink');
+    await expect(page.locator('#contaBtn')).toHaveText('Nuvem');
+    await page.locator('#contaBtn').click();
+    await expect(page.locator('#contaEmail')).toHaveText(USER.email);
+    await expect(page.locator('#contaEstado')).toContainText('Tudo guardado na nuvem');
+  });
+
+  test('sessão recusada pelo Supabase: sai da conta e avisa, sem apagar nada', async ({ browser }) => {
+    const sb = supabaseFalso();
+    const b = await outroAparelho(browser, sb, { ce_conta: JSON.stringify({ a: 'velho', r: 'R0', x: 0, email: USER.email, id: USER.id }), 'ce_bpm:X.pdf': '70' });
+    await b.route(SUPA + '/auth/v1/token**', r => r.fulfill({ status: 400, headers: CORS, json: { error: 'invalid_grant' } }));
+    await b.goto('/');
+    await expect(b.locator('#contaBtn')).toHaveText('Entrar');
+    await expect(b.locator('#aviso')).toContainText('Sua sessão na nuvem terminou');
+    expect(await b.evaluate(() => localStorage.getItem('ce_bpm:X.pdf'))).toBe('70');
+    await b.context().close();
+  });
+});
