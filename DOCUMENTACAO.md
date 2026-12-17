@@ -70,12 +70,14 @@ Os logins do Spotify e do Google só aceitam os endereços cadastrados nos apps 
 
 ## Módulos JavaScript
 
-O `index.html` carrega `js/app.js` (`type="module"`), que importa os outros, e `js/instalar.js`, que só
+O `index.html` carrega `js/erros.js` (monitoramento de erros, primeiro para pegar até erro ao carregar o app),
+`js/app.js` (`type="module"`), que importa os outros, e `js/instalar.js`, que só
 registra o service worker (fica separado para a instalação e as atualizações não dependerem do resto do app).
 
 | Arquivo | Responsabilidade |
 | --- | --- |
 | `js/app.js` | o núcleo: abrir PDF, árvore de cifras (pasta, Drive, cifras enviadas), abas, playlist do Spotify, busca automática da música, velocidade, loop A–B, visualizador (zoom, giro, páginas, miniaturas), marcas, Roteiro da partitura, atalhos de teclado, modo estudo, tela acesa enquanto toca, ajuda no canto, laço de rolagem `frame()`, colunas ajustáveis, boas-vindas e volta do login do Spotify |
+| `js/erros.js` | monitoramento de erros com o Sentry (ver [Monitoramento de erros](#monitoramento-de-erros-sentry)); exporta `avisarErro(onde, err, extra)` para as falhas que o app trata e mostra na tela |
 | `js/instalar.js` | registra o `sw.js` (e manda para ele a lista dos arquivos já carregados, para a primeira visita já ficar guardada) e mostra o convite para instalar no celular/tablet (`#instalar`) |
 | `js/util.js` | utilidades sem estado: `$` (getElementById), `fmt` (ms → m:ss), `esc` (HTML), `store` (localStorage que não quebra em modo privado), `stem`, `byName`, `trackId` |
 | `js/nomes.js` | funções puras sobre nomes: tipos de arquivo da árvore (`isPdf`, `isTab`, `isCifra`, `tipoDe`, `semExt`), busca sem acento da árvore (`fold`, `hiName`), limpeza de nomes de arquivo (`tidyName`, `clean`), pareamento cifra ↔ música (`nameScore`, `bestMatch`, `findSheetIn`), YouTube (`ytIdOf`, `ytParse`, `isoMs`) |
@@ -314,6 +316,27 @@ toque e ele cobriria botões), menos em `tests/instalar.spec.mjs`. O service wor
 7. Fechar (×, Esc ou toque no fundo) para as trilhas do microfone e fecha o `AudioContext`; com o app em segundo
    plano o microfone também é solto e volta sozinho ao voltar.
 
+### Monitoramento de erros (Sentry)
+
+`js/erros.js` manda para o Sentry (plano grátis) os erros que acontecem com quem usa o app publicado:
+
+- **Ligado só com DSN**: `APP_SENTRY_DSN` no começo do arquivo (vazio = desligado, nada é baixado). No localhost só
+  liga com um DSN próprio em `ce_sentry_dsn`, para erros de desenvolvimento e dos testes não irem para o projeto do app.
+- O SDK (só erros, sem gravação de tela nem desempenho) vem de `browser.sentry-cdn.com` com hash (`integrity`).
+  Erros que acontecem antes de ele chegar ficam numa fila e são enviados quando ele carrega.
+- **Erros soltos** de JavaScript e promessas recusadas vão sozinhos. **Falhas tratadas** (a pessoa já viu a
+  mensagem na tela) vão por `avisarErro(onde, err, extra)`, com a etiqueta `onde`: `abrir-pdf`, `abrir-tab`, `ocr`,
+  `drive-listar`, `drive-baixar`, `drive-pastas`, `youtube-carregar`, `youtube-busca`, `youtube-tocar` (menos os
+  códigos 100/101/150, que são do vídeo), `premium-tocar`, `premium-player`, `spotify-login`, `playlist-listar`,
+  `playlist-tocar`. Sem internet, `avisarErro` não envia (a falha é da conexão).
+- Cada evento leva a versão publicada (`release` = `cifra-expert@<commit>`, lido do `?v=` do endereço do próprio
+  `erros.js`), o ambiente (`producao`/`local`) e a etiqueta `instalado` (app instalado ou navegador).
+- **Privacidade**: sem dados pessoais (`sendDefaultPii: false`); nome de arquivo, link e token não entram em
+  `extra`; `code`, `access_token`, `refresh_token`, `token` e `key` são apagados dos endereços do evento e das
+  trilhas (`limpar`). No máximo 20 envios por página aberta (`LIMITE`), porque um erro no laço de rolagem se
+  repetiria a cada quadro e gastaria a cota do mês.
+- Para mandar uma falha nova: `import { avisarErro } from './erros.js';` e chamar no `catch`, sem nada pessoal.
+
 ### Tela acesa enquanto a música toca
 
 Com cifra aberta e música tocando, o `app.js` pede o Wake Lock da tela (`navigator.wakeLock`) e solta na
@@ -389,6 +412,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_afin` | afinador: `{ inst, la }` (instrumento escolhido e Lá de referência em Hz) |
 | `ce_ocultas` | caminhos (`Pasta/Sub/arquivo.pdf`) das cifras da pasta ou do Drive tiradas da árvore, ver [Árvore de cifras](#árvore-de-cifras) |
 | `ce_ytq:<busca>` | cache das buscas no YouTube (a Data API tem cota diária) |
+| `ce_sentry_dsn` | DSN do Sentry de outro projeto, no lugar do `APP_SENTRY_DSN` (para testar o monitoramento de erros no localhost) |
 
 ### localStorage: por cifra
 
@@ -427,15 +451,16 @@ Uma chave nova por cifra que deve ser apagada por "Esquecer" entra em `CHAVES` (
 | LRCLIB | letra sincronizada | `letra.js` |
 | Deezer (JSONP) | BPM público da música | `audio.js` |
 | Google Fonts | fonte Schibsted Grotesk | `index.html` |
+| Sentry (SDK 11.27.0 de `browser.sentry-cdn.com`, envio para `*.ingest.sentry.io`) | monitoramento de erros do app publicado (DSN `APP_SENTRY_DSN`) | `erros.js` |
 
-Os IDs públicos do Spotify e do Google e a chave do YouTube não são segredo (são de cliente web);
+Os IDs públicos do Spotify e do Google, a chave do YouTube e o DSN do Sentry não são segredo (são de cliente web);
 o usuário pode trocar pelos seus em "Usar meu próprio…".
 
 ## Testes e publicação
 
 - `npm run test:unit`: testes de Node em `tests/unit/` para as funções puras (`nomes.js`, `memoria.js`, `afinacao.js`).
 - `npm run test:e2e`: Playwright em `tests/*.spec.mjs`, sem internet: `tests/fixtures.mjs` troca pdf.js e alphaTab
-  pelos pacotes npm e simula YouTube, Spotify, Google, Deezer e LRCLIB.
+  pelos pacotes npm e simula YouTube, Spotify, Google, Deezer e LRCLIB (e o Sentry, em `erros.spec.mjs`).
 - O que cada arquivo de teste cobre está em `tests/LEIA-ME.md`.
 - O workflow `.github/workflows/testes-e-publicacao.yml` roda tudo em cada push e PR; na `main`, só
   publica no GitHub Pages se os testes passarem. Na publicação ele acrescenta `?v=<commit>` aos caminhos de

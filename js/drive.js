@@ -1,5 +1,6 @@
 // Google Drive: login (Google Identity Services), escolher pasta, listar cifras (PDF e tabs) e baixar o arquivo.
 import { $, store, esc } from './util.js';
+import { avisarErro } from './erros.js';
 import { isCifra, tipoDe } from './nomes.js';
 import { openPdf, curPath, setCurPath, side, treeSave, buildTree } from './app.js';
 
@@ -98,6 +99,7 @@ async function driveLoad(folder) {
     treeSave();
     if (!out.length) $('dirName').textContent = folder.name + ' · nenhuma cifra';
   } catch (err) {
+    avisarErro('drive-listar', err);
     $('dirName').textContent = 'Google Drive';
     $('tree').innerHTML = '<p class="empty">' + esc(err.message) + '</p>';
     driveSrc(gFolder);
@@ -110,7 +112,7 @@ export async function driveOpen(it) {
     const blob = await gApi('files/' + encodeURIComponent(it.drive), { alt: 'media', supportsAllDrives: true }, true);
     it.file = new File([blob], it.file.name, { type: tipoDe(it.file.name) });
     if (it.path === curPath) openPdf(it.file);
-  } catch (err) { $('pdfName').textContent = err.message; }
+  } catch (err) { avisarErro('drive-baixar', err); $('pdfName').textContent = err.message; }
 }
 
 /* janela de configuração */
@@ -156,7 +158,7 @@ async function gShow() {
     const list = (await gList(q)).filter(f => f.mimeType === FOLDER);
     if (gStack.at(-1) !== cur) return;
     $('gdList').innerHTML = list.length ? list.map(f => `<li><button type="button" data-id="${esc(f.id)}" data-name="${esc(f.name)}">${esc(f.name)}</button></li>`).join('') : '<li><p>Nenhuma subpasta aqui.' + (cur.id ? ' Clique em “Abrir esta pasta” para carregar as cifras dela.' : '') + '</p></li>';
-  } catch (err) { $('gdList').innerHTML = ''; $('gdPickErr').textContent = err.message; }
+  } catch (err) { avisarErro('drive-pastas', err); $('gdList').innerHTML = ''; $('gdPickErr').textContent = err.message; }
 }
 export function driveStart() {
   if (location.protocol === 'file:') return setupOpen();
