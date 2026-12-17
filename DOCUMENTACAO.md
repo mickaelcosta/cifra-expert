@@ -61,6 +61,7 @@ Os logins do Spotify e do Google só aceitam os endereços cadastrados nos apps 
 | `sw.js` | service worker do app instalável: guarda os arquivos do app no aparelho (ver [App instalável](#app-instalável-pwa)) |
 | `icones/` | ícones do app instalável e do navegador (PNG e SVG) e o script que os gera (`node icones/gerar.mjs icones`) |
 | `demo/` | a cifra de exemplo das boas-vindas ("Chorinho de Boas-Vindas", CC0) e o script que a gera; ver `demo/LEIA-ME.md` |
+| `supabase/esquema.sql` | banco e regras de acesso da conta na nuvem (rodar uma vez no SQL Editor do Supabase); não vai para o site |
 | `tests/` | testes de ponta a ponta (Playwright) e unitários (Node); ver `tests/LEIA-ME.md` |
 | `.github/workflows/testes-e-publicacao.yml` | roda os testes em todo push/PR e publica no Pages a partir da `main` |
 | `package.json` | só ferramentas de teste (`@playwright/test`, `pdfjs-dist`, `@coderline/alphatab`); o app não tem dependências npm (pdf.js e alphaTab vêm de CDN) |
@@ -82,6 +83,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/tab.js` | tabs do Guitar Pro (3 a 8) e MusicXML: carrega o alphaTab, desenha tab e partitura no `#view`, barra `#tabbar` (tocar/parar, tempo, faixa, trilhas silenciadas, zoom, som do arquivo ou "Com a música", velocidade, metrônomo, trecho repetido, marcas de sincronia, baixar), atalhos de teclado da tab, memória por cifra; estado próprio `T` |
 | `js/afinador.js` | afinador pelo microfone (`#afin`, botão `#afBtn` no cabeçalho): microfone, laço de leitura, agulha, cordas, preferências em `ce_afin` |
 | `js/afinacao.js` | funções puras do afinador: afinações dos instrumentos (`AFINACOES`), nome da nota e cents (`notaDe`), corda mais perto (`cordaPerto`), detecção da frequência (`detectar`, método de McLeod) |
+| `js/nuvem.js` | conta e nuvem (Supabase, só com `fetch`): login com Google ou link por e-mail, sincronização da memória por cifra, de algumas preferências e das cifras "Enviadas pelo app"; botão `#contaBtn` e diálogo `#conta`. Funções puras exportadas para os testes: `vaiParaNuvem`, `aplicarLinhas`, `fila`, `config` |
 | `js/memoria.js` | funções puras da memória por cifra (`lembrar`, `guardar`, `guardarMusica`, `musicaDaAba`, `esquecer`, `resumo`) |
 | `js/youtube.js` | aba YouTube: IFrame Player API, busca pela Data API (com cache), detecção de anúncio, volume |
 | `js/spotify-premium.js` | aba Spotify Premium: login PKCE, renovação do token, Web Playback SDK, volume, busca de faixas |
@@ -99,7 +101,10 @@ registra o service worker (fica separado para a instalação e as atualizações
   importa deles. Funciona porque nada é usado no momento do import: cada módulo de aba exporta uma função
   `iniciar…()` com o código que roda ao carregar a página, e o `app.js` a chama no mesmo ponto em que esse
   código ficava antes (ordem de inicialização: `iniciarDrive` → `iniciarTab` → abas → `iniciarSpotifyLink` →
-  `iniciarSpotifyPremium` → `iniciarAudio` → `iniciarYouTube` → `iniciarTempo` → `iniciarAfinador`).
+  `iniciarSpotifyPremium` → `iniciarAudio` → `iniciarYouTube` → `iniciarTempo` → `iniciarAfinador`; `iniciarNuvem` fica no fim, junto do início da página, porque pode chamar `flash`
+  logo ao abrir). O `nuvem.js` não importa o `app.js`: recebe dele as funções da pasta "Enviadas pelo app" em `iniciarNuvem({ … })`.
+- **Observar o localStorage.** `observarStore(fn)` (`util.js`) avisa toda escrita feita por `store.set`; é assim que a nuvem
+  sabe o que mudou sem cada módulo chamar a nuvem.
 - **Escrita em variável de outro módulo.** Um `import` não pode ser reatribuído, então o dono exporta um
   setter: `setCurPath`, `setPlSkipFind`, `setFollow`, `setPopId` (app.js), `setPendingAuto`
   (spotify-premium.js), `setGFolder` (drive.js).
@@ -252,6 +257,33 @@ Ver `js/memoria.js`. Cada cifra (pelo nome do arquivo) guarda em `ce_cifra:<nome
 velocidade, zoom, giro e trecho A–B; marcas, Roteiro e BPM ficam em chaves próprias (tabela abaixo).
 O botão do relógio mostra o resumo, e "Esquecer" (com confirmação) apaga tudo e reabre a cifra.
 
+### Conta e nuvem (`js/nuvem.js`)
+
+Só aparece com um projeto Supabase configurado (`APP_SUPA_URL`/`APP_SUPA_KEY` no `nuvem.js`, ou `ce_supa`). Sem
+entrar, nada muda: tudo fica só no navegador.
+
+1. **Entrar**: botão `#contaBtn` (nuvem no cabeçalho) → "Entrar com Google" troca de página (a árvore é guardada antes
+   com `treeSaveJump`, como no login do Spotify) ou "Receber link" manda um e-mail. Nos dois casos o Supabase volta
+   ao app com a sessão no `#access_token=…`; `voltaDoLogin()` guarda em `ce_conta` e limpa o endereço.
+2. **O que sobe** (`vaiParaNuvem`): as chaves por cifra (`ce_cifra:`, `ce_marks:`, `ce_score:`, `ce_lscore:`, `ce_bpm:`,
+   `ce_sig:`; o OCR não) e as preferências `ce_ocultas`, `ce_afin`, `ce_premium`, `ce_zoom2`, `ce_rate`, `ce_scroll`.
+   Tokens, volumes e larguras são de cada aparelho. Cifras das pastas e do Drive não sobem: a memória delas vai pelo
+   nome do arquivo, então volta ao abrir a mesma cifra em outro aparelho. As "Enviadas pelo app" (PDFs e tabs) sobem
+   para o Storage (até 50 MB cada); o MP3 não sobe.
+3. **Tabela `dados`** (ver `supabase/esquema.sql`): uma linha por chave (`user_id`, `chave`, `valor`, `atualizado`).
+   Valor `null` = apagado, para o apagar chegar aos outros aparelhos. Arquivo enviado = linha `up:<nome>` com
+   `{ h, at, tam }`, e o arquivo fica no bucket `cifras` em `<user_id>/<h>` (`h` = SHA-256 do nome, porque o Storage
+   recusa acentos no caminho). A hora `atualizado` vem do servidor (trigger).
+4. **Sincronizar** (`sincronizar()`): ao abrir, ao voltar para o app, a cada minuto com ele aberto, ao voltar a internet
+   e 2 s depois de cada mudança. Puxa o que mudou desde `ce_nuvem_at`, escreve no aparelho (a nuvem vence, menos o que
+   está na fila `ce_nuvem_fila`, que ainda vai subir), baixa/apaga as cifras enviadas e sobe a fila.
+5. **Primeira vez da conta neste aparelho** (migração): puxa tudo e põe na fila o que só existe aqui; cifras enviadas que
+   a nuvem não tem sobem. Em conflito, vale o da nuvem.
+6. **Sair**: não apaga nada do aparelho; na próxima entrada a junção do passo 5 acontece de novo. Sessão recusada pelo
+   Supabase (refresh inválido) sai sozinha e avisa.
+
+Avisos sem cifra aberta: `flash()` mostra no `#aviso` (mesmo canto do `#status`, que só existe com uma cifra aberta).
+
 ### Modo estudo
 
 `zSet(true)` põe a classe `estudo` no `<html>`: esconde cabeçalho, barra do PDF e árvore e mostra o menu
@@ -388,6 +420,9 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_gdir` | pasta do Google Drive escolhida (`{ id, name }`) |
 | `ce_afin` | afinador: `{ inst, la }` (instrumento escolhido e Lá de referência em Hz) |
 | `ce_ocultas` | caminhos (`Pasta/Sub/arquivo.pdf`) das cifras da pasta ou do Drive tiradas da árvore, ver [Árvore de cifras](#árvore-de-cifras) |
+| `ce_conta` | sessão da conta na nuvem: `{ a: access, r: refresh, x: expira em, email, id }` |
+| `ce_nuvem_uid`, `ce_nuvem_at`, `ce_nuvem_up`, `ce_nuvem_fila`, `ce_nuvem_quando` | nuvem: de qual conta é o estado abaixo, cursor (hora do servidor da última linha puxada), cifras enviadas que a nuvem tem (`{ nome: at }`), chaves mudadas aqui ainda não enviadas, hora da última sincronização |
+| `ce_supa` | `{ url, key }` de outro projeto Supabase (usado nos testes) |
 | `ce_ytq:<busca>` | cache das buscas no YouTube (a Data API tem cota diária) |
 
 ### localStorage: por cifra
@@ -426,14 +461,17 @@ Uma chave nova por cifra que deve ser apagada por "Esquecer" entra em `CHAVES` (
 | Google Identity Services + Drive API v3 (`drive.readonly`) | pasta de cifras no Drive (ID `APP_GOOGLE_CID`) | `drive.js` |
 | LRCLIB | letra sincronizada | `letra.js` |
 | Deezer (JSONP) | BPM público da música | `audio.js` |
+| Supabase (Auth, PostgREST e Storage, por `fetch`) | conta (Google ou link por e-mail) e nuvem: tabela `dados` e bucket `cifras`, com regras por usuário em `supabase/esquema.sql` | `nuvem.js` |
 | Google Fonts | fonte Schibsted Grotesk | `index.html` |
 
 Os IDs públicos do Spotify e do Google e a chave do YouTube não são segredo (são de cliente web);
-o usuário pode trocar pelos seus em "Usar meu próprio…".
+o usuário pode trocar pelos seus em "Usar meu próprio…". A chave "publishable" (anon) do Supabase também é pública:
+quem protege os dados são as regras de acesso (Row Level Security) do `esquema.sql`. A chave secreta (`service_role`)
+nunca entra no app.
 
 ## Testes e publicação
 
-- `npm run test:unit`: testes de Node em `tests/unit/` para as funções puras (`nomes.js`, `memoria.js`, `afinacao.js`).
+- `npm run test:unit`: testes de Node em `tests/unit/` para as funções puras (`nomes.js`, `memoria.js`, `afinacao.js`, `nuvem.js`).
 - `npm run test:e2e`: Playwright em `tests/*.spec.mjs`, sem internet: `tests/fixtures.mjs` troca pdf.js e alphaTab
   pelos pacotes npm e simula YouTube, Spotify, Google, Deezer e LRCLIB.
 - O que cada arquivo de teste cobre está em `tests/LEIA-ME.md`.

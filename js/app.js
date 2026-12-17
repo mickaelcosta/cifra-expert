@@ -1380,7 +1380,14 @@ $('memConfirm').addEventListener('close', async () => {
   await showDoc(doc, name, tok);
   if (tok === openTok) flash('Pronto: esta cifra voltou ao jeito original.');
 });
-export function flash(t) { infoMsg = t; infoMsgUntil = now() + 5000; infoUi(); }
+/* sem cifra aberta o #status fica escondido: o aviso aparece sozinho no mesmo canto (#aviso) */
+let tAviso = 0;
+export function flash(t) {
+  infoMsg = t; infoMsgUntil = now() + 5000;
+  if (S) { infoUi(); return; }
+  $('aviso').textContent = t; $('aviso').hidden = false;
+  clearTimeout(tAviso); tAviso = setTimeout(() => { $('aviso').hidden = true; }, 5000);
+}
 /* ajuda no canto: o × fecha. A ajuda fixa fica fechada (lembrado) até o "?"; as instruções de Roteiro/Marcar
    fecham até sair do modo; avisos curtos (flash) aparecem sempre. */
 let helpOff = store.get('ce_help') === 'off', modeX = '', infoKind = '';

@@ -127,7 +127,7 @@
       </div>
     </div>
     </div>
-    <div class="status" id="status" hidden><span id="syncInfo" aria-live="polite"></span><button id="marksClr" hidden>Apagar marcas</button><button id="statusX" aria-label="Fechar a ajuda" title="Fechar">×</button></div><button id="helpBtn" class="helpBtn" hidden aria-label="Mostrar a ajuda" title="Mostrar a ajuda">?</button>
+    <div class="status aviso" id="aviso" role="status" hidden></div><div class="status" id="status" hidden><span id="syncInfo" aria-live="polite"></span><button id="marksClr" hidden>Apagar marcas</button><button id="statusX" aria-label="Fechar a ajuda" title="Fechar">×</button></div><button id="helpBtn" class="helpBtn" hidden aria-label="Mostrar a ajuda" title="Mostrar a ajuda">?</button>
     <div class="zbar" id="zbar" hidden role="toolbar" aria-label="Modo estudo">
       <button class="zi" id="zPlay" type="button" aria-label="Tocar" title="Tocar / pausar"></button>
       <span class="zt" id="zTg"></span>
@@ -395,7 +395,7 @@
 <!-- Memória por cifra: confirmar antes de apagar -->
 <!-- Conta e nuvem (js/nuvem.js) -->
 <dialog class="gd conta" id="conta" aria-labelledby="contaT">
-  <form method="dialog" class="in" id="contaForm">
+  <form method="dialog" class="in" id="contaForm" novalidate>
     <div id="contaFora">
       <h2 id="contaT">Guardar suas cifras na nuvem</h2>
       <p class="muted">Entre para ter as cifras enviadas pelo app, a música escolhida em cada aba, os Roteiros, as marcas e os ajustes de cada cifra em todos os seus aparelhos. Sem entrar, tudo continua só neste navegador.</p>

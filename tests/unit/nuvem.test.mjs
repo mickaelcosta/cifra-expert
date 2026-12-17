@@ -1,0 +1,40 @@
+// Testes unitários da conta na nuvem (js/nuvem.js): o que sobe, a fila e como o que vem da nuvem entra no aparelho.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { vaiParaNuvem, aplicarLinhas, fila, config } from '../../js/nuvem.js';
+
+const novo = (init = {}) => { const m = new Map(Object.entries(init)); return { m, get: k => m.has(k) ? m.get(k) : null, set: (k, v) => v == null ? m.delete(k) : m.set(k, v) }; };
+
+test('sobe a memória por cifra e as preferências gerais; tokens, volumes e OCR ficam no aparelho', () => {
+  for (const k of ['ce_cifra:A.pdf', 'ce_marks:A.pdf', 'ce_score:A.pdf', 'ce_lscore:A.pdf', 'ce_bpm:A.pdf', 'ce_sig:A.pdf', 'ce_ocultas', 'ce_afin', 'ce_zoom2'])
+    assert.equal(vaiParaNuvem(k), true, k);
+  for (const k of ['ce_tok', 'ce_conta', 'ce_vol', 'ce_sw', 'ce_ocr:A.pdf:1', 'ce_ytq:x', 'ce_nuvem_fila', 'ce_cifra:', 'ce_supa'])
+    assert.equal(vaiParaNuvem(k), false, k);
+});
+
+test('a fila não repete chave e some quando esvazia', () => {
+  const st = novo();
+  fila.por('ce_bpm:A.pdf', st); fila.por('ce_bpm:A.pdf', st); fila.por('up:A.pdf', st);
+  assert.deepEqual(fila.ler(st), ['ce_bpm:A.pdf', 'up:A.pdf']);
+  fila.tirar(['ce_bpm:A.pdf', 'up:A.pdf'], st);
+  assert.equal(st.m.has('ce_nuvem_fila'), false);
+});
+
+test('o que vem da nuvem vence, menos o que mudou aqui e ainda não subiu', () => {
+  const st = novo({ 'ce_bpm:A.pdf': '80', 'ce_bpm:B.pdf': '100', 'ce_sig:A.pdf': '3/4' });
+  const linhas = [
+    { chave: 'ce_bpm:A.pdf', valor: '90' },     /* muda */
+    { chave: 'ce_bpm:B.pdf', valor: '120' },    /* mudou aqui também: fica o daqui */
+    { chave: 'ce_sig:A.pdf', valor: null },     /* apagada em outro aparelho */
+    { chave: 'ce_rate', valor: '0.8' },         /* nova */
+    { chave: 'up:A.pdf', valor: '{}' },         /* arquivos têm caminho próprio */
+    { chave: 'ce_tok', valor: 'x' }             /* nunca entra, mesmo se aparecer */
+  ];
+  assert.deepEqual(aplicarLinhas(linhas, ['ce_bpm:B.pdf'], k => st.get(k)),
+    [['ce_bpm:A.pdf', '90'], ['ce_sig:A.pdf', null], ['ce_rate', '0.8']]);
+});
+
+test('sem projeto configurado não há conta; ce_supa troca o projeto', () => {
+  assert.equal(config(novo()), null);
+  assert.deepEqual(config(novo({ ce_supa: JSON.stringify({ url: 'https://x.supabase.co/', key: 'k' }) })), { url: 'https://x.supabase.co', key: 'k' });
+});
