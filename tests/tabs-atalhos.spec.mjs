@@ -56,7 +56,7 @@ test('depois de um clique na coluna da música, as teclas são do player de lá'
   await expect.poll(() => compasso(page)).toBe(1);
 });
 
-test('modo estudo: só o botão verde de tocar, e o espaço continua com a tab', async ({ page }) => {
+test('modo estudo: só o botão azul de tocar, e o espaço continua com a tab', async ({ page }) => {
   await page.goto('/');
   await abrirGp(page);
   await page.locator('#tabZ').click();

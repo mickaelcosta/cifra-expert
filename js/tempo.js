@@ -79,7 +79,7 @@ export function tempoUi() {
   if (document.activeElement !== $('bpmIn')) $('bpmIn').value = S.bpm || '';
   const tp = tempoNow(sc), a = !S.bpm && tp?.auto;
   $('bpmIn').placeholder = a ? String(tp.bpm) : 'BPM';
-  $('bpmIn').title = a ? `BPM automático (${tp.auto}): ${tp.bpm}. Digite outro valor para trocar.` : 'Andamento da música em batidas por minuto. Define a velocidade do quadro verde.';
+  $('bpmIn').title = a ? `BPM automático (${tp.auto}): ${tp.bpm}. Digite outro valor para trocar.` : 'Andamento da música em batidas por minuto. Define a velocidade do quadro azul.';
   $('bpmUnit').textContent = a ? 'BPM auto' : 'BPM';
   const sa = sc.sigAuto || (tp?.sigSrc === 'duração' ? tp.sig : '');
   $('sigIn').options[0].textContent = 'Auto' + (sa ? ' (' + sa + ')' : ' (4/4)');
