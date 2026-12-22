@@ -64,4 +64,13 @@ test.describe('Spotify', () => {
     await page.locator('#linkInput').press('Enter');
     expect(await page.locator('#embedBox').evaluate(e => e.offsetHeight)).toBeGreaterThanOrEqual(152);
   });
+
+  test('o app não usa o verde do Spotify', async ({ page }) => {
+    for (const arq of ['/css/app.css', '/icones/icone.svg']) {
+      const css = (await (await page.request.get(arq)).text()).replace(/\/\*[\s\S]*?\*\//g, '');
+      expect(css).not.toMatch(/#1ed760|#1db954|#1fdf64/i);
+    }
+    await page.goto('/');
+    await expect(page.locator('#player .play')).toHaveCSS('background-color', 'rgb(151, 207, 230)');
+  });
 });

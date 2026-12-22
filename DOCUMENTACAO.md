@@ -180,7 +180,7 @@ cur().meta()     // { title, artist } da música
 ### Árvore de cifras
 
 - Tipos: PDF e tabs (`.gp`, `.gp3`, `.gp4`, `.gp5`, `.gpx`, `.musicxml`, `.mxl`, `.xml`), decididos pelo nome
-  (`isCifra`/`isTab` em `nomes.js`). Cada linha tem um ícone: folha para PDF, linhas de tablatura verdes para tab
+  (`isCifra`/`isTab` em `nomes.js`). Cada linha tem um ícone: folha para PDF, linhas de tablatura em azul para tab
   (`button.f.tab`). Busca, lixeira, "Enviadas pelo app" e o salvamento para o login do Spotify valem igual para os dois;
   ao recriar um arquivo guardado, o tipo vem de `tipoDe(nome)`.
 - Origem: Google Drive (`drive.js`) ou cifras enviadas, guardadas no IndexedDB (store `up`): avulsas (pasta virtual
@@ -254,7 +254,7 @@ cur().meta()     // { title, artist } da música
    `api.updateSyncPoints`); o alphaTab ajusta o andamento entre as marcas. Sem marca, a tab anda no andamento
    escrito, começando junto com a música. Numa parte com repetição, a marca vale para a primeira vez.
 5. **Modo estudo**: igual ao das cifras (`zSet` aceita `S` ou `T`); os botões `#tabMid` e `#tabCtl` vão para o
-   menu flutuante e o `#zPlay` (o botão verde) toca a tab; o `#tabPlay` fica escondido no menu
+   menu flutuante e o `#zPlay` (o botão azul) toca a tab; o `#tabPlay` fica escondido no menu
    (`.zbar #tabMid #tabPlay`). Entra sozinho quando a tab começa a tocar.
 6. **Cifra e tab da mesma música** (`parDe` em `nomes.js`): se a árvore tem um PDF e uma tab com o mesmo nome,
    aparece "Ver a tab" (`#pdfPar`) na barra do PDF e "Ver a cifra" (`#tabPar`) na da tab (`parUi`, `abrirItem`).
@@ -570,6 +570,10 @@ O que o app precisa manter para cumprir as regras das APIs (conferidas em dezemb
   cima e nunca escondido enquanto toca.
 - **Spotify** ([regras](https://developer.spotify.com/policy)): marca e link de volta junto de nome e capa (`.spLogo`,
   `spAbrir`), capa sem corte nem nada por cima, nome de faixa não fica guardado, só as permissões que o app usa em `SCOPES`.
+- **Visual diferente do Spotify** (regra VI): o app usa a paleta azul do dono, nas variáveis do começo de `css/app.css`
+  (`--acc` destaque, `--acl` linhas e ícones sobre o fundo do tema, `--acp` por cima do papel, `--side…` painel do player),
+  e o ícone sai de `icones/gerar.mjs` com as mesmas cores. Os verdes do Spotify (`#1ed760`, `#1db954`) não entram; o
+  "afinada" do afinador é outro verde (`#14a44d`), porque lá o azul já quer dizer corda baixa.
 - **Risco aceito pelo dono do app (dezembro de 2026):** a cifra rola junto com o Spotify, embora a regra III.6 proíba
   sincronizar gravações com mídia visual.
 - Nome de música vindo do YouTube ou do Spotify nunca vai para o localStorage nem para a nuvem: no "Esquecer" ele aparece
