@@ -501,8 +501,8 @@ nunca entra no app.
 
 - **PDF**: o pdf.js 3.11.174 tem uma falha conhecida (CVE-2024-4367) em que um PDF malicioso roda código na página. O
   `openPdf()` passa `isEvalSupported: false`, que fecha a falha. Não tire enquanto a versão for menor que 4.2.67.
-- **Política de conteúdo (CSP)**: a `<meta>` no começo do `index.html` proíbe `eval` e script dentro da página
-  (`<script>` com código, `onclick=`, `onerror=`). Todo código fica em `js/`; scripts de fora só por `https:`.
+- **Política de conteúdo (CSP)**: a `<meta>` no começo do `index.html` proíbe script dentro da página
+  (`<script>` com código, `onclick=`, `onerror=`). O `eval` continua liberado porque a iFrame API do Spotify usa. Todo código fica em `js/`; scripts de fora só por `https:`.
 - **Hash (`integrity`)** nos scripts principais do pdf.js, alphaTab, Tesseract e Sentry: trocar a versão exige trocar o hash,
   senão o navegador recusa o arquivo. Os scripts do Spotify, YouTube e Google mudam sozinhos e não podem ter hash.
 - **Texto de fora no `innerHTML`** (nome de arquivo, título de música, erro) sempre passa por `esc()`.
