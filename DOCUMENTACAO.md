@@ -355,6 +355,7 @@ No celular, com o YouTube tocando, `yPrender()` (youtube.js) põe a classe `ytPr
 topo (deitado, no canto direito) e a cifra encolhe para não ficar por baixo dele. No modo estudo ele continua preso na pausa.
 Parado e fora do modo estudo, o vídeo do celular e do tablet em pé rola junto com a página, para não cobrir a busca.
 As barras `.pdfbar` quebram em mais de uma linha quando não cabem; `celular.spec.mjs` confere que nenhum botão fica fora da tela.
+No celular a ajuda (`#syncInfo`) mostra só 2 ou 3 linhas, para não cobrir as barras; em pé, o resto rola com o dedo.
 
 ### App instalável (PWA)
 

@@ -31,6 +31,9 @@ for (const [nome, viewport] of [['em pé', { width: 390, height: 844 }], ['peque
       await esperarCompassos(page);
       await audio.pausar(page);
       await expect(page.locator('#pdfbar')).toBeVisible();
+      /* a ajuda mais comprida do app não pode cobrir a barra, nem com letra mais larga (a fonte muda de aparelho para aparelho) */
+      await page.addStyleTag({ content: '*{letter-spacing:1px}' });
+      await expect(page.locator('#syncInfo')).toContainText('Confira a ordem em “Roteiro”');
       expect(await ruins(page, '#pdfbar')).toEqual([]);
       await page.locator('#memBtn').click();
       /* deitado a coluna rola; o que não pode é a janelinha sair pelos lados ou ficar cortada */

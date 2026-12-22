@@ -422,6 +422,8 @@ body.dragging iframe{pointer-events:none}
   .pdfbar:not(.tabbar) .fn,.pdfbar .sep{display:none}
   .pdfbar{justify-content:space-between}
   .tabbar{justify-content:flex-start}
+  /* a ajuda comprida cobria a barra num celular pequeno: mostra 3 linhas e o resto rola com o dedo */
+  #syncInfo{max-height:3.9em;overflow-y:auto}
 }
 /* celular deitado: as barras tomam quase toda a altura, então a coluna da cifra rola inteira e a ajuda ocupa no máximo 2 linhas */
 @media(max-height:500px){
