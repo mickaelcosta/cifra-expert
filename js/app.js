@@ -16,7 +16,7 @@ import { readRows, findStaves, orderText } from './partitura.js';
 import { gTok, gExp, gFolder, setGFolder, driveSrc, driveOpen, driveStart, iniciarDrive } from './drive.js';
 import { abrirTab, fecharTab, iniciarTab, T, tabTocando, tabPlayPause, tabZoom } from './tab.js';
 import { iniciarAfinador } from './afinador.js';
-import { iniciarNuvem, arquivoGuardado, arquivoApagado } from './nuvem.js';
+import { iniciarNuvem, logado, arquivosMudaram } from './nuvem.js';
 
 
 /* ---------- PDF ---------- */
@@ -119,7 +119,7 @@ async function avulso(f) {
   if (!await guardarNaArvore(f)) flash('Não deu para guardar a cifra no navegador; ela some da lista ao recarregar a página.');
 }
 $('pdfInput').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f && isCifra(f)) avulso(f); };
-$('dirInput').onchange = e => { driveSrc(null); treeDel(); buildTree([...e.target.files].map(f => ({ path: f.webkitRelativePath || f.name, file: f }))); e.target.value = ''; };
+$('dirInput').onchange = e => { const l = [...e.target.files].map(f => ({ path: f.webkitRelativePath || f.name, file: f })); e.target.value = ''; abrirPasta(l); };
 
 /* barra lateral */
 export let curPath = null;
@@ -133,9 +133,14 @@ $('sideBtn').onclick = () => side($('side').hidden);
 if (store.get('ce_side') === '1') side(true);
 
 export let treeItems = [];
-/* ---------- Cifras enviadas pelo app: ficam guardadas neste navegador (IndexedDB) ---------- */
+/* ---------- Cifras enviadas: ficam guardadas neste navegador (IndexedDB) ----------
+   A chave (`name` no store `up`) diz de onde a cifra veio: só o nome do arquivo = avulsa, vai para "Enviadas pelo
+   app"; caminho com barra ("Samba/G/Espelho.pdf") = veio numa pasta enviada. Nome de arquivo não pode ter barra,
+   então as duas não se confundem, e a mesma chave serve para a nuvem (nuvem.js).
+   Os MP3 da pasta ficam no mesmo store (upAudios), para o pareamento pelo nome continuar valendo ao recarregar. */
 const UP_DIR = 'Enviadas pelo app';
-let upItems = [];
+let upItems = [], upAudios = [];
+const pastaDe = chave => chave.includes('/') ? chave.split('/')[0] : '';
 const upDb = () => new Promise((ok, no) => {
   const r = indexedDB.open('cifra-expert', 2);
   r.onupgradeneeded = () => { for (const [n, k] of [['up', 'name'], ['tree', 'k']]) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: k }); };
@@ -144,18 +149,81 @@ const upDb = () => new Promise((ok, no) => {
 async function upAll() {
   try { const db = await upDb(); return await new Promise(ok => { const q = db.transaction('up').objectStore('up').getAll(); q.onsuccess = () => ok(q.result || []); q.onerror = () => ok([]); }); } catch { return []; }
 }
-async function upDel(name) {
-  try { const db = await upDb(); await new Promise((ok, no) => { const t = db.transaction('up', 'readwrite'); t.objectStore('up').delete(name); t.oncomplete = ok; t.onerror = () => no(t.error); }); return true; } catch { return false; }
+/* null = não existe. Falha de leitura vira erro, e não null: a nuvem apagaria da conta uma cifra que ainda está aqui */
+async function upGet(name) {
+  const db = await upDb();
+  return new Promise((ok, no) => { const q = db.transaction('up').objectStore('up').get(name); q.onsuccess = () => ok(q.result || null); q.onerror = () => no(q.error); });
 }
+/* grava ou apaga vários de uma vez: ou vai tudo, ou nada (sem espaço, a transação inteira é desfeita) */
+async function upTx(fn) {
+  try { const db = await upDb(); await new Promise((ok, no) => { const t = db.transaction('up', 'readwrite'); fn(t.objectStore('up')); t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error); }); return true; } catch { return false; }
+}
+const upDel = (...names) => upTx(o => { for (const n of names) o.delete(n); });
 /* at: quando a cifra foi enviada; a que vem da nuvem (nuvem.js) guarda o do aparelho que enviou */
-async function upSave(file, at = Date.now()) {
-  try { const db = await upDb(); await new Promise((ok, no) => { const t = db.transaction('up', 'readwrite'); t.objectStore('up').put({ name: file.name, blob: file, at }); t.oncomplete = ok; t.onerror = () => no(t.error); }); return true; } catch { return false; }
+const upSave = (file, at = Date.now(), chave = file.name) => upTx(o => o.put({ name: chave, blob: file, at }));
+async function mesmoArquivo(a, b) {
+  if (a.size !== b.size) return false;
+  const [x, y] = (await Promise.all([a.arrayBuffer(), b.arrayBuffer()])).map(v => new Uint8Array(v));
+  return x.every((v, i) => v === y[i]);
+}
+/* Pasta do aparelho (escolhida ou arrastada): aparece na hora e fica guardada, junto das que já estavam.
+   Reenviar a mesma pasta troca as cifras que mudaram e acrescenta as novas; as que saíram da pasta ficam, porque
+   sumir com cifra sem a pessoa pedir seria pior do que sobrar uma. */
+async function abrirPasta(lista) {
+  /* arquivos ocultos (ex.: "._Espelho.pdf", que o Mac cria em pendrives) não são cifras */
+  lista = lista.filter(i => !i.file.name.startsWith('.') && (isCifra(i.file) || isAudio(i.file)));
+  const cifras = lista.filter(i => isCifra(i.file)), audios = lista.filter(i => isAudio(i.file));
+  driveSrc(null); treeDel();
+  if (!cifras.length) { buildTree(lista); flash('Nenhuma cifra nem tab nessa pasta.'); return; }
+  const chaves = new Set(lista.map(i => i.path)), pasta = pastaDe(cifras[0].path);
+  const outros = l => l.filter(u => !chaves.has(u.name));
+  const novos = l => l.map(i => ({ name: i.path, file: i.file }));
+  upItems = outros(upItems).concat(novos(cifras)); upAudios = outros(upAudios).concat(novos(audios));
+  /* reenviar a pasta traz de volta o que tinha sido oculto nela quando as pastas ainda não eram guardadas */
+  const oc = ocultas(), ocFica = oc.filter(p => !chaves.has(p));
+  if (ocFica.length < oc.length) setOcultas(ocFica);
+  pastaNova = pasta;
+  buildTree([]);
+  /* a cifra igual à que já está guardada mantém a data: assim ela não sobe de novo para a nuvem */
+  const velhas = new Map((await upAll()).map(r => [r.name, r])), mudou = [];
+  let salvou = true;
+  try {
+    for (const i of cifras) { const v = velhas.get(i.path); if (!v || !await mesmoArquivo(v.blob, i.file)) mudou.push(i); }
+  } catch { salvou = false; /* o arquivo sumiu ou não deu para ler */ }
+  const at = Date.now(), gravar = l => upTx(o => { for (const i of l) o.put({ name: i.path, blob: i.file, at }); });
+  if (!salvou || !await gravar(mudou)) {
+    /* sem espaço: a pasta fica aberta só até recarregar, como uma pasta comum */
+    upItems = outros(upItems); upAudios = outros(upAudios);
+    buildTree(lista);
+    flash('Não deu para guardar a pasta neste navegador (falta espaço?). Ela some da lista ao recarregar a página.');
+    return;
+  }
+  /* os áudios vão à parte: são grandes, e a falta de espaço para eles não pode impedir de guardar as cifras */
+  const comAudio = !audios.length || await gravar(audios);
+  arquivosMudaram(mudou.map(i => i.path));
+  flash((pasta ? 'Pasta “' + pasta + '” guardada' : 'Cifras guardadas') + (logado() ? ' aqui e indo para a sua conta.' : ' neste navegador.') + (comAudio ? '' : ' Os áudios dela não couberam.'));
+}
+/* tira cifras enviadas de vez: da lista, do navegador e da conta */
+async function apagarEnviadas(chaves) {
+  const fora = new Set(chaves);
+  upItems = upItems.filter(u => !fora.has(u.name));
+  treeItems = treeItems.filter(i => !(i.up && fora.has(i.chave)));
+  await upDel(...chaves);
+  arquivosMudaram(chaves);
+  limparAudios();
+}
+/* pasta que ficou sem nenhuma cifra: os MP3 dela saem também (não aparecem na árvore, só ocupariam espaço) */
+function limparAudios() {
+  const vivas = new Set(upItems.map(u => pastaDe(u.name))), fora = upAudios.filter(a => !vivas.has(pastaDe(a.name)));
+  if (!fora.length) return;
+  upAudios = upAudios.filter(a => !fora.includes(a));
+  upDel(...fora.map(a => a.name));
 }
 /* ---------- A árvore de cifras sobrevive ao recarregar a página ----------
    O login do Spotify troca de página (vai ao spotify.com e volta), e isso apagava a árvore da memória.
    Pasta do Google Drive: a lista (nomes e ids, sem os PDFs) fica guardada e volta sempre.
-   Pasta do aparelho: o navegador não deixa reabrir a pasta sozinho, então os PDFs são guardados
-   só na hora de sair para o login e voltam uma vez, logo depois. */
+   Pasta do aparelho: já fica guardada no store `up`. Só a que não coube lá é guardada aqui, na hora de sair
+   para o login, e volta uma vez, logo depois. */
 const TREE_JUMP_MS = 15 * 60e3;
 async function treeDb(mode, fn) {
   try { const db = await upDb(); return await new Promise(ok => { const t = db.transaction('tree', mode); const q = fn(t.objectStore('tree')); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => ok(null); }); } catch { return null; }
@@ -166,12 +234,13 @@ export function treeSave(jump) {
   const drive = !$('driveSrc').hidden && !!gFolder;
   /* as ocultas também são guardadas, para "Mostrar" trazê-las de volta depois do login */
   const todas = treeItems.concat(hidItems);
-  if (!todas.some(i => !i.up)) return drive ? Promise.resolve() : treeDel();
+  /* só cifras enviadas: não há lista para guardar, mas na troca de página a cifra aberta precisa voltar */
+  if (!todas.some(i => !i.up) && !(jump && curPath)) return drive ? Promise.resolve() : treeDel();
   const items = todas.filter(i => !i.up).map(i => ({
     path: i.path, name: i.file.name, drive: i.drive,
     blob: i.file instanceof Blob && (!drive || jump && i.path === curPath) ? i.file : undefined
   }));
-  const audio = drive ? [] : [...audioByName.values()];
+  const audio = drive ? [] : audiosBase;
   return treeDb('readwrite', o => o.put({ k: 'cur', src: drive ? 'drive' : 'local', folder: drive ? gFolder : null, at: Date.now(), jump: !!jump, curPath: jump ? curPath : null, side: !$('side').hidden, items, audio }));
 }
 /* antes de sair da página: guarda, mas sem segurar o login mais de 5 s */
@@ -198,7 +267,12 @@ async function treeRestore() {
   return true;
 }
 upAll().then(list => {
-  upItems = list.map(r => ({ name: r.name, file: new File([r.blob], r.name, { type: tipoDe(r.name) }) }));
+  /* o que entrou enquanto o banco era lido (pasta enviada, cifra da nuvem) é mais novo e fica */
+  const ja = new Set(upItems.concat(upAudios).map(u => u.name));
+  const lidos = list.filter(r => !ja.has(r.name)).map(r => { const n = r.name.split('/').pop(); return { name: r.name, file: new File([r.blob], n, { type: tipoDe(n) || r.blob.type }) }; });
+  upItems = lidos.filter(u => isCifra(u.file)).concat(upItems);
+  upAudios = lidos.filter(u => !isCifra(u.file)).concat(upAudios);
+  if (treeItems.length) { juntarEnviadas(); contagem(); renderTree(true); }
   return treeRestore();
 }).then(restored => {
   if (!restored && upItems.length && !treeItems.length) buildTreeQuiet();
@@ -208,23 +282,35 @@ function buildTreeQuiet() {
   buildTree([]); if (keep) side(false);
 }
 export function buildTree(items) {
-  audioByName = new Map(items.filter(i => i.file instanceof Blob && isAudio(i.file)).map(i => [stem(i.file.name), i.file]));
+  audiosBase = items.filter(i => i.file instanceof Blob && isAudio(i.file)).map(i => i.file);
   items = items.filter(i => isCifra(i.file));
   const oc = new Set(ocultas());
   hidItems = items.filter(i => oc.has(i.path));
   items = items.filter(i => !oc.has(i.path));
-  const root = items[0]?.path.split('/')[0] || 'Cifras';
-  /* cifras enviadas pelo app (guardadas no navegador) entram em toda pasta aberta */
-  for (const u of upItems) items.push({ path: root + '/' + UP_DIR + '/' + u.name, file: u.file, up: true });
-  treeItems = items;
+  treeItems = items.concat(treeItems.filter(i => i.up));
+  juntarEnviadas();
   if (aItems.length) setTimeout(aRender);
   contagem();
   $('treeFilter').value = '';
   renderTree();
   side(true);
 }
+/* Refaz a parte das enviadas em treeItems a partir de upItems: elas entram junto de qualquer pasta do Drive aberta,
+   as avulsas em "Enviadas pelo app" e as pastas com o nome delas. Reaproveita o objeto de cada cifra (o diálogo de
+   excluir e a lista de áudios guardam referência a ele) e corrige o curPath quando a raiz muda. */
+let audiosBase = [], pastaNova = '';
+function juntarEnviadas() {
+  const base = treeItems.filter(i => !i.up), velhas = new Map(treeItems.filter(i => i.up).map(i => [i.chave, i]));
+  const aberta = treeItems.find(i => i.up && i.path === curPath);
+  const root = (base[0] || hidItems[0])?.path.split('/')[0] || 'Cifras';
+  treeItems = base.concat(upItems.map(u => Object.assign(velhas.get(u.name) || { up: true, chave: u.name }, { path: root + '/' + (pastaDe(u.name) ? '' : UP_DIR + '/') + u.name, file: u.file })));
+  if (aberta) curPath = aberta.path;
+  audioByName = new Map(upAudios.map(a => a.file).concat(audiosBase).map(f => [stem(f.name), f]));
+}
 const treeWords = () => fold($('treeFilter').value).split(' ').filter(Boolean);
-export function renderTree() {
+/* manter: a lista mudou sozinha (nuvem) ou por excluir; as pastas que estavam abertas continuam abertas */
+export function renderTree(manter) {
+  const abertas = new Set(manter === true ? [...$('tree').querySelectorAll('details[open]')].map(d => d.dataset.p) : []);
   const words = treeWords(), f = words.length > 0;
   const list = treeItems.filter(i => !f || (k => words.every(w => k.includes(w.length > 2 ? w : ' ' + w)))(' ' + fold(semExt(i.path.split('/').slice(1).join('/')) || i.file.name) + ' '));
   $('treeFilterX').hidden = !$('treeFilter').value;
@@ -239,13 +325,19 @@ export function renderTree() {
   }
   /* a pasta da cifra aberta já vem aberta, para ela aparecer marcada (ex.: a que acabou de ser solta na tela) */
   const aberta = curPath ? curPath.split('/').slice(1, -1) : [];
-  const html = (n, nivel = 0, noCaminho = true) => '<ul>' +
-    Object.keys(n.d).sort(byName).map(k => { const c = noCaminho && aberta[nivel] === k; return `<li><details${f || c ? ' open' : ''}><summary>${hiName(k, words)}</summary>${html(n.d[k], nivel + 1, c)}</details></li>`; }).join('') +
+  /* pasta enviada: tem lixeira, e já vem aberta se é a única da lista ou se acabou de chegar */
+  const pastas = new Set(upItems.map(u => pastaDe(u.name)).filter(Boolean)), so = pastas.size === 1 && !treeItems.some(i => !i.up);
+  const html = (n, nivel = 0, noCaminho = true, pai = '') => '<ul>' +
+    Object.keys(n.d).sort(byName).map(k => {
+      const c = noCaminho && aberta[nivel] === k, p = pai + '/' + k, env = !nivel && pastas.has(k);
+      const abre = f || c || abertas.has(p) || env && !manter && (so || k === pastaNova);
+      return `<li><details data-p="${esc(p)}"${abre ? ' open' : ''}><summary>${hiName(k, words)}${env ? `<button class="fx" data-pasta="${esc(k)}" aria-label="Excluir a pasta ${esc(k)}" title="Excluir a pasta">${LIXO}</button>` : ''}</summary>${html(n.d[k], nivel + 1, c, p)}</details></li>`;
+    }).join('') +
     n.f.sort((a, b) => byName(a.name, b.name)).map(x => { const i = treeItems.indexOf(x.it), nm = esc(semExt(x.name)), tb = isTab(x.it.file); return `<li class="fi"><button class="f${tb ? ' tab' : ''}${x.it.path === curPath ? ' on' : ''}" data-i="${i}" title="${esc(x.name)}">${tb ? ICO_TAB : ICO_PDF}${hiName(semExt(x.name), words)}</button><button class="fx" data-i="${i}" aria-label="Excluir ${nm}" title="Excluir da lista">${LIXO}</button></li>`; }).join('') +
     '</ul>';
   $('tree').innerHTML = list.length ? html(root) : '<p class="empty">' + (treeItems.length ? `Nenhuma cifra com “${esc($('treeFilter').value.trim())}”.` : 'Nenhuma cifra nem tab nessa pasta.') + '</p>';
 }
-$('treeFilter').oninput = renderTree;
+$('treeFilter').oninput = () => renderTree();
 const treeClear = () => { $('treeFilter').value = ''; renderTree(); };
 $('treeFilterX').onclick = () => { treeClear(); $('treeFilter').focus(); };
 const treeBtns = () => [...$('tree').querySelectorAll('button.f')].filter(b => b.offsetParent);
@@ -265,8 +357,9 @@ $('tree').addEventListener('keydown', e => {
 /* ---------- Excluir cifra da árvore ----------
    Lixeira na linha (no computador aparece ao passar o mouse; no celular/tablet fica sempre à vista,
    porque lá não existe clique direito), clique direito ou tecla Delete. Sempre pergunta antes.
-   Cifra "Enviadas pelo app": é apagada do navegador de verdade. Cifra da pasta do aparelho ou do
-   Google Drive: o app não pode apagar o arquivo, então ela só fica oculta (lembrado em `ce_ocultas`,
+   Cifra enviada (avulsa ou de uma pasta) é apagada do navegador e da conta de verdade; a pasta enviada inteira também
+   pode ser (lixeira na linha da pasta). O arquivo original no aparelho não é tocado. Cifra do Google Drive:
+   o app não pode apagar o arquivo, então ela só fica oculta (lembrado em `ce_ocultas`,
    pelo caminho) e o botão "Mostrar" embaixo da busca traz de volta. */
 /* ícones da árvore: folha de cifra (PDF) e tablatura (Guitar Pro, MusicXML), para saber qual é qual */
 const ICO_PDF = '<svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H6zm7 1.5V8h4.5zM8.5 12v1.5h8V12zm0 3.5V17h8v-1.5zm0 3.5v1.5h5V19z"/></svg>';
@@ -290,36 +383,60 @@ $('treeHid').querySelector('button').onclick = () => {
   contagem(); renderTree();
   if (aItems.length) aRender();
 };
+/* delIt = o que o diálogo vai excluir: uma cifra da árvore ou { pasta: nome } */
 let delIt = null;
+const ONDE = () => logado() ? 'deste aparelho e da sua conta (some dos outros aparelhos também)' : 'deste aparelho';
+function excluirPastaPedir(pasta) {
+  const n = upItems.filter(u => pastaDe(u.name) === pasta).length, d = $('delConfirm');
+  delIt = { pasta };
+  $('delConfirmT').textContent = 'Excluir esta pasta?';
+  $('delName').textContent = pasta;
+  $('delWhat').textContent = (n === 1 ? '1 cifra sai' : n + ' cifras saem') + ' da lista e ' + (n === 1 ? 'é apagada ' : 'são apagadas ') + ONDE() + '. Os arquivos originais, na sua pasta, continuam lá. O que o app guardou delas (músicas, marcas, Roteiros) volta se você enviar a pasta de novo.';
+  $('delMemBox').hidden = true; $('delMem').checked = false;
+  $('delOk').textContent = 'Excluir';
+  d.returnValue = ''; d.showModal();
+}
 function excluirPedir(it) {
   if (!it) return;
   delIt = it;
+  $('delConfirmT').textContent = 'Excluir esta cifra?';
   const d = $('delConfirm'), name = it.file.name, mem = resumo(name);
   /* outra cifra com o mesmo nome usa a mesma memória: aí não vem marcado para não apagar a dela */
   const outra = treeItems.concat(hidItems).some(i => i !== it && i.file.name === name);
   $('delName').textContent = semExt(name);
-  $('delWhat').textContent = it.up ? 'Ela sai da lista e é apagada deste aparelho. Não dá para desfazer.'
+  $('delWhat').textContent = it.up ? 'Ela sai da lista e é apagada ' + ONDE() + '.' + (pastaDe(it.chave) ? ' O arquivo original, na sua pasta, continua lá.' : ' Não dá para desfazer.')
     : 'Ela some da lista. O arquivo continua ' + (it.drive ? 'no seu Google Drive' : 'na sua pasta') + '; para trazer de volta, toque em “Mostrar” embaixo da busca.';
   $('delMemBox').hidden = !mem.length;
-  $('delMem').checked = mem.length > 0 && it.up && !outra;
+  /* cifra de uma pasta enviada: o arquivo continua na pasta da pessoa e pode voltar, então a memória fica */
+  $('delMem').checked = mem.length > 0 && it.up && !pastaDe(it.chave) && !outra;
   $('delMemList').innerHTML = mem.map(x => '<li>' + esc(x) + '</li>').join('');
   $('delOk').textContent = it.up ? 'Excluir' : 'Tirar da lista';
   d.returnValue = ''; d.showModal();
 }
 $('delConfirm').addEventListener('close', async () => {
   const it = delIt; delIt = null;
-  if ($('delConfirm').returnValue !== 'ok' || !it || !treeItems.includes(it)) return;
+  if ($('delConfirm').returnValue !== 'ok' || !it) return;
+  if (it.pasta) {
+    const aberta = treeItems.find(i => i.path === curPath);
+    await apagarEnviadas(upItems.filter(u => pastaDe(u.name) === it.pasta).map(u => u.name));
+    if (aberta?.up && pastaDe(aberta.chave) === it.pasta) { curPath = null; fecharCifra(); }
+    contagem(); renderTree(true);
+    if (aItems.length) aRender();
+    flash('Pasta excluída.');
+    return;
+  }
+  if (!treeItems.includes(it)) return;
   const name = it.file.name;
   if ($('delMem').checked && !$('delMemBox').hidden) {
     esquecer(name);
     if (S?.name === name) { loopReset(); musKey = ''; }
   }
   treeItems = treeItems.filter(i => i !== it);
-  if (it.up) { upItems = upItems.filter(u => u.name !== name); await upDel(name); arquivoApagado(name); }
+  if (it.up) await apagarEnviadas([it.chave]);
   else { hidItems.push(it); setOcultas(ocultas().concat(it.path)); treeSave(); }
   /* a cifra excluída que estava aberta fecha: a tela volta para "Solte aqui o PDF da cifra" */
   if (curPath === it.path) { curPath = null; fecharCifra(); }
-  contagem(); renderTree();
+  contagem(); renderTree(true);
   if (aItems.length) aRender();
   flash(it.up ? 'Cifra excluída.' : 'Cifra tirada da lista.');
 });
@@ -362,42 +479,42 @@ $('tree').addEventListener('contextmenu', e => {
    Devolve false se o navegador não deixou guardar (ela fica na árvore só até recarregar). */
 export async function guardarNaArvore(file) {
   const saved = await upSave(file);
-  if (saved) arquivoGuardado(file.name);
+  if (saved) arquivosMudaram([file.name]);
   upItems = upItems.filter(u => u.name !== file.name).concat({ name: file.name, file });
-  const root = treeItems[0]?.path.split('/')[0] || 'Cifras';
-  treeItems = treeItems.filter(i => !(i.up && i.file.name === file.name));
-  const it = { path: root + '/' + UP_DIR + '/' + file.name, file, up: true };
-  treeItems.push(it);
+  juntarEnviadas();
   contagem();
   side(true);
-  curPath = it.path; $('treeFilter').value = ''; renderTree();
+  curPath = treeItems.find(i => i.up && i.chave === file.name).path; $('treeFilter').value = ''; renderTree();
   if (aItems.length) aRender();
   return saved;
 }
 /* cifra enviada em outro aparelho que chegou pela nuvem (nuvem.js): entra na árvore sem abrir nem mudar a seleção */
-function upChegou(file) {
-  upItems = upItems.filter(u => u.name !== file.name).concat({ name: file.name, file });
-  const velha = treeItems.find(i => i.up && i.file.name === file.name);
-  if (velha) { velha.file = file; return; }
-  if (!treeItems.length && !hidItems.length) { buildTreeQuiet(); return; }
-  const root = treeItems[0]?.path.split('/')[0] || 'Cifras';
-  treeItems.push({ path: root + '/' + UP_DIR + '/' + file.name, file, up: true });
-  contagem(); renderTree();
-  if (aItems.length) aRender();
+function upChegou(file, chave) {
+  upItems = upItems.filter(u => u.name !== chave).concat({ name: chave, file });
+  redesenhar();
 }
 /* cifra enviada apagada em outro aparelho: some daqui também (se estiver aberta, fecha) */
-function upSumiu(name) {
-  upItems = upItems.filter(u => u.name !== name);
-  const it = treeItems.find(i => i.up && i.file.name === name);
-  if (!it) return;
-  treeItems = treeItems.filter(i => i !== it);
-  if (curPath === it.path) { curPath = null; fecharCifra(); }
-  contagem(); renderTree();
-  if (aItems.length) aRender();
+function upSumiu(chave) {
+  upItems = upItems.filter(u => u.name !== chave);
+  const it = treeItems.find(i => i.up && i.chave === chave);
+  if (it && curPath === it.path) { curPath = null; fecharCifra(); }
+  limparAudios();
+  redesenhar();
+}
+/* uma pasta chega da nuvem cifra por cifra: a lista é redesenhada no máximo a cada 300 ms */
+let tRedes = 0;
+function redesenhar() {
+  tRedes ||= setTimeout(() => {
+    tRedes = 0;
+    if (!treeItems.length && !hidItems.length) { buildTreeQuiet(); return; }
+    juntarEnviadas(); contagem(); renderTree(true);
+    if (aItems.length) aRender();
+  }, 300);
 }
 $('tree').onclick = e => {
   const x = e.target.closest('button.fx');
-  if (x) { excluirPedir(treeItems[+x.dataset.i]); return; }
+  /* a lixeira da pasta fica dentro do <summary>: sem o preventDefault, o clique também abriria/fecharia a pasta */
+  if (x) { e.preventDefault(); if (x.dataset.pasta) excluirPastaPedir(x.dataset.pasta); else excluirPedir(treeItems[+x.dataset.i]); return; }
   const b = e.target.closest('button.f');
   if (!b) return;
   abrirItem(treeItems[+b.dataset.i]);
@@ -436,7 +553,7 @@ document.addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop')?.c
 document.addEventListener('drop', async e => {
   e.preventDefault(); $('drop')?.classList.remove('on');
   const entry = e.dataTransfer.items?.[0]?.webkitGetAsEntry?.();
-  if (entry?.isDirectory) { const out = []; await walk(entry, out); driveSrc(null); treeDel(); buildTree(out); }
+  if (entry?.isDirectory) { const out = []; await walk(entry, out); abrirPasta(out); }
   else {
     const f = e.dataTransfer.files[0];
     if (f && isAudio(f)) loadAudio(f);
@@ -1579,7 +1696,9 @@ $('wDir').onclick = () => { welcomeClose(); $('dirInput').click(); };
 $('wDrive').onclick = () => { welcomeClose(); driveStart(); };
 
 /* conta e nuvem (nuvem.js): aqui no fim porque ela pode avisar algo (flash) logo ao abrir */
-iniciarNuvem({ upAll, upSave, upDel, tipoDe, flash, avisarErro, aoChegar: upChegou, aoSumir: upSumiu, antesDeSair: treeSaveJump });
+/* os MP3 das pastas ficam só no aparelho: a nuvem nem fica sabendo deles */
+const upCifras = async () => (await upAll()).filter(r => isCifra({ name: r.name }));
+iniciarNuvem({ upAll: upCifras, upGet, upSave, upDel, tipoDe, flash, avisarErro, aoChegar: upChegou, aoSumir: upSumiu, antesDeSair: treeSaveJump });
 
 /* ---------- Início: volta do login do Spotify, aba inicial e boas-vindas ----------
    O login do Spotify troca de página e volta com ?code=… (ou ?error=…) na URL. */

@@ -1,5 +1,5 @@
-// Conta e nuvem (Supabase): quem entra tem a memória das cifras, as preferências e as cifras "Enviadas pelo app"
-// guardadas na conta, e vê tudo igual em outro aparelho. Sem entrar, o app funciona como sempre, só neste navegador.
+// Conta e nuvem (Supabase): quem entra tem a memória das cifras, as preferências e as cifras enviadas
+// (avulsas e pastas) guardadas na conta, e vê tudo igual em outro aparelho. Sem entrar, o app funciona como sempre, só neste navegador.
 // Fala direto com a API do Supabase (Auth, banco pelo PostgREST e Storage) com fetch, sem biblioteca: o app não tem build.
 // O banco e as regras de acesso estão em supabase/esquema.sql.
 import { $, store, esc, observarStore } from './util.js';
@@ -19,7 +19,7 @@ export function config(st = store) {
 const POR_CIFRA = ['ce_cifra:', 'ce_marks:', 'ce_score:', 'ce_lscore:', 'ce_bpm:', 'ce_sig:'];
 const PREFS = ['ce_ocultas', 'ce_afin', 'ce_premium', 'ce_zoom2', 'ce_rate', 'ce_scroll'];
 export const vaiParaNuvem = k => PREFS.includes(k) || POR_CIFRA.some(p => k.startsWith(p) && k.length > p.length);
-/* cifras enviadas pelo app ficam na tabela como `up:<nome>` → { h: nome do arquivo no Storage, at, tam } */
+/* cifras enviadas ficam na tabela como `up:<nome>` (avulsa) ou `up:<Pasta/Sub/nome>` (veio numa pasta) → { h: nome do arquivo no Storage, at, tam } */
 const UP = 'up:';
 /* limite de arquivo do plano grátis do Supabase */
 const MAX_ARQ = 50 * 1024 * 1024;
@@ -27,7 +27,7 @@ const MAX_ARQ = 50 * 1024 * 1024;
 /* fila: chaves mudadas aqui e ainda não guardadas na nuvem. Fica no localStorage para não se perder ao fechar */
 export const fila = {
   ler: (st = store) => { try { const a = JSON.parse(st.get('ce_nuvem_fila') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } },
-  por: (k, st = store) => { const a = fila.ler(st); if (!a.includes(k)) st.set('ce_nuvem_fila', JSON.stringify(a.concat(k))); },
+  por: (k, st = store) => { const a = fila.ler(st), n = [k].flat().filter(x => !a.includes(x)); if (n.length) st.set('ce_nuvem_fila', JSON.stringify(a.concat(n))); },
   tirar: (ks, st = store) => { const a = fila.ler(st).filter(k => !ks.includes(k)); st.set('ce_nuvem_fila', a.length ? JSON.stringify(a) : null); }
 };
 
@@ -45,7 +45,7 @@ export function aplicarLinhas(linhas, pendentes, ler) {
 /* ---------- Sessão ----------
    ce_conta = { a: access token, r: refresh token, x: expira em (ms), email, id }. ce_nuvem_uid diz de qual conta são o
    cursor (ce_nuvem_at), o mapa dos arquivos na nuvem (ce_nuvem_up) e a fila: outra conta neste aparelho começa do zero. */
-let cfg = null, deps = null, ocupado = null, tPush = 0, aplicando = false, estado = '';
+let cfg = null, deps = null, ocupado = null, tPush = 0, aplicando = false, estado = '', prog = null, renovando = null;
 const conta = () => { try { return JSON.parse(store.get('ce_conta') || 'null'); } catch { return null; } };
 export const logado = () => !!conta()?.r;
 
@@ -53,6 +53,10 @@ async function token() {
   const c = conta();
   if (!c?.r) return null;
   if (c.x > Date.now() + 60e3) return c.a;
+  /* vários arquivos sobem ao mesmo tempo: uma renovação só, porque o refresh token vale uma vez */
+  return renovando ||= renovar(c).finally(() => { renovando = null; });
+}
+async function renovar(c) {
   const r = await fetch(cfg.url + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: cfg.key, 'content-type': 'application/json' }, body: JSON.stringify({ refresh_token: c.r }) });
   /* refresh recusado (sessão apagada ou expirada no Supabase): sai da conta, mas sem apagar nada do aparelho */
   if (r.status === 400 || r.status === 401) { sair(true); deps.flash('Sua sessão na nuvem terminou. Entre de novo para continuar guardando.'); return null; }
@@ -69,8 +73,23 @@ async function req(caminho, op = {}) {
   const a = await token();
   if (!a) throw new Error('sem sessão');
   const r = await fetch(cfg.url + caminho, { ...op, headers: { apikey: cfg.key, authorization: 'Bearer ' + a, ...op.headers } });
-  if (!r.ok) throw new Error(caminho.split('?')[0] + ' ' + r.status);
+  if (!r.ok) throw Object.assign(new Error(caminho.split('?')[0].replace(/(\/cifras)\/.*/, '$1') + ' ' + r.status), { status: r.status });
   return r;
+}
+/* Quatro de cada vez: uma pasta tem centenas de cifras. Arquivo recusado (erro 4xx) não segura os outros; sem
+   internet, servidor fora ou limite de pedidos (429) param tudo. O primeiro erro é devolvido no fim. */
+async function emParalelo(lista, fn, rotulo) {
+  let i = 0, parar = false, erro = null;
+  prog = { rotulo, feitos: 0, total: lista.length };
+  await Promise.all(Array.from({ length: Math.min(4, lista.length) }, async () => {
+    while (i < lista.length && !parar) {
+      const x = lista[i++];
+      try { await fn(x); } catch (e) { erro ||= e; if (!(e.status >= 400 && e.status < 500) || e.status === 429) parar = true; }
+      prog.feitos++; ui();
+    }
+  }));
+  prog = null;
+  return erro;
 }
 
 /* Volta do login (Google ou link do e-mail): o Supabase devolve a sessão no fim do endereço (#access_token=…).
@@ -134,7 +153,8 @@ function sair(semAviso) {
 /* ---------- Sincronizar ----------
    1. puxa da tabela o que mudou desde o cursor (tudo, na primeira vez desta conta neste aparelho);
    2. na primeira vez, põe na fila o que só existe aqui (migração do que já estava guardado no navegador);
-   3. baixa/apaga as cifras enviadas que mudaram em outro aparelho e sobe as daqui que a nuvem não tem;
+   3. baixa/apaga as cifras enviadas que mudaram em outro aparelho e sobe as daqui que a nuvem não tem. Só então o
+      cursor avança: se parar no meio (app fechado, sem internet), o que faltou é puxado de novo na próxima vez;
    4. sobe a fila. */
 export function sincronizar() {
   if (!cfg || !logado() || !navigator.onLine) { ui(); return Promise.resolve(); }
@@ -142,17 +162,21 @@ export function sincronizar() {
     estado = 'indo'; ui();
     try {
       const c = conta(), primeira = store.get('ce_nuvem_uid') !== c.id;
-      if (primeira) { for (const k of ['ce_nuvem_at', 'ce_nuvem_up']) store.set(k, null); store.set('ce_nuvem_uid', c.id); }
-      const linhas = await puxar();
+      if (primeira) { for (const k of ['ce_nuvem_at', 'ce_nuvem_up']) store.set(k, null); }
+      const { linhas, ate } = await puxar();
       const escrever = aplicarLinhas(linhas, fila.ler(), k => store.get(k));
       aplicando = true;
       try { for (const [k, v] of escrever) store.set(k, v); } finally { aplicando = false; }
       if (primeira) {
         const naNuvem = new Set(linhas.map(l => l.chave));
         for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (vaiParaNuvem(k) && !naNuvem.has(k)) fila.por(k); }
+        /* só depois da migração: se ela parar antes, começa de novo na próxima vez */
+        store.set('ce_nuvem_uid', c.id);
       }
-      await arquivos(linhas.filter(l => l.chave.startsWith(UP)));
-      await subir();
+      const e1 = await arquivos(linhas.filter(l => l.chave.startsWith(UP)));
+      if (ate) store.set('ce_nuvem_at', ate);
+      const erro = await subir() || e1;
+      if (erro) throw erro;
       estado = 'ok'; store.set('ce_nuvem_quando', String(Date.now()));
       if (primeira) deps.flash('Pronto: suas cifras e o que o app lembra delas estão guardados na nuvem.');
     } catch (e) {
@@ -160,7 +184,7 @@ export function sincronizar() {
       estado = navigator.onLine ? 'erro' : '';
       /* a mensagem só tem o caminho da API e o status (ex.: "/rest/v1/dados 500"), nada de nome de cifra */
       if (navigator.onLine) deps.avisarErro?.('nuvem-sincronizar', e);
-    } finally { ocupado = null; ui(); }
+    } finally { ocupado = null; prog = null; ui(); }
   })();
 }
 async function puxar() {
@@ -173,8 +197,7 @@ async function puxar() {
     out.push(...pg);
     if (pg.length < 1000) break;
   }
-  if (out.length) store.set('ce_nuvem_at', out[out.length - 1].atualizado);
-  return out;
+  return { linhas: out, ate: out.at(-1)?.atualizado };
 }
 const mapaUp = () => { try { return JSON.parse(store.get('ce_nuvem_up') || '{}') || {}; } catch { return {}; } };
 const setMapaUp = m => store.set('ce_nuvem_up', JSON.stringify(m));
@@ -186,6 +209,7 @@ async function hashNome(nome) {
 async function arquivos(linhas) {
   const mapa = mapaUp(), pend = fila.ler(), uid = conta().id;
   const locais = new Map((await deps.upAll()).map(r => [r.name, r]));
+  const baixar = [];
   for (const { chave, valor } of linhas) {
     const nome = chave.slice(UP.length);
     if (pend.includes(chave)) continue;
@@ -198,18 +222,31 @@ async function arquivos(linhas) {
     mapa[nome] = v.at;
     const l = locais.get(nome);
     if (l && l.at >= v.at) continue;
-    const r = await req('/storage/v1/object/authenticated/cifras/' + uid + '/' + v.h);
-    const f = new File([await r.blob()], nome, { type: deps.tipoDe(nome) });
-    await deps.upSave(f, v.at);
-    locais.set(nome, { name: nome, blob: f, at: v.at });
-    deps.aoChegar(f);
+    baixar.push({ nome, v });
   }
+  const erro = await emParalelo(baixar, async ({ nome, v }) => {
+    const r = await req('/storage/v1/object/authenticated/cifras/' + uid + '/' + v.h).catch(e => {
+      /* a linha existe, mas o arquivo não (o Storage responde 400 ou 404): pula, senão o app tentaria para sempre */
+      if (e.status === 400 || e.status === 404) return null;
+      throw e;
+    });
+    if (!r) return;
+    const arq = nome.split('/').pop(), f = new File([await r.blob()], arq, { type: deps.tipoDe(arq) });
+    /* excluída aqui enquanto baixava: não volta */
+    if (fila.ler().includes(UP + nome)) return;
+    if (!await deps.upSave(f, v.at, nome) && !semEspaco) { semEspaco = true; deps.flash('Este aparelho está sem espaço para guardar todas as cifras da sua conta.'); }
+    locais.set(nome, { name: nome, blob: f, at: v.at });
+    deps.aoChegar(f, nome);
+  }, 'Baixando');
+  if (erro) throw erro;
   setMapaUp(mapa);
   /* sobem as daqui que a nuvem não tem (ou tem mais velhas) */
-  for (const [nome, l] of locais) if (!(mapa[nome] >= l.at) && !pend.includes(UP + nome)) await enviar(nome, l.blob, l.at);
+  return emParalelo([...locais].filter(([nome, l]) => !(mapa[nome] >= l.at) && !pend.includes(UP + nome)), ([nome, l]) => enviar(nome, l.blob, l.at), 'Guardando');
 }
+let semEspaco = false;
+const grandes = new Set(); /* já avisadas: a sincronização passa por elas de novo a cada minuto */
 async function enviar(nome, blob, at) {
-  if (blob.size > MAX_ARQ) { deps.flash('“' + nome + '” passa de 50 MB e não foi para a nuvem.'); return; }
+  if (blob.size > MAX_ARQ) { if (!grandes.has(nome)) deps.flash('“' + nome + '” passa de 50 MB e não foi para a nuvem.'); grandes.add(nome); return; }
   const h = await hashNome(nome), uid = conta().id;
   await req('/storage/v1/object/cifras/' + uid + '/' + h, { method: 'POST', headers: { 'x-upsert': 'true', 'content-type': blob.type || 'application/octet-stream' }, body: blob });
   await linhas([{ chave: UP + nome, valor: JSON.stringify({ h, at, tam: blob.size }) }]);
@@ -220,28 +257,32 @@ const linhas = ls => req('/rest/v1/dados', {
   body: JSON.stringify(ls.map(l => ({ user_id: conta().id, ...l })))
 });
 async function subir() {
-  const ks = fila.ler();
-  if (!ks.length) return;
-  const uid = conta().id;
-  /* arquivo apagado aqui: some do Storage e fica a linha `up:<nome>` vazia, que apaga nos outros aparelhos */
-  for (const k of ks.filter(k => k.startsWith(UP))) {
-    const nome = k.slice(UP.length), l = (await deps.upAll()).find(r => r.name === nome);
-    if (l) { await enviar(nome, l.blob, l.at); continue; }
-    const v = mapaUp();
-    await req('/storage/v1/object/cifras/' + uid + '/' + await hashNome(nome), { method: 'DELETE' }).catch(() => {});
-    await linhas([{ chave: k, valor: null }]);
-    delete v[nome]; setMapaUp(v);
+  const ks = fila.ler(), uid = conta().id;
+  const ch = ks.filter(k => !k.startsWith(UP)).map(k => ({ chave: k, valor: store.get(k) }));
+  for (let i = 0; i < ch.length; i += 500) {
+    const parte = ch.slice(i, i + 500);
+    await linhas(parte);
+    fila.tirar(parte.filter(l => store.get(l.chave) === l.valor).map(l => l.chave));
   }
-  const ch = ks.filter(k => !k.startsWith(UP));
-  for (let i = 0; i < ch.length; i += 500) await linhas(ch.slice(i, i + 500).map(k => ({ chave: k, valor: store.get(k) })));
-  fila.tirar(ks);
+  /* cada arquivo sai da fila assim que sobe: uma pasta grande interrompida continua de onde parou */
+  return emParalelo(ks.filter(k => k.startsWith(UP)), async k => {
+    const nome = k.slice(UP.length), l = await deps.upGet(nome);
+    if (l) await enviar(nome, l.blob, l.at);
+    else {
+      /* arquivo apagado aqui: some do Storage e fica a linha `up:<nome>` vazia, que apaga nos outros aparelhos */
+      await req('/storage/v1/object/cifras/' + uid + '/' + await hashNome(nome), { method: 'DELETE' }).catch(() => {});
+      await linhas([{ chave: k, valor: null }]);
+      const m = mapaUp(); delete m[nome]; setMapaUp(m);
+    }
+    /* mudou ou foi excluída enquanto subia: continua na fila para a próxima vez */
+    if ((await deps.upGet(nome))?.at === l?.at) fila.tirar([k]);
+  }, 'Guardando');
 }
 /* mudanças seguidas (ex.: arrastar o zoom) sobem juntas, 2 s depois da última */
 function logo() { clearTimeout(tPush); tPush = setTimeout(sincronizar, 2000); }
 
-/* chamados pelo app.js quando uma cifra entra ou sai da pasta "Enviadas pelo app" */
-export function arquivoGuardado(nome) { if (cfg && logado()) { fila.por(UP + nome); logo(); } }
-export const arquivoApagado = arquivoGuardado;
+/* chamado pelo app.js quando cifras enviadas entram, mudam ou são apagadas (chaves do store `up`) */
+export function arquivosMudaram(nomes) { if (cfg && logado() && nomes.length) { fila.por(nomes.map(n => UP + n)); logo(); } }
 
 /* ---------- Tela ---------- */
 const NUVEM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 19a4.5 4.5 0 01-.9-8.9 6 6 0 0111.6-1.6A5 5 0 0117.5 19z"/></svg>';
@@ -264,7 +305,7 @@ function ui() {
   if (c) {
     $('contaEmail').textContent = c.email;
     $('contaEstado').textContent = !navigator.onLine ? 'Sem internet: o que mudar aqui vai para a nuvem quando a conexão voltar.'
-      : estado === 'indo' ? 'Guardando…'
+      : estado === 'indo' ? (prog?.total > 1 ? prog.rotulo + ' cifras: ' + prog.feitos + ' de ' + prog.total + '…' : 'Guardando…')
       : estado === 'erro' ? 'Não deu para falar com a nuvem agora. O app tenta de novo sozinho.'
       : 'Tudo guardado na nuvem' + (quando() ? ', ' + quando() : '') + '.';
   }
