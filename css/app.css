@@ -31,6 +31,8 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .tree ul{list-style:none;margin:0;padding:0 0 0 14px}
 .tree>ul{padding:0}
 .tree summary{cursor:pointer;padding:6px 8px;border-radius:6px;font-weight:600;list-style:none;display:flex;gap:6px;align-items:center}
+.tree summary{position:relative}
+.tree summary:has(>.fx){padding-right:34px}
 .tree summary::before{content:"▸";color:var(--mute);transition:transform .15s}
 .tree details[open]>summary::before{transform:rotate(90deg)}
 .tree summary:hover,.tree .f:hover{background:var(--bg)}
@@ -47,7 +49,7 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .tree .fi>.f{padding-right:34px}
 .tree .fx{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:30px;height:30px;min-height:0;padding:0;border-radius:6px;background:transparent;color:var(--mute);display:grid;place-content:center;opacity:0}
 .tree .fx svg{width:17px;height:17px;fill:currentColor}
-.tree .fi:hover>.fx,.tree .fx:focus-visible,.tree .f.on+.fx{opacity:1}
+.tree .fi:hover>.fx,.tree summary:hover>.fx,.tree .fx:focus-visible,.tree .f.on+.fx{opacity:1}
 .tree .f.on+.fx{color:var(--bg)}
 .tree .fx:hover{color:#fff;background:#d1432f}
 @media (hover:none){.tree .fx{opacity:.6}}

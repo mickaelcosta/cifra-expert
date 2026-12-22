@@ -64,10 +64,13 @@ test('excluir a cifra aberta enquanto a música toca para a música', async ({ p
     ['Cifras/Chorinho de Boas-Vindas.mp3', MP3, 'audio/mpeg']
   ]);
   await page.locator('#tree button.f', { hasText: 'Chorinho' }).click();
+  await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
   await expect(page.locator('#fTitle')).toHaveText('Chorinho de Boas-Vindas');
   await page.locator('#tabFile').click();
   await page.evaluate(() => { const a = document.getElementById('audio'); a.muted = true; return a.play(); });
   await expect.poll(() => page.evaluate(() => !document.getElementById('audio').paused)).toBe(true);
+  /* a música tocando abre o modo estudo, que esconde a lista: sai dele para chegar na cifra */
+  await page.getByRole('button', { name: 'Sair do modo estudo' }).click();
   await page.locator('#tree button.f', { hasText: 'Chorinho' }).click({ button: 'right' });
   await page.locator('#delOk').click();
   await expect(page.locator('#drop')).toContainText('Solte aqui o PDF da cifra');
@@ -97,27 +100,50 @@ test('clique direito pergunta; sem marcar a caixa, a memória fica', async ({ pa
   expect(await page.evaluate(() => localStorage.getItem('ce_bpm:Carinhoso - Pixinguinha.pdf'))).toBe('90');
 });
 
-test('cifra da pasta do aparelho só sai da lista, continua oculta ao reabrir a pasta e "Mostrar" traz de volta', async ({ page }) => {
+test('cifra de uma pasta enviada: exclui só ela, a pasta continua aberta e nada volta ao recarregar', async ({ page }) => {
   await page.goto('/');
-  const pasta = [
-    ['Cifras/Samba/Coração em Desalinho.pdf', PDF, 'application/pdf'],
-    ['Cifras/Samba/Espelho - João Nogueira.pdf', PDF, 'application/pdf']
-  ];
-  await enviarPasta(page, 'dirInput', pasta);
+  await enviarPasta(page, 'dirInput', [
+    ['Cavaquinho/Samba/Coração em Desalinho.pdf', PDF, 'application/pdf'],
+    ['Cavaquinho/Samba/Espelho - João Nogueira.pdf', PDF, 'application/pdf']
+  ]);
+  await expect(page.locator('#aviso')).toContainText('guardada');
   await expect(page.locator('#dirName')).toHaveText('Cifras · 2 cifras');
   await page.locator('#tree summary', { hasText: 'Samba' }).click();
-  const espelho = page.locator('#tree button.f', { hasText: 'Espelho' });
-  await espelho.focus();
+  await page.locator('#tree button.f', { hasText: 'Espelho' }).focus();
+  await page.keyboard.press('Delete');
+  await expect(page.locator('#delWhat')).toContainText('O arquivo original, na sua pasta, continua lá');
+  await page.locator('#delOk').click();
+  await expect(page.locator('#tree button.f')).toHaveText(['Coração em Desalinho']);
+  await expect(page.locator('#tree button.f')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('#tree button.f')).toHaveText(['Coração em Desalinho']);
+});
+
+test('cifra do Google Drive só sai da lista, continua oculta ao recarregar e "Mostrar" traz de volta', async ({ page }) => {
+  await page.goto('/');
+  /* a lista do Drive guardada no navegador, como fica depois de escolher a pasta */
+  await page.evaluate(() => new Promise((ok, no) => {
+    const r = indexedDB.open('cifra-expert', 2);
+    r.onerror = no;
+    r.onsuccess = () => {
+      const t = r.result.transaction('tree', 'readwrite');
+      t.objectStore('tree').put({ k: 'cur', src: 'drive', folder: { id: 'p1', name: 'Cifras' }, at: Date.now(), jump: false, side: true, items: ['Coração em Desalinho', 'Espelho - João Nogueira'].map((n, i) => ({ path: 'Cifras/Samba/' + n + '.pdf', name: n + '.pdf', drive: 'd' + i })) });
+      t.oncomplete = ok;
+    };
+  }));
+  await page.reload();
+  await expect(page.locator('#dirName')).toHaveText('Cifras · 2 cifras');
+  await page.locator('#tree summary', { hasText: 'Samba' }).click();
+  await page.locator('#tree button.f', { hasText: 'Espelho' }).focus();
   await page.keyboard.press('Delete');
   await expect(page.locator('#delConfirm')).toBeVisible();
-  await expect(page.locator('#delWhat')).toContainText('continua na sua pasta');
+  await expect(page.locator('#delWhat')).toContainText('continua no seu Google Drive');
   await expect(page.locator('#delOk')).toHaveText('Tirar da lista');
   await page.locator('#delOk').click();
   await expect(page.locator('#tree button.f')).toHaveText(['Coração em Desalinho']);
   await expect(page.locator('#treeHid')).toContainText('1 cifra oculta');
 
   await page.reload();
-  await enviarPasta(page, 'dirInput', pasta);
   await expect(page.locator('#dirName')).toHaveText('Cifras · 1 cifra');
   await page.locator('#treeHid button').click();
   await expect(page.locator('#treeHid')).toBeHidden();

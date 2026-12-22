@@ -1,6 +1,6 @@
 // Conta e nuvem (js/nuvem.js): login, migração do que já estava no navegador, outro aparelho recebe, apagar chega
 // aos outros e sair não apaga nada. O Supabase é falso (banco e arquivos em memória neste processo de teste).
-import { test, expect, VOLTOU, PDF, prepararPagina } from './fixtures.mjs';
+import { test, expect, VOLTOU, PDF, MP3, enviarPasta, prepararPagina } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 
 const SUPA = 'https://teste.supabase.co';
@@ -176,5 +176,83 @@ test.describe('com a nuvem', () => {
     await expect(b.locator('#aviso')).toContainText('Sua sessão na nuvem terminou');
     expect(await b.evaluate(() => localStorage.getItem('ce_bpm:X.pdf'))).toBe('70');
     await b.context().close();
+  });
+
+  const PASTA = [
+    ['Cavaquinho/G/Espelho.pdf', PDF, 'application/pdf'],
+    ['Cavaquinho/C/Coração em Desalinho.pdf', PDF, 'application/pdf'],
+    ['Cavaquinho/C/Coração em Desalinho.mp3', MP3, 'audio/mpeg']
+  ];
+  const cifras = p => p.locator('#tree button.f');
+
+  test('pasta enviada vai para a conta com as subpastas (sem os MP3); outro aparelho recebe, e excluir a pasta lá tira daqui', async ({ browser }) => {
+    const sb = supabaseFalso();
+    const a = await outroAparelho(browser, sb), b = await outroAparelho(browser, sb);
+    await a.goto('/');
+    await enviarPasta(a, 'dirInput', PASTA);
+    await expect.poll(() => [...sb.dados.keys()].filter(k => k.startsWith('up:')).sort()).toEqual(['up:Cavaquinho/C/Coração em Desalinho.pdf', 'up:Cavaquinho/G/Espelho.pdf']);
+    expect(sb.arquivos.size).toBe(2);
+    await expect.poll(() => a.evaluate(() => localStorage.getItem('ce_nuvem_fila'))).toBeNull();
+
+    /* reenviar a mesma pasta não sobe tudo de novo: só a cifra nova */
+    const envios = [];
+    a.on('request', r => { if (r.method() === 'POST' && r.url().includes('/storage/')) envios.push(r.url()); });
+    await enviarPasta(a, 'dirInput', [...PASTA, ['Cavaquinho/G/Nova.pdf', PDF, 'application/pdf']]);
+    await expect.poll(() => sb.dados.has('up:Cavaquinho/G/Nova.pdf')).toBe(true);
+    expect(envios).toHaveLength(1);
+
+    await b.goto('/');
+    await expect(cifras(b)).toHaveCount(3);
+    await b.locator('#sideBtn').click();
+    await b.locator('#tree summary', { hasText: /^G$/ }).click();
+    await cifras(b).filter({ hasText: 'Espelho' }).click();
+    await expect(b.locator('#pdfName')).toHaveText('Espelho.pdf');
+    await expect(b.locator('.sheet .pg canvas').first()).toBeVisible();
+
+    await b.locator('#tree button.fx[data-pasta="Cavaquinho"]').click();
+    await expect(b.locator('#delWhat')).toContainText('3 cifras');
+    await b.locator('#delOk').click();
+    await expect(cifras(b)).toHaveCount(0);
+    await expect(b.locator('#pdfName')).toHaveText('Nenhuma cifra aberta');
+    await expect.poll(() => sb.arquivos.size, { timeout: 10_000 }).toBe(0);
+    await a.locator('#contaBtn').click();
+    await a.locator('#contaSync').click();
+    await expect(cifras(a)).toHaveCount(0);
+    await a.context().close(); await b.context().close();
+  });
+
+  test('download interrompido no meio: na próxima vez o app busca as cifras que faltaram', async ({ browser }) => {
+    const sb = supabaseFalso();
+    const a = await outroAparelho(browser, sb), b = await outroAparelho(browser, sb);
+    await a.goto('/');
+    await enviarPasta(a, 'dirInput', PASTA);
+    await expect.poll(() => sb.arquivos.size).toBe(2);
+    await expect.poll(() => a.evaluate(() => localStorage.getItem('ce_nuvem_fila'))).toBeNull();
+    let falhar = true;
+    await b.route(SUPA + '/storage/**', r => falhar && r.request().method() === 'GET' ? r.fulfill({ status: 500, headers: CORS, json: {} }) : r.fallback());
+    await b.goto('/');
+    await expect(b.locator('#contaBtn')).toHaveClass(/erro/);
+    await expect(cifras(b)).toHaveCount(0);
+    falhar = false;
+    await b.reload();
+    await expect(cifras(b)).toHaveCount(2);
+    await a.context().close(); await b.context().close();
+  });
+
+  test('um arquivo que a nuvem recusa não segura os outros', async ({ browser }) => {
+    const sb = supabaseFalso();
+    const a = await outroAparelho(browser, sb);
+    let recusado = '';
+    await a.route(SUPA + '/storage/**', r => {
+      if (r.request().method() !== 'POST') return r.fallback();
+      recusado ||= r.request().url();
+      return r.request().url() === recusado ? r.fulfill({ status: 400, headers: CORS, json: {} }) : r.fallback();
+    });
+    await a.goto('/');
+    await enviarPasta(a, 'dirInput', PASTA);
+    await expect(a.locator('#contaBtn')).toHaveClass(/erro/);
+    expect(sb.arquivos.size).toBe(1);
+    expect(await a.evaluate(() => JSON.parse(localStorage.getItem('ce_nuvem_fila')).length)).toBe(1);
+    await a.context().close();
   });
 });
