@@ -589,6 +589,7 @@ O que o app precisa manter para cumprir as regras das APIs (conferidas em dezemb
 - O workflow `.github/workflows/testes-e-publicacao.yml` roda tudo em cada push e PR; na `main`, só
   publica no GitHub Pages se os testes passarem. Na publicação ele acrescenta `?v=<commit>` aos caminhos de
   js/css e aos imports, para o navegador não misturar arquivos de versões diferentes.
+  Ele espera 15 s antes de publicar e, se falhar, tenta mais uma vez: o GitHub demora a listar o pacote recém-enviado.
   Testes, ferramentas e arquivos `.md` (como este) não vão para o site.
 
 ## Convenções do código
