@@ -291,6 +291,11 @@ function setSom(som) {
   $('tabSom').value = som;
   somUi(); playUi(false);
   if (som === 'musica') {
+    /* a gravação costuma ser mais longa que a tab (final, improviso): no fim da tab, ou do trecho marcado, o alphaTab
+       pararia a música e a levaria ao começo. Quem decide quando acaba é a música, então esse aviso de fim não vale
+       aqui. Não há opção para isso no alphaTab: é um método interno dele, da versão fixa em AT_URL. */
+    const inst = t.api.player?.instance;
+    if (inst) inst.checkForFinish = () => {};
     const out = t.api.player?.output;
     if (out) out.handler = {
       get backingTrackDuration() { return cur().dur(); },

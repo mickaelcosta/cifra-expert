@@ -161,3 +161,29 @@ test('"Com a música": a tela rola até a linha que está tocando, na ida e na v
   await irPara(38); /* 24 + 14: compasso 23 de novo, na segunda vez */
   await expect.poll(() => distancia(23)).toBeLessThan(3);
 });
+
+test('"Com a música": a gravação continua até o fim dela quando a tab (ou o trecho marcado) termina antes', async ({ page }) => {
+  await page.goto('/');
+  await enviarPasta(page, 'dirInput', [
+    ['Cifras/Tab de Teste.gp', GP, ''],
+    ['Cifras/Tab de Teste.mp3', MP3, 'audio/mpeg']
+  ]);
+  await page.locator('#tree button.f.tab').click();
+  await desenhada(page);
+  await page.locator('#tabSom').selectOption('musica');
+  await expect(page.locator('#tabTime')).toHaveText(/^0:00 \/ 1:\d\d$/);
+  const musica = () => page.evaluate(() => { const a = document.getElementById('audio'); return a.paused ? -1 : a.currentTime; });
+  const irPara = s => page.evaluate(s => { document.getElementById('audio').currentTime = s; }, s);
+  await page.locator('#tabPlay').click();
+  /* a tab de teste dura 9,6 s; a gravação, 1:38 */
+  await irPara(9);
+  await expect.poll(musica).toBeGreaterThan(11);
+  /* o cursor espera no último compasso, e volta a andar se a música voltar */
+  expect(await tab(page, T => T.api.tickPosition)).toBeGreaterThan(3840 * 3);
+  await irPara(0.5);
+  await expect.poll(() => tab(page, T => T.api.tickPosition)).toBeLessThan(3840 * 2);
+  /* um trecho marcado para o som do arquivo também não para a música */
+  await tab(page, T => { const b = T.score.tracks[0].staves[0].bars; T.api.highlightPlaybackRange(b[0].voices[0].beats[0], b[1].voices[0].beats.at(-1)); T.api.applyPlaybackRangeFromHighlight(); return 1; });
+  await irPara(4);
+  await expect.poll(musica).toBeGreaterThan(5.5);
+});

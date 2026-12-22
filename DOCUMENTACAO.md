@@ -246,6 +246,9 @@ cur().meta()     // { title, artist } da música
    (quem toca é a música). A cada quadro o app vê em que linha está o compasso que toca, na ordem com as
    repetições; quando ela muda, para a frente ou de volta num ritornelo, a linha vai para o topo, como no som do
    arquivo. Rolar à mão vale até a próxima troca de linha ou até tocar de novo.
+   **Fim da tab**: se a tab (ou o trecho marcado) termina antes da gravação, a música continua e o cursor espera
+   no fim. O alphaTab pararia a música e voltaria ao começo; `setSom` desliga isso trocando o `checkForFinish` do
+   tocador dele, um método interno: confira ao trocar a versão do alphaTab (há teste).
    **Marcar** (`#tabMark`): com a música tocando, clicar na nota que soa agora grava uma marca de sincronia
    (`{ barIndex, barPosition, barOccurence: 0, millisecondOffset }`, `score.applyFlatSyncPoints` +
    `api.updateSyncPoints`); o alphaTab ajusta o andamento entre as marcas. Sem marca, a tab anda no andamento
