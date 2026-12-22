@@ -1,7 +1,7 @@
 // Aba Link Spotify: player embutido (iFrame API do Spotify), 30 s sem login.
 // O visual é o do player do Premium (capa, título, controles, barra de tempo); o player do Spotify fica escondido
 // embaixo, porque é ele que toca. A iFrame API só sabe tocar, pausar e pular para um ponto: sem volume nem troca de música.
-import { $, PLAY, PAUSE, fmt, store, trackId } from './util.js';
+import { $, PLAY, PAUSE, fmt, store, trackId, spLink } from './util.js';
 
 /* ---------- Modo 1: Embed (iFrame API) ---------- */
 export let linkUri = '', eCtl = null, ePaused = true, ePos = 0, eDur = 0, eAt = 0, eMeta = { title: '', artist: '' };
@@ -29,6 +29,7 @@ function loadLink(uri) {
   else if (eApi) makeCtl(uri);
 }
 async function loadMeta(uri) {
+  $('eOpen').href = spLink(uri);
   eMeta = { title: '', artist: '' };
   $('eTitle').textContent = 'Música carregada';
   $('eArtist').textContent = 'Toque no play para ouvir';

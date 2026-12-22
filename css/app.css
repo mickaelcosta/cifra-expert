@@ -90,7 +90,7 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .music input{background:var(--side2);color:var(--sideink);border:1px solid #333}
 .music small,.hint{color:var(--sidemute);font-size:13px}
 .now{display:grid;gap:14px;background:var(--side2);border-radius:16px;padding:16px}
-.art{aspect-ratio:1;width:100%;max-width:260px;justify-self:center;border-radius:10px;background:#2a2a2a center/cover no-repeat;display:grid;place-content:center;color:#555;font-size:48px}
+.art{aspect-ratio:1;width:100%;max-width:260px;justify-self:center;border-radius:8px;background:#2a2a2a center/contain no-repeat;display:grid;place-content:center;color:#555;font-size:48px}
 .title{font-size:22px;font-weight:800;line-height:1.15;margin:0}
 .artist{color:var(--sidemute);margin:2px 0 0}
 .ctrls{display:flex;align-items:center;justify-content:center;gap:14px}
@@ -143,6 +143,16 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .res img{width:44px;height:44px;border-radius:4px;object-fit:cover;background:#2a2a2a}
 .res span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .res em{display:block;overflow:hidden;text-overflow:ellipsis;font-style:normal;color:var(--sidemute);font-size:13px}
+/* marcas do Spotify e do YouTube com o link de volta: tamanho mínimo das regras de marca (Spotify 70px de largura e ícone 21px; YouTube 20px de altura) */
+.spLogo,.ytLogo{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--sidemute);font-size:13px;text-decoration:none}
+.ytLogo{margin-top:10px}
+.spLogo:hover span,.ytLogo:hover span{text-decoration:underline}
+.spLogo img,.ytLogo img{display:block;flex:none}
+.res li:has(.spGo){display:flex;align-items:center}
+.res li:has(.spGo) button{flex:1;min-width:0}
+.res .spGo{flex:none;display:grid;place-content:center;width:40px;height:44px}
+.res .spGo img{width:22px;height:22px;border-radius:0;background:none}
+.music small a{color:var(--sideink)}
 .res button.on{background:var(--side2);box-shadow:inset 3px 0 0 var(--acc)}
 .res .yes{color:var(--acc)}
 .plHead[hidden]{display:none}

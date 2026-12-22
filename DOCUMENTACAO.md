@@ -484,7 +484,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_yvol`, `ce_ymute` | volume do YouTube |
 | `ce_fvol` | volume do Áudio (MP3) |
 | `ce_tabvol` | volume geral das tabs no som do arquivo (0 a 100) |
-| `ce_link`, `ce_ytlast` | último link da aba Link Spotify e último vídeo do YouTube (voltam ao abrir a aba) |
+| `ce_link`, `ce_ytlast` | último link da aba Link Spotify e último vídeo do YouTube, só o id (voltam ao abrir a aba) |
 | `ce_tok` | token do Spotify Premium: `{ a: access, r: refresh, x: expira em }` |
 | `ce_cid`, `ce_gcid`, `ce_ytkey` | IDs/chave próprios do usuário ("Usar meu próprio…"); sem eles valem os do app |
 | `ce_gdir` | pasta do Google Drive escolhida (`{ id, name }`) |
@@ -494,7 +494,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_nuvem_uid`, `ce_nuvem_at`, `ce_nuvem_up`, `ce_nuvem_fila`, `ce_nuvem_quando` | nuvem: de qual conta é o estado abaixo, cursor (hora do servidor da última linha puxada), cifras enviadas que a nuvem tem (`{ nome: at }`), chaves mudadas aqui ainda não enviadas, hora da última sincronização |
 | `ce_entrando` | login na nuvem pedido neste navegador: `{ at, email }` (vale 1 h; some quando o login volta) |
 | `ce_supa` | `{ url, key }` de outro projeto Supabase (usado nos testes) |
-| `ce_ytq:<busca>` | cache das buscas no YouTube (a Data API tem cota diária) |
+| `ce_ytq:<busca>` | cache das buscas no YouTube (a Data API tem cota diária): `{ at, list }`, vale 29 dias e é apagado ao abrir o app |
 | `ce_sentry_dsn` | DSN do Sentry de outro projeto, no lugar do `APP_SENTRY_DSN` (para testar o monitoramento de erros no localhost) |
 
 ### localStorage: por cifra
@@ -507,6 +507,9 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_lscore:` | Roteiro da letra (`S.ledits`): `{ L<n>: { ignore, jump, fine }, reps: [{ a: 'L<n>', b: 'L<n>', n }] }` (primeira linha, última linha, vezes). O formato antigo (`repStart`, `repEnd`, `times` na linha) é convertido ao abrir por `migrar()` |
 | `ce_bpm:`, `ce_sig:` | BPM e fórmula de compasso digitados |
 | `ce_ocr:` | texto lido por OCR (não é apagado por "Esquecer": é só um atalho) |
+
+Em `musicas`, `yt`, `prem` e `link` guardam só o `id`/`uri` (e `meta` quando o título e o artista saíram da própria cifra):
+ver [Regras de uso dos serviços](#regras-de-uso-dos-serviços).
 
 Uma chave nova por cifra que deve ser apagada por "Esquecer" entra em `CHAVES` (`memoria.js`) e no `resumo()`.
 
@@ -552,6 +555,19 @@ nunca entra no app.
   senão o navegador recusa o arquivo. Os scripts do Spotify, YouTube e Google mudam sozinhos e não podem ter hash.
 - **Texto de fora no `innerHTML`** (nome de arquivo, título de música, erro) sempre passa por `esc()`.
 - **Login na nuvem**: ver [Conta e nuvem](#conta-e-nuvem-jsnuvemjs) (`ce_entrando`).
+
+### Regras de uso dos serviços
+
+O que o app precisa manter para cumprir as regras das APIs (conferidas em dezembro de 2026):
+
+- **YouTube** ([regras](https://developers.google.com/youtube/terms/developer-policies)): dado da API guardado por no
+  máximo 30 dias (`ytCache` e `ytCacheLimpar` em `youtube.js`, `semDadosDaApi` em `memoria.js`); vídeo com pelo menos
+  200 × 200 px, sem nada por cima e à vista enquanto toca; marca do YouTube com link (`#yLogo`) e links dos termos e da privacidade na aba.
+- **Spotify** ([regras](https://developer.spotify.com/policy)): marca e link de volta junto de nome e capa (`.spLogo`,
+  `spAbrir`), capa sem corte nem nada por cima, nome de faixa não fica guardado, só as permissões que o app usa em `SCOPES`.
+- Nome de música vindo do YouTube ou do Spotify nunca vai para o localStorage nem para a nuvem: no "Esquecer" ele aparece
+  só se a música carregou nesta visita (`lembrarTitulo`). `limparDadosDaApi` apaga, ao abrir, o que versões antigas guardaram.
+- As marcas ficam em `icones/` (`spotify-logo.svg`, `spotify-icone.svg`, `youtube-logo.svg`), só redimensionadas.
 
 ## Testes e publicação
 

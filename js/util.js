@@ -15,5 +15,8 @@ export const store = {
 };
 export function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 export const trackId = s => { const m = String(s).match(/(?:track[/:])([A-Za-z0-9]{22})/); return m ? m[1] : null; };
+/* link da música, do artista ou da playlist no Spotify (spotify:track:ID → open.spotify.com/track/ID).
+   As regras do Spotify pedem o link de volta em todo lugar que mostra nome ou capa. */
+export const spLink = uri => { const [, tipo, id] = String(uri || '').split(':'); return 'https://open.spotify.com/' + (tipo && id ? tipo + '/' + encodeURIComponent(id) : ''); };
 export const stem = n => n.replace(/^.*\//, '').replace(/\.[^.]+$/, '').trim().toLowerCase();
 export const byName = (a, b) => a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' });

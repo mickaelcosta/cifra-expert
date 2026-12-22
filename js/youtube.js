@@ -4,6 +4,7 @@ import { avisarErro } from './erros.js';
 import { findSheetIn, ytIdOf, isoMs, ytParse, norm, semExt } from './nomes.js';
 import { setPlSkipFind, openPdf, curPath, setCurPath, treeItems, renderTree, curTab, findSheet, now, rate, rateUi, flash } from './app.js';
 import { driveOpen } from './drive.js';
+import { lembrarTitulo } from './memoria.js';
 import { VOL_ON, VOL_OFF } from './spotify-premium.js';
 
 /* ---------- Modo YouTube (IFrame Player API): música inteira sem Spotify Premium ----------
@@ -106,7 +107,7 @@ export async function ytEnsure() {
           const d = yP.getVideoData?.() || {};
           if (d.title) { yWantSheet = false; const m = ytParse(d.title, d.author); yMeta = m; ytSheet(m, d.title); }
         }
-        if (e.data === 1 || e.data === 5) { const d = yP.getVideoData?.() || {}; if (d.title && !yMeta.title) yMeta = ytParse(d.title, d.author); if (d.title) $('yTitle').textContent = d.title; }
+        if (e.data === 1 || e.data === 5) { const d = yP.getVideoData?.() || {}; if (d.title && !yMeta.title) yMeta = ytParse(d.title, d.author); if (d.title) { $('yTitle').textContent = d.title; lembrarTitulo(yId, d.title); } }
         rateUi(); yUi();
       },
       onPlaybackRateChange: () => rateUi(),
@@ -132,7 +133,9 @@ function ytLoad(v) {
   else yMeta = { title: '', artist: '' };
   $('yTitle').textContent = v.title || 'Vídeo do YouTube';
   if (!v.quiet && !v.auto) $('yInfo').textContent = 'Pronto. Dê play aqui ou no vídeo.';
-  store.set('ce_ytlast', JSON.stringify({ id: v.id, title: v.title || '', ch: v.ch || '', meta: v.meta || null }));
+  store.set('ce_ytlast', JSON.stringify({ id: v.id, meta: v.meta?.daCifra ? v.meta : null })); /* sem título nem canal: ver semDadosDaApi (memoria.js) */
+  lembrarTitulo(v.id, v.title);
+  $('yLogo').href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(v.id);
   $('ytResults').querySelectorAll('button[data-y]').forEach(b => b.classList.toggle('on', b.dataset.y === v.id));
   if (!yReady) { yPending = v; ytEnsure(); return; }
   $('ytBox').hidden = false;
@@ -146,10 +149,17 @@ function ytRender(list) {
   ).join('') : '<li><small>Nada encontrado. Ajuste o texto da busca acima.</small></li>';
 }
 let yList = [];
+/* o YouTube deixa guardar resultados da API por no máximo 30 dias: a busca vale 29 e depois é apagada */
+const YTQ = 'ce_ytq:', YTQ_VALE = 29 * 864e5;
+const ytCache = ck => { try { const c = JSON.parse(store.get(ck) || 'null'); if (c?.list?.length && Date.now() - c.at < YTQ_VALE) return c.list; } catch {} return null; };
+function ytCacheLimpar() {
+  const ks = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(k => k.startsWith(YTQ));
+  for (const k of ks) if (!ytCache(k)) store.set(k, null);
+}
 const ytEsc = s => { const d = document.createElement('textarea'); d.innerHTML = s; return d.value; };
 async function ytSearch(q) {
-  const ck = 'ce_ytq:' + norm(q);
-  try { const c = JSON.parse(store.get(ck) || 'null'); if (c?.length) return c; } catch {}
+  const ck = YTQ + norm(q), c = ytCache(ck);
+  if (c) return c;
   const r = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'snippet', type: 'video', videoEmbeddable: 'true', videoCategoryId: '10', maxResults: '6', q, key: ytKey() }));
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
@@ -159,7 +169,7 @@ async function ytSearch(q) {
   const list = (j.items || []).filter(i => i.id?.videoId).map(i => ({ id: i.id.videoId, title: ytEsc(i.snippet.title), ch: ytEsc(i.snippet.channelTitle), thumb: i.snippet.thumbnails?.default?.url || '' }));
   const durs = await ytDurs(list.map(v => v.id));
   for (const v of list) if (durs[v.id]) v.dur = durs[v.id];
-  if (list.length) store.set(ck, JSON.stringify(list));
+  if (list.length) store.set(ck, JSON.stringify({ at: Date.now(), list }));
   return list;
 }
 const ytSearchLink = q => '<a style="color:var(--acc)" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + '">procure no YouTube</a>';
@@ -183,7 +193,7 @@ export async function ytAuto(g) {
     if (!list.length) { $('yInfo').textContent = 'Nada encontrado para “' + q + '”. Ajuste a busca acima.'; return; }
     yAuto = { list, i: 0 };
     yWantSheet = false;
-    ytLoad({ ...list[0], meta: { title: g.title, artist: g.artist }, auto: true });
+    ytLoad({ ...list[0], meta: { title: g.title, artist: g.artist, daCifra: true }, auto: true });
     $('yInfo').textContent = 'Encontrado. Dê play: a cifra acompanha. Não é a gravação certa? Escolha outra abaixo.';
   } catch (err) { avisarErro('youtube-busca', err); $('yInfo').innerHTML = 'Busca no YouTube: ' + esc(err.message) + '. Ou ' + ytSearchLink(q) + ' e cole o link acima.'; }
 }
@@ -204,6 +214,7 @@ export const ySeek = ms => { if (!yReady || !yId) return; yLastT = -1; yMoved = 
 
 /* comandos que rodavam ao carregar a página: o app.js chama no mesmo ponto de antes */
 export function iniciarYouTube() {
+  try { ytCacheLimpar(); } catch {}
   if (!Number.isFinite(yVol)) yVol = 100;
   $('yPlay').innerHTML = PLAY;
   $('yVol').oninput = () => yVolSet(+$('yVol').value, false);

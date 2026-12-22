@@ -160,6 +160,7 @@
          o player do Spotify fica escondido embaixo, porque é ele que toca (iFrame API) e é nele que se entra na conta. -->
     <div class="pane" id="paneLink">
       <div class="now" id="ePlayer">
+        <a class="spLogo" id="eOpen" href="https://open.spotify.com/" target="_blank" rel="noopener"><img src="icones/spotify-logo.svg" alt="Spotify" width="80" height="25"><span>Ouvir no Spotify</span></a>
         <div class="art" id="eArt">♪</div>
         <div>
           <p class="title" id="eTitle">Nenhuma música carregada</p>
@@ -207,6 +208,8 @@
         </div>
       </div>
       <div class="ytBox" id="ytBox" hidden><div id="yt"></div></div>
+      <!-- marca e link do YouTube junto dos resultados: exigência das regras da API -->
+      <a class="ytLogo" id="yLogo" href="https://www.youtube.com/" target="_blank" rel="noopener"><img src="icones/youtube-logo.svg" alt="YouTube" width="89" height="20"><span>Ver no YouTube</span></a>
       <ul class="res" id="ytResults"></ul>
       <details id="ytKeyBox">
         <summary>Busca automática pela cifra</summary>
@@ -222,6 +225,7 @@
         </ol>
       </details>
       <small>Toca a música inteira, de graça, e dá para mudar a velocidade sem mudar o tom. O vídeo precisa ficar à vista (regra do YouTube). Alguns vídeos não deixam tocar fora do YouTube: aí escolha outro da lista.</small>
+      <small>Ao usar esta aba você aceita os <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">Termos de Serviço do YouTube</a>. Veja também a <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Política de Privacidade do Google</a>.</small>
     </div>
 
     <!-- Modo 2: Web Playback SDK -->
@@ -248,6 +252,7 @@
 
       <div id="player" hidden>
         <div class="now">
+          <a class="spLogo" id="pOpen" href="https://open.spotify.com/" target="_blank" rel="noopener"><img src="icones/spotify-logo.svg" alt="Spotify" width="80" height="25"><span>Ouvir no Spotify</span></a>
           <div class="art" id="pArt">♪</div>
           <div>
             <p class="title" id="pTitle">Pronto para tocar</p>

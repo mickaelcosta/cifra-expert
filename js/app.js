@@ -6,9 +6,9 @@ import { avisarErro } from './erros.js';
 import { fold, hiName, tidyName, bestMatch, findSheetIn, clean, GENERIC, isTab, isCifra, tipoDe, semExt, parDe } from './nomes.js';
 import { yP, yReady, yPlaying, yMeta, yId, yVol, yMuted, yRate, yPosNow, yPlayingNow, yDurNow, yVolSet, ytEnsure, ytAuto, ytAbrir, yToggle, ySeek, iniciarYouTube } from './youtube.js';
 import { au, fMeta, fName, loadAudio, aItems, aRender, audioForSheet, aPlay, iniciarAudio } from './audio.js';
-import { REDIRECT, login, tokenReq, api, VOL_ON, VOL_OFF, vol, volMuted, volSet, sdk, deviceId, pPlaying, pPos, pDur, pAt, pMeta, pUri, setPendingAuto, spCid, playUri, startSdk, render, searchTracks, iniciarSpotifyPremium } from './spotify-premium.js';
+import { spAbrir, REDIRECT, login, tokenReq, api, VOL_ON, VOL_OFF, vol, volMuted, volSet, sdk, deviceId, pPlaying, pPos, pDur, pAt, pMeta, pUri, setPendingAuto, spCid, playUri, startSdk, render, searchTracks, iniciarSpotifyPremium } from './spotify-premium.js';
 import { eCtl, ePaused, ePos, eDur, eAt, eMeta, linkUri, linkAbrir, linkAviso, iniciarSpotifyLink } from './spotify-link.js';
-import { lembrar, guardar, esquecer, resumo, musicaDaAba, guardarMusica } from './memoria.js';
+import { limparDadosDaApi, lembrar, guardar, esquecer, resumo, musicaDaAba, guardarMusica } from './memoria.js';
 import { lineModel, lineOn, lineMap, uRect, lineOrderText, drawLineEditor, openLinePop, lerRoteiro, linhaEm, drawRoteiroBar, escolhendo, escolherLinha, cancelarRepeticao, iniciarRoteiroLetra } from './roteiro-letra.js';
 import { lerp, timeMap, isScore, tempoNow, tempoUi, scoreMap, mRect, iniciarTempo } from './tempo.js';
 import { lyrCheck } from './letra.js';
@@ -711,7 +711,7 @@ function plRender() {
   $('plHead').hidden = plView !== 'tracks' || L.hidden;
   if (plView === 'lists') {
     L.innerHTML = plCache?.length ? plCache.map((p, i) =>
-      `<li><button data-pl="${i}"${plCur?.uri === p.uri ? ' class="on"' : ''}><img alt="" src="${esc(p.images?.at(-1)?.url || p.images?.[0]?.url || '')}"><span>${esc(p.name)}<em>${plTotal(p) !== '' ? plTotal(p) + ' músicas' : ''}${p.owner?.display_name ? ' · ' + esc(p.owner.display_name) : ''}</em></span></button></li>`).join('')
+      `<li><button data-pl="${i}"${plCur?.uri === p.uri ? ' class="on"' : ''}><img alt="" src="${esc(p.images?.at(-1)?.url || p.images?.[0]?.url || '')}"><span>${esc(p.name)}<em>${plTotal(p) !== '' ? plTotal(p) + ' músicas' : ''}${p.owner?.display_name ? ' · ' + esc(p.owner.display_name) : ''}</em></span></button>${spAbrir(p.uri)}</li>`).join('')
       : '<li><small>Você ainda não tem playlists na sua conta.</small></li>';
     return;
   }
@@ -719,7 +719,7 @@ function plRender() {
   if (plTracks === null) { L.innerHTML = '<li><small>Carregando as músicas…</small></li>'; return; }
   if (!plTracks.length) { L.innerHTML = '<li><small>Não foi possível ler as músicas desta playlist, mas ela continua tocando e as cifras abrem sozinhas.</small></li>'; return; }
   L.innerHTML = plTracks.map((t, i) =>
-    `<li><button data-tr="${i}"${t.uri === plLastUri ? ' class="on"' : ''}><img alt="" src="${esc(t.album?.images?.at(-1)?.url || '')}"><span>${esc(t.name)}<em>${esc(plArtists(t))} · ${t.sheet ? '<b class="yes">tem cifra</b>' : 'sem cifra'}</em></span></button></li>`).join('');
+    `<li><button data-tr="${i}"${t.uri === plLastUri ? ' class="on"' : ''}><img alt="" src="${esc(t.album?.images?.at(-1)?.url || '')}"><span>${esc(t.name)}<em>${esc(plArtists(t))} · ${t.sheet ? '<b class="yes">tem cifra</b>' : 'sem cifra'}</em></span></button>${spAbrir(t.uri)}</li>`).join('');
   L.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
 }
 async function plItems(p) {
@@ -1718,6 +1718,8 @@ $('wDrive').onclick = () => { welcomeClose(); driveStart(); };
 /* os MP3 das pastas ficam só no aparelho: a nuvem nem fica sabendo deles */
 const upCifras = async () => (await upAll()).filter(r => isCifra({ name: r.name }));
 iniciarNuvem({ upAll: upCifras, upGet, upSave, upDel, tipoDe, flash, avisarErro, aoChegar: upChegou, aoSumir: upSumiu, antesDeSair: treeSaveJump });
+/* depois da nuvem ligada, para a limpeza subir também para a conta */
+limparDadosDaApi(store, Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)));
 
 /* ---------- Início: volta do login do Spotify, aba inicial e boas-vindas ----------
    O login do Spotify troca de página e volta com ?code=… (ou ?error=…) na URL. */
