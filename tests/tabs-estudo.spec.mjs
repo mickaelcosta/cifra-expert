@@ -8,7 +8,7 @@ test.use({ storage: VOLTOU });
 const desenhada = page => expect(page.locator('.tabsheet[data-pronto="1"] .tabarea svg').first()).toBeVisible({ timeout: 30_000 });
 const somPronto = page => expect(page.locator('#tabPlay')).toBeEnabled({ timeout: 30_000 });
 /* o estado da tab aberta (js/tab.js), lido direto do módulo */
-const tab = async (page, fn) => (await page.evaluateHandle(async () => (await import('/js/tab.js')).T)).evaluate(fn);
+const tab = async (page, fn, arg) => (await page.evaluateHandle(async () => (await import('/js/tab.js')).T)).evaluate(fn, arg);
 async function abrirGp(page) {
   await page.locator('#pdfInput').setInputFiles({ name: 'Tab de Teste.gp', mimeType: '', buffer: await readFile(GP) });
   await desenhada(page);
@@ -120,4 +120,44 @@ test('cifra e tab com o mesmo nome: "Ver a tab" e "Ver a cifra" trocam entre as 
   await expect(page.locator('#pdfName')).toHaveText('Carinhoso - Pixinguinha.pdf');
   await expect(page.locator('#pdfbar')).toBeVisible();
   await expect(page.locator('#tabbar')).toBeHidden();
+});
+
+/* partitura comprida (várias linhas) com um ritornelo do compasso 9 ao 24: serve para ver a tela descer e voltar */
+const LONGA = (() => {
+  const nota = p => `<note><pitch><step>${p}</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>`;
+  let ms = '';
+  for (let i = 1; i <= 40; i++) ms += `<measure number="${i}">` +
+    (i === 1 ? '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>240</per-minute></metronome></direction-type><sound tempo="240"/></direction>' : '') +
+    (i === 9 ? '<barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>' : '') +
+    ['C', 'E', 'G', 'E'].map(nota).join('') +
+    (i === 24 ? '<barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>' : '') + '</measure>';
+  return Buffer.from('<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Flauta</part-name></score-part></part-list><part id="P1">' + ms + '</part></score-partwise>');
+})();
+
+test('"Com a música": a tela rola até a linha que está tocando, na ida e na volta do ritornelo', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 420 }); /* tela baixa: a partitura não cabe inteira */
+  await page.goto('/');
+  await enviarPasta(page, 'dirInput', [['Cifras/Longa.mp3', MP3, 'audio/mpeg']]);
+  await page.locator('#pdfInput').setInputFiles({ name: 'Longa.musicxml', mimeType: '', buffer: LONGA });
+  await desenhada(page);
+  await page.locator('#tabSom').selectOption('musica');
+  await expect(page.locator('#tabTime')).toHaveText(/^0:00 \/ 1:\d\d$/);
+  expect(await tab(page, T => T.score.tempo)).toBe(240);
+  /* distância entre o topo da tela e a linha do compasso escrito n (0 = a linha está no topo, ou a tela já no fim) */
+  const distancia = n => tab(page, (T, n) => Math.abs(Math.round(T.el.scrollTop - Math.min(T.el.scrollHeight - T.el.clientHeight, T.api.boundsLookup.findMasterBarByIndex(n - 1).realBounds.y))), n);
+  const rolagem = () => page.evaluate(() => document.querySelector('.tabsheet').scrollTop);
+  /* a 240 bpm cada compasso dura 1 s: o segundo s da música é o compasso s + 1 na ordem em que toca */
+  const irPara = s => page.evaluate(s => { document.getElementById('audio').currentTime = s + 0.3; }, s);
+  await page.locator('#tabPlay').click();
+  await irPara(22); /* compasso 23, perto do fim do trecho repetido */
+  await expect.poll(() => distancia(23)).toBeLessThan(3);
+  const embaixo = await rolagem();
+  expect(embaixo).toBeGreaterThan(100);
+  /* o ritornelo: depois do 24 volta sozinho para o 9 */
+  await expect.poll(() => distancia(9)).toBeLessThan(3);
+  expect(await rolagem()).toBeLessThan(embaixo);
+  /* rolar à mão vale até a próxima troca de linha, e aí a tela volta a acompanhar */
+  await page.evaluate(() => { document.querySelector('.tabsheet').scrollTop = 0; });
+  await irPara(38); /* 24 + 14: compasso 23 de novo, na segunda vez */
+  await expect.poll(() => distancia(23)).toBeLessThan(3);
 });

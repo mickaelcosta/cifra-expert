@@ -45,6 +45,7 @@ test('resumo diz em português o que está guardado', () => {
     'Velocidade 75%', 'Zoom na página inteira', 'Cifra girada', 'Trecho A–B: 0:12 a 0:30'
   ]);
   assert.deepEqual(resumo('B.pdf', st), []);
+  assert.deepEqual(resumo('T.gp', novo({ 'ce_cifra:T.gp': '{"mudas":[1],"vols":{"0":40}}' })), ['1 trilha silenciada na tab', 'Volume das trilhas da tab']);
   assert.deepEqual(resumo('C.pdf', novo({ 'ce_cifra:C.pdf': '{"musica":{"aba":"file","nome":"c.mp3"},"zoom":150}' })), ['Música no Áudio (MP3): c.mp3', 'Zoom 150%']);
 });
 

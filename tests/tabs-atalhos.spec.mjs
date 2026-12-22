@@ -1,5 +1,5 @@
 // Tabs: atalhos de teclado (espaço toca/para, setas trocam de compasso), um só botão de tocar no modo estudo
-// e trilhas silenciadas no som do arquivo.
+// e trilhas silenciadas e volumes no som do arquivo.
 import { test, expect, VOLTOU, GP } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 
@@ -102,4 +102,62 @@ test('trilhas silenciadas: lista com uma caixa por trilha, vale para o som e fic
   await expect(page.locator('#tabMixList input[data-i="0"]')).not.toBeChecked();
   await expect(page.locator('#tabMixList input[data-i="1"]')).toBeChecked();
   expect(await tab(page, T => [...T.mudas])).toEqual([0]);
+});
+
+test('volume de cada trilha e volume geral: valem para o som, ↑ e ↓ mudam o geral, e ficam guardados', async ({ page }) => {
+  await page.goto('/');
+  await abrirGp(page);
+  /* espia o volume dado ao alphaTab */
+  await tab(page, T => { window.__vols = []; const f = T.api.changeTrackVolume.bind(T.api); T.api.changeTrackVolume = (trs, v) => { window.__vols.push([trs[0].name, v]); f(trs, v); }; return 1; });
+  await page.locator('#tabMix').click();
+  const cavaquinho = page.getByRole('slider', { name: 'Volume: Cavaquinho' }), geral = page.getByRole('slider', { name: 'Volume geral' });
+  await expect(cavaquinho).toHaveValue('100');
+  await cavaquinho.fill('40');
+  expect(await page.evaluate(() => window.__vols)).toContainEqual(['Cavaquinho', 0.4]);
+  await expect(page.locator('#tabMixList li').first().locator('output')).toHaveText('40%');
+  /* o volume geral fica embaixo da última trilha */
+  expect((await geral.boundingBox()).y).toBeGreaterThan((await page.getByRole('slider', { name: 'Volume: Baixo' }).boundingBox()).y);
+  await geral.fill('80');
+  expect(await tab(page, T => T.api.masterVolume)).toBeCloseTo(0.8);
+  /* trilha silenciada: o volume dela espera ela voltar a tocar */
+  await page.locator('#tabMixList label', { hasText: 'Baixo' }).click();
+  await expect(page.getByRole('slider', { name: 'Volume: Baixo' })).toBeDisabled();
+  /* ↑ e ↓ mudam o geral, com a lista aberta (fora dos controles) ou fechada */
+  await page.keyboard.press('ArrowUp');
+  await expect(geral).toHaveValue('85');
+  await page.locator('body').click({ position: { x: 1, y: 1 } });
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => tab(page, T => T.api.masterVolume)).toBeCloseTo(0.75);
+  await expect(page.locator('#aviso')).toHaveText('Volume da tab: 75%');
+  /* com o foco no volume de uma trilha, as setas são dele */
+  await page.locator('#tabMix').click();
+  await cavaquinho.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(cavaquinho).toHaveValue('45');
+  await expect(geral).toHaveValue('75');
+
+  await page.reload();
+  await page.locator('#tree summary', { hasText: 'Enviadas pelo app' }).click();
+  await page.locator('#tree button.f', { hasText: 'Tab de Teste' }).click();
+  await desenhada(page);
+  await somPronto(page);
+  await page.locator('#tabMix').click();
+  await expect(cavaquinho).toHaveValue('45');
+  await expect(geral).toHaveValue('75');
+  expect(await tab(page, T => T.api.masterVolume)).toBeCloseTo(0.75);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ce_cifra:Tab de Teste.gp')).vols)).toEqual({ 0: 45 });
+});
+
+test('no celular, em modo estudo, a lista de volumes cabe na tela', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await abrirGp(page);
+  await page.locator('#tabZ').click();
+  await page.locator('#zMore').click();
+  await page.locator('#tabMix').click();
+  const r = await page.locator('#tabMixPop').boundingBox();
+  expect(r.x).toBeGreaterThanOrEqual(0);
+  expect(r.x + r.width).toBeLessThanOrEqual(390);
+  expect(r.y).toBeGreaterThanOrEqual(0);
 });
