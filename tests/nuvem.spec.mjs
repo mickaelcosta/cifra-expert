@@ -145,6 +145,28 @@ test.describe('com a nuvem', () => {
     await expect(page.locator('#contaEstado')).toContainText('Tudo guardado na nuvem');
   });
 
+  test('link com a sessão de uma conta que não foi pedida aqui: pergunta antes, e cancelar não envia nada', async ({ page }) => {
+    const sb = supabaseFalso(), link = '/#access_token=A1&refresh_token=R1&expires_in=3600&token_type=bearer';
+    await page.route(u => u.href.startsWith(SUPA), sb.rota);
+    await page.goto('/');
+    await page.evaluate(() => localStorage.setItem('ce_bpm:X.pdf', '70'));
+    await page.goto('about:blank');
+    await page.goto(link);
+    await expect(page.locator('#contaPedeEmail')).toHaveText(USER.email);
+    await expect(page).toHaveURL(/\/$/);
+    await page.locator('#contaPede').getByRole('button', { name: 'Cancelar' }).click();
+    await expect(page.locator('#aviso')).toContainText('Nada foi enviado');
+    await expect(page.locator('#contaBtn')).toHaveText('Entrar');
+    expect(await page.evaluate(() => localStorage.getItem('ce_conta'))).toBeNull();
+    expect(sb.dados.size).toBe(0);
+    /* quem reconhece a conta (ex.: abriu o link do e-mail em outro navegador) entra normalmente */
+    await page.goto('about:blank');
+    await page.goto(link);
+    await page.locator('#contaPedeOk').click();
+    await expect(page.locator('#contaBtn')).toHaveText('Nuvem');
+    await expect.poll(() => sb.dados.get('ce_bpm:X.pdf')?.valor).toBe('70');
+  });
+
   test('sessão recusada pelo Supabase: sai da conta e avisa, sem apagar nada', async ({ browser }) => {
     const sb = supabaseFalso();
     const b = await outroAparelho(browser, sb, { ce_conta: JSON.stringify({ a: 'velho', r: 'R0', x: 0, email: USER.email, id: USER.id }), 'ce_bpm:X.pdf': '70' });

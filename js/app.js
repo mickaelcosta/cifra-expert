@@ -28,10 +28,13 @@ export let pdfUrl = null, docP = null, S = null, openTok = 0, plSkipFind = null;
 const VIEW0 = $('view').innerHTML;
 /* para os módulos (um import não pode ser reatribuído de fora) */
 export const setPlSkipFind = v => { plSkipFind = v; };
+/* o hash garante que o arquivo do CDN é o esperado (mudou a versão, muda o hash: openssl dgst -sha512 -binary | base64) */
+const PDFJS_HASH = 'sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==';
 async function pdfjs() {
   if (!window.pdfjsLib) await new Promise((ok, no) => {
     const s = document.createElement('script');
     s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.integrity = PDFJS_HASH; s.crossOrigin = 'anonymous';
     s.onload = ok; s.onerror = () => no(new Error('Não foi possível carregar o leitor de PDF. Verifique a internet.')); document.head.append(s);
   });
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -60,7 +63,9 @@ export async function openPdf(file) {
   const ai = !fromMusic && !back && !a ? audioForSheet(file.name) : null;
   if (a) loadAudio(a, true);
   else if (ai && curTab === 'file') aPlay(ai, false);
-  docP = file.arrayBuffer().then(async buf => (await pdfjs()).getDocument({ data: buf }).promise);
+  /* isEvalSupported: false é segurança: no pdf.js antes do 4.2.67 um PDF malicioso roda código na página (CVE-2024-4367)
+     e poderia ler as sessões da nuvem, do Spotify e do Drive */
+  docP = file.arrayBuffer().then(async buf => (await pdfjs()).getDocument({ data: buf, isEvalSupported: false }).promise);
   if (back) guess(file).then(g => { if (tok === openTok) lastGuess = g; });
   else if (!fromMusic && !(ai && curTab === 'file')) autoFind(file);
   let doc;

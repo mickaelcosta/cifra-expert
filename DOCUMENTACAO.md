@@ -85,7 +85,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/tab.js` | tabs do Guitar Pro (3 a 8) e MusicXML: carrega o alphaTab, desenha tab e partitura no `#view`, barra `#tabbar` (tocar/parar, tempo, faixa, trilhas silenciadas, zoom, som do arquivo ou "Com a música", velocidade, metrônomo, trecho repetido, marcas de sincronia, baixar), atalhos de teclado da tab, memória por cifra; estado próprio `T` |
 | `js/afinador.js` | afinador pelo microfone (`#afin`, botão `#afBtn` no cabeçalho): microfone, laço de leitura, agulha, cordas, preferências em `ce_afin` |
 | `js/afinacao.js` | funções puras do afinador: afinações dos instrumentos (`AFINACOES`), nome da nota e cents (`notaDe`), corda mais perto (`cordaPerto`), detecção da frequência (`detectar`, método de McLeod) |
-| `js/nuvem.js` | conta e nuvem (Supabase, só com `fetch`): login com Google ou link por e-mail, sincronização da memória por cifra, de algumas preferências e das cifras "Enviadas pelo app"; botão `#contaBtn` e diálogo `#conta`. Funções puras exportadas para os testes: `vaiParaNuvem`, `aplicarLinhas`, `fila`, `config` |
+| `js/nuvem.js` | conta e nuvem (Supabase, só com `fetch`): login com Google ou link por e-mail, sincronização da memória por cifra, de algumas preferências e das cifras "Enviadas pelo app"; botão `#contaBtn` e diálogo `#conta`. Funções puras exportadas para os testes: `vaiParaNuvem`, `aplicarLinhas`, `fila`, `config`, `loginEsperado` |
 | `js/memoria.js` | funções puras da memória por cifra (`lembrar`, `guardar`, `guardarMusica`, `musicaDaAba`, `esquecer`, `resumo`) |
 | `js/youtube.js` | aba YouTube: IFrame Player API, busca pela Data API (com cache), detecção de anúncio, volume |
 | `js/spotify-premium.js` | aba Spotify Premium: login PKCE, renovação do token, Web Playback SDK, volume, busca de faixas |
@@ -267,6 +267,8 @@ Projeto Supabase do app: `APP_SUPA_URL`/`APP_SUPA_KEY` no `nuvem.js` ("Cifra Exp
 1. **Entrar**: botão `#contaBtn` (nuvem no cabeçalho) → "Entrar com Google" troca de página (a árvore é guardada antes
    com `treeSaveJump`, como no login do Spotify) ou "Receber link" manda um e-mail. Nos dois casos o Supabase volta
    ao app com a sessão no `#access_token=…`; `voltaDoLogin()` guarda em `ce_conta` e limpa o endereço.
+   Se o login não foi pedido neste navegador (`ce_entrando`, conferido por `loginEsperado`), o diálogo `#contaPede` mostra a
+   conta e pergunta antes: um link com a sessão de outra pessoa mandaria as cifras deste aparelho para a conta dela.
 2. **O que sobe** (`vaiParaNuvem`): as chaves por cifra (`ce_cifra:`, `ce_marks:`, `ce_score:`, `ce_lscore:`, `ce_bpm:`,
    `ce_sig:`; o OCR não) e as preferências `ce_ocultas`, `ce_afin`, `ce_premium`, `ce_zoom2`, `ce_rate`, `ce_scroll`.
    Tokens, volumes e larguras são de cada aparelho. Cifras das pastas e do Drive não sobem: a memória delas vai pelo
@@ -445,6 +447,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_ocultas` | caminhos (`Pasta/Sub/arquivo.pdf`) das cifras da pasta ou do Drive tiradas da árvore, ver [Árvore de cifras](#árvore-de-cifras) |
 | `ce_conta` | sessão da conta na nuvem: `{ a: access, r: refresh, x: expira em, email, id }` |
 | `ce_nuvem_uid`, `ce_nuvem_at`, `ce_nuvem_up`, `ce_nuvem_fila`, `ce_nuvem_quando` | nuvem: de qual conta é o estado abaixo, cursor (hora do servidor da última linha puxada), cifras enviadas que a nuvem tem (`{ nome: at }`), chaves mudadas aqui ainda não enviadas, hora da última sincronização |
+| `ce_entrando` | login na nuvem pedido neste navegador: `{ at, email }` (vale 1 h; some quando o login volta) |
 | `ce_supa` | `{ url, key }` de outro projeto Supabase (usado nos testes) |
 | `ce_ytq:<busca>` | cache das buscas no YouTube (a Data API tem cota diária) |
 | `ce_sentry_dsn` | DSN do Sentry de outro projeto, no lugar do `APP_SENTRY_DSN` (para testar o monitoramento de erros no localhost) |
@@ -493,6 +496,17 @@ Os IDs públicos do Spotify e do Google, a chave do YouTube e o DSN do Sentry n�
 o usuário pode trocar pelos seus em "Usar meu próprio…". A chave "publishable" (anon) do Supabase também é pública:
 quem protege os dados são as regras de acesso (Row Level Security) do `esquema.sql`. A chave secreta (`service_role`)
 nunca entra no app.
+
+### Segurança
+
+- **PDF**: o pdf.js 3.11.174 tem uma falha conhecida (CVE-2024-4367) em que um PDF malicioso roda código na página. O
+  `openPdf()` passa `isEvalSupported: false`, que fecha a falha. Não tire enquanto a versão for menor que 4.2.67.
+- **Política de conteúdo (CSP)**: a `<meta>` no começo do `index.html` proíbe `eval` e script dentro da página
+  (`<script>` com código, `onclick=`, `onerror=`). Todo código fica em `js/`; scripts de fora só por `https:`.
+- **Hash (`integrity`)** nos scripts principais do pdf.js, alphaTab, Tesseract e Sentry: trocar a versão exige trocar o hash,
+  senão o navegador recusa o arquivo. Os scripts do Spotify, YouTube e Google mudam sozinhos e não podem ter hash.
+- **Texto de fora no `innerHTML`** (nome de arquivo, título de música, erro) sempre passa por `esc()`.
+- **Login na nuvem**: ver [Conta e nuvem](#conta-e-nuvem-jsnuvemjs) (`ce_entrando`).
 
 ## Testes e publicação
 

@@ -7,11 +7,13 @@ import { S, flash } from './app.js';
 
 /* ---------- OCR (cifras escaneadas, que são só imagem) ---------- */
 const OCR_MIN = 120, TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/';
+/* o hash garante que o arquivo do CDN é o esperado; muda junto com a versão */
+const TESS_HASH = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
 let ocrW = null;
 function ocrWorker() {
   if (!ocrW) ocrW = (async () => {
     if (!window.Tesseract) await new Promise((ok, no) => {
-      const s = document.createElement('script'); s.src = TESS + 'tesseract.min.js';
+      const s = document.createElement('script'); s.src = TESS + 'tesseract.min.js'; s.integrity = TESS_HASH; s.crossOrigin = 'anonymous';
       s.onload = ok; s.onerror = () => no(new Error('OCR indisponível')); document.head.append(s);
     });
     const w = await Tesseract.createWorker('por', 1, {

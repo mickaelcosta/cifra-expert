@@ -83,13 +83,14 @@ test.describe('com DSN', () => {
     await sentryFalso(page);
     await page.goto('/');
     await expect.poll(() => page.evaluate(() => !!window.__sentry?.opcoes)).toBe(true);
-    await page.evaluate(() => history.replaceState(null, '', '?code=SEGREDO123&x=1'));
+    await page.evaluate(() => history.replaceState(null, '', '?code=SEGREDO123&x=1&provider_refresh_token=SEGREDO456'));
     for (let i = 0; i < 25; i++) await page.evaluate(i => setTimeout(() => { throw new Error('repetido ' + i); }), i);
     await expect.poll(() => page.evaluate(() => window.__sentry.eventos.length)).toBe(20);
     await page.waitForTimeout(300);
     const ev = await page.evaluate(() => window.__sentry.eventos);
     expect(ev.length).toBe(20);
     expect(ev[0].url).toContain('code=…');
+    expect(ev[0].url).not.toContain('SEGREDO456'); /* token do Google que volta no login da nuvem */
     expect(JSON.stringify(ev)).not.toContain('SEGREDO123');
   });
 

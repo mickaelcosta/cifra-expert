@@ -2,6 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<!-- segunda barreira contra código injetado: sem eval e sem script escrito dentro da página (inline, onclick=, onerror=).
+     Os players (Spotify, YouTube, Google) carregam scripts de vários endereços que mudam, por isso vale qualquer https: -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' https: blob: 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cifra Expert</title>
 <!-- app instalável (PWA): manifesto, ícones e cores da barra do sistema; o service worker é registrado por js/instalar.js -->
@@ -412,6 +415,15 @@
     </div>
     <p class="muted" id="contaMsg" role="status"></p>
     <div class="acts"><button class="sec" value="cancel" formnovalidate>Fechar</button></div>
+  </form>
+</dialog>
+
+<dialog class="gd memAsk" id="contaPede" aria-labelledby="contaPedeT">
+  <form method="dialog" class="in">
+    <h2 id="contaPedeT">Entrar nesta conta?</h2>
+    <p>Este link entra no app como <b id="contaPedeEmail"></b>.</p>
+    <p class="muted">Se você continuar, as cifras deste aparelho vão para essa conta. Se não foi você que pediu para entrar, ou se o e-mail não é seu, cancele.</p>
+    <div class="acts"><button class="sec" value="cancel" autofocus>Cancelar</button><button class="pri" id="contaPedeOk" value="ok">É a minha conta</button></div>
   </form>
 </dialog>
 

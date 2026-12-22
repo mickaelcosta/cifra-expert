@@ -1,7 +1,7 @@
 // Testes unitários da conta na nuvem (js/nuvem.js): o que sobe, a fila e como o que vem da nuvem entra no aparelho.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { vaiParaNuvem, aplicarLinhas, fila, config } from '../../js/nuvem.js';
+import { vaiParaNuvem, aplicarLinhas, fila, config, loginEsperado } from '../../js/nuvem.js';
 
 const novo = (init = {}) => { const m = new Map(Object.entries(init)); return { m, get: k => m.has(k) ? m.get(k) : null, set: (k, v) => v == null ? m.delete(k) : m.set(k, v) }; };
 
@@ -38,4 +38,14 @@ test('vale o projeto do app; ce_supa troca o projeto', () => {
   assert.match(config(novo()).url, /^https:\/\/\w+\.supabase\.co$/);
   assert.match(config(novo()).key, /^sb_publishable_/);
   assert.deepEqual(config(novo({ ce_supa: JSON.stringify({ url: 'https://x.supabase.co/', key: 'k' }) })), { url: 'https://x.supabase.co', key: 'k' });
+});
+
+test('login só é aceito sem perguntar se foi pedido aqui, há menos de 1 h e para o mesmo e-mail', () => {
+  const agora = 10 * 3600e3, p = (at, email = '') => JSON.stringify({ at, email });
+  assert.equal(loginEsperado(p(agora - 60e3), 'a@b.com', agora), true); /* Google: não se sabe o e-mail antes */
+  assert.equal(loginEsperado(p(agora - 60e3, 'A@b.com'), 'a@B.com', agora), true);
+  assert.equal(loginEsperado(p(agora - 60e3, 'a@b.com'), 'outro@b.com', agora), false);
+  assert.equal(loginEsperado(p(agora - 2 * 3600e3), 'a@b.com', agora), false);
+  assert.equal(loginEsperado(null, 'a@b.com', agora), false);
+  assert.equal(loginEsperado('estragado', 'a@b.com', agora), false);
 });

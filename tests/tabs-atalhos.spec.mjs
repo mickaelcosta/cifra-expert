@@ -8,7 +8,7 @@ test.use({ storage: VOLTOU });
 const desenhada = page => expect(page.locator('.tabsheet[data-pronto="1"] .tabarea svg').first()).toBeVisible({ timeout: 30_000 });
 const somPronto = page => expect(page.locator('#tabPlay')).toBeEnabled({ timeout: 30_000 });
 /* o estado da tab aberta (js/tab.js), lido direto do módulo */
-const tab = (page, fn) => page.evaluate(async f => { const { T } = await import('/js/tab.js'); return new Function('return ' + f)()(T); }, fn.toString());
+const tab = async (page, fn) => (await page.evaluateHandle(async () => (await import('/js/tab.js')).T)).evaluate(fn);
 async function abrirGp(page) {
   await page.locator('#pdfInput').setInputFiles({ name: 'Tab de Teste.gp', mimeType: '', buffer: await readFile(GP) });
   await desenhada(page);
