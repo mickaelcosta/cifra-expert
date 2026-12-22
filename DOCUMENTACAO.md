@@ -90,7 +90,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/memoria.js` | funções puras da memória por cifra (`lembrar`, `guardar`, `guardarMusica`, `musicaDaAba`, `esquecer`, `resumo`) |
 | `js/youtube.js` | aba YouTube: IFrame Player API, busca pela Data API (com cache), detecção de anúncio, volume |
 | `js/spotify-premium.js` | aba Spotify Premium: login PKCE, renovação do token, Web Playback SDK, volume, busca de faixas |
-| `js/spotify-link.js` | aba Link Spotify: visual do player do Premium (capa e nome pelo oEmbed, voltar ao começo, ±10 s, play, barra de tempo) comandando o player embutido do Spotify, que fica escondido embaixo (iFrame API, prévia de 30 s sem login); avisos da aba em `#eMsg` (`linkAviso`) |
+| `js/spotify-link.js` | aba Link Spotify: o player embutido do próprio Spotify, inteiro e sempre à vista (iFrame API, prévia de 30 s sem login); o oEmbed dá só o nome da faixa, para a busca da letra; avisos da aba em `#eMsg` (`linkAviso`) |
 | `js/audio.js` | aba Áudio (MP3): arquivo de áudio, medição de BPM do áudio, BPM público do Deezer, pasta de músicas pareada com as cifras |
 | `js/drive.js` | Google Drive: login (Google Identity Services), escolher pasta, listar PDFs e tabs recursivamente, baixar a cifra |
 | `js/partitura.js` | leitura do PDF: linhas de texto, OCR de páginas escaneadas (Tesseract), pautas e barras de compasso lidas da imagem, fórmula de compasso e andamento escritos, modelo da partitura com ritornelos/casas/D.C./D.S./Coda/Fine |
@@ -338,6 +338,9 @@ converte de um tipo para o outro, para nenhuma marca sumir ao criar a primeira r
 flutuante `#zbar` (para onde os botões `#toggles` são movidos enquanto o modo está ligado). Entra sozinho
 quando a música começa a tocar; sair à mão (botão ou Esc) impede a entrada automática nessa cifra (`zSkip`).
 
+No celular, com o YouTube tocando, `yPrender()` (youtube.js) põe a classe `ytPreso` no `<html>`: o vídeo fica preso no
+topo (deitado, no canto direito) e a cifra encolhe para não ficar por baixo dele. No modo estudo ele continua preso na pausa.
+
 ### App instalável (PWA)
 
 O site pode ser instalado no celular, tablet ou computador ("Instalar app" no Chrome, "Adicionar à Tela de
@@ -532,7 +535,7 @@ Uma chave nova por cifra que deve ser apagada por "Esquecer" entra em `CHAVES` (
 | alphaTab 1.9.0 (jsDelivr, licença MPL-2.0) | ler, desenhar e tocar tabs do Guitar Pro e MusicXML; fonte das notas (Bravura) e soundfont vêm do mesmo endereço, e o service worker guarda tudo para uso sem internet | `tab.js`, `sw.js` |
 | YouTube IFrame API + Data API v3 | tocar e buscar vídeos (chave `APP_YT_KEY`, restrita ao domínio do site) | `youtube.js` |
 | Spotify Web API, Web Playback SDK, login PKCE | aba Premium e playlists (ID `APP_SPOTIFY_CID`) | `spotify-premium.js`, playlist em `app.js` |
-| Spotify iFrame API + oEmbed (`open.spotify.com/oembed`) | aba Link Spotify: tocar (só tocar, pausar e pular; sem volume nem troca de música) e nome + capa da faixa (o oEmbed não traz o artista) | `spotify-link.js` |
+| Spotify iFrame API + oEmbed (`open.spotify.com/oembed`) | aba Link Spotify: tocar (só tocar, pausar e pular; sem volume nem troca de música) e nome da faixa (o oEmbed não traz o artista) | `spotify-link.js` |
 | Google Identity Services + Drive API v3 (`drive.readonly`) | pasta de cifras no Drive (ID `APP_GOOGLE_CID`) | `drive.js` |
 | LRCLIB | letra sincronizada | `letra.js` |
 | Deezer (JSONP) | BPM público da música | `audio.js` |
@@ -563,8 +566,12 @@ O que o app precisa manter para cumprir as regras das APIs (conferidas em dezemb
 - **YouTube** ([regras](https://developers.google.com/youtube/terms/developer-policies)): dado da API guardado por no
   máximo 30 dias (`ytCache` e `ytCacheLimpar` em `youtube.js`, `semDadosDaApi` em `memoria.js`); vídeo com pelo menos
   200 × 200 px, sem nada por cima e à vista enquanto toca; marca do YouTube com link (`#yLogo`) e links dos termos e da privacidade na aba.
+- **Player do Link Spotify** ([termos](https://developer.spotify.com/documentation/embeds/terms)): inteiro, sem nada por
+  cima e nunca escondido enquanto toca.
 - **Spotify** ([regras](https://developer.spotify.com/policy)): marca e link de volta junto de nome e capa (`.spLogo`,
   `spAbrir`), capa sem corte nem nada por cima, nome de faixa não fica guardado, só as permissões que o app usa em `SCOPES`.
+- **Risco aceito pelo dono do app (dezembro de 2026):** a cifra rola junto com o Spotify, embora a regra III.6 proíba
+  sincronizar gravações com mídia visual.
 - Nome de música vindo do YouTube ou do Spotify nunca vai para o localStorage nem para a nuvem: no "Esquecer" ele aparece
   só se a música carregou nesta visita (`lembrarTitulo`). `limparDadosDaApi` apaga, ao abrir, o que versões antigas guardaram.
 - As marcas ficam em `icones/` (`spotify-logo.svg`, `spotify-icone.svg`, `youtube-logo.svg`), só redimensionadas.

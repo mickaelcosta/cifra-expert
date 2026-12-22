@@ -101,12 +101,11 @@ test.describe('Spotify', () => {
     await expect(page.locator('#eMsg')).toContainText('Link não reconhecido');
     await page.locator('#linkInput').fill('https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=abc');
     await page.locator('#linkInput').press('Enter');
-    await expect(page.locator('#eTitle')).toHaveText('Música carregada');
     await expect(page.locator('#eMsg')).toBeHidden();
     expect(await page.evaluate(() => localStorage.getItem('ce_link'))).toBe('spotify:track:4uLU6hMCjMI75M1A2tKUQC');
   });
 
-  test('Link Spotify: visual do Premium (capa, nome, controles) comandando o player do Spotify escondido', async ({ page }) => {
+  test('Link Spotify: o player oficial aparece inteiro, e um link errado não o tira da tela', async ({ page }) => {
     /* iFrame API falsa: guarda o que o app pede e responde com playback_update como a de verdade */
     await page.route('https://open.spotify.com/embed/iframe-api/**', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: `
       window.__eCmd = [];
@@ -123,28 +122,15 @@ test.describe('Spotify', () => {
     await page.locator('#tabLink').click();
     await page.locator('#linkInput').fill('https://open.spotify.com/intl-pt/track/4uLU6hMCjMI75M1A2tKUQC?si=abc');
     await page.locator('#linkInput').press('Enter');
-    await expect(page.locator('#eTitle')).toHaveText('Pra São Jorge');
-    await expect(page.locator('#eArt')).toHaveCSS('background-image', /data:image/);
 
-    /* o player do Spotify fica na página, mas fechado; o botão mostra e esconde */
-    await expect(page.locator('#embedBox')).toHaveCSS('height', '0px');
-    await page.locator('#embedBtn').click();
-    expect(await page.locator('#embedBox').evaluate(e => e.offsetHeight)).toBeGreaterThan(100);
-    await page.locator('#embedBtn').click();
-    await expect(page.locator('#embedBox')).toHaveCSS('height', '0px');
-
-    await page.locator('#ePlay').click();
-    await expect(page.locator('#ePlay')).toHaveAttribute('aria-label', 'Pausar');
-    await expect(page.locator('#eDur')).toHaveText('3:47');
-    await page.locator('#eFwd').click();
-    await page.locator('#eRestart').click();
-    expect(await page.evaluate(() => window.__eCmd)).toEqual(['play', 'seek 10', 'seek 0']);
+    await expect(page.locator('#embedBox iframe')).toBeVisible();
+    expect(await page.locator('#embedBox').evaluate(e => e.offsetHeight)).toBeGreaterThanOrEqual(152);
 
     /* um link errado avisa embaixo do campo, sem apagar a música carregada */
     await page.locator('#linkInput').fill('https://open.spotify.com/album/xyz');
     await page.locator('#linkInput').press('Enter');
     await expect(page.locator('#eMsg')).toContainText('Link não reconhecido');
-    await expect(page.locator('#eTitle')).toHaveText('Pra São Jorge');
+    await expect(page.locator('#embedBox')).toBeVisible();
   });
 
   test('Spotify Premium sem login: mostra o botão de entrar', async ({ page }) => {

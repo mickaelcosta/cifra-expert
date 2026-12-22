@@ -30,15 +30,38 @@ test.describe('YouTube', () => {
   });
 });
 
+test.describe('YouTube no celular', () => {
+  test.use({ storage: { ...VOLTOU, ce_premium: 'nao', ce_tab: 'yt' } });
+  for (const [nome, viewport] of [['em pé', { width: 390, height: 844 }], ['deitado', { width: 740, height: 360 }]])
+    test('o vídeo fica inteiro na tela enquanto toca, sem cobrir a cifra: ' + nome, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      await page.locator('#pdfInput').setInputFiles(await pdf('Espelho - João Nogueira.pdf'));
+      await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
+      await expect(page.locator('#yTitle')).toHaveText('Chorinho de Boas-Vindas');
+      await page.evaluate(() => window.__ytPlayers[0].playVideo());
+      await expect(page.locator('html.estudo.ytPreso')).toHaveCount(1);
+      const medir = () => page.evaluate(() => { const r = e => { const b = document.querySelector(e).getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; }; return { v: r('#ytBox'), s: r('.score'), W: innerWidth, H: innerHeight }; });
+      const { v, s, W, H } = await medir();
+      expect(v.w).toBeGreaterThanOrEqual(200); expect(v.h).toBeGreaterThanOrEqual(200);
+      expect(v.x >= 0 && v.y >= 0 && v.r <= W && v.b <= H).toBe(true);
+      expect(s.y >= v.b - 1 || s.r <= v.x + 1).toBe(true);
+      /* rolar a página não tira o vídeo da tela */
+      await page.evaluate(() => scrollTo(0, 99999));
+      expect((await medir()).v.y).toBe(0);
+      await page.locator('#tabPrem').evaluate(b => b.click());
+      await expect(page.locator('html.ytPreso')).toHaveCount(0);
+    });
+});
+
 test.describe('Spotify', () => {
   test.use({ storage: VOLTOU });
-  test('marca do Spotify com link de volta para a música', async ({ page }) => {
+  test('Link Spotify: o player oficial aparece inteiro', async ({ page }) => {
     await page.goto('/');
     await page.locator('#tabLink').click();
     await page.locator('#linkInput').fill('https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC');
     await page.evaluate(() => window.onSpotifyIframeApiReady({ createController() {} }));
     await page.locator('#linkInput').press('Enter');
-    await expect(page.locator('#eOpen')).toHaveAttribute('href', 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC');
-    expect(await page.locator('#eOpen img').evaluate(i => i.offsetWidth)).toBeGreaterThanOrEqual(70);
+    expect(await page.locator('#embedBox').evaluate(e => e.offsetHeight)).toBeGreaterThanOrEqual(152);
   });
 });

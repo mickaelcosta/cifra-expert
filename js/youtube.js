@@ -69,6 +69,12 @@ export function yVolSet(v, muted) {
   yVolUi();
   if (yReady) { yP.setVolume(yVol); yMuted ? yP.mute() : yP.unMute(); }
 }
+/* prende o vídeo na tela do celular (CSS html.ytPreso) enquanto toca. No modo estudo continua preso na pausa,
+   para a cifra não mudar de tamanho a cada pausa. */
+function yPrender() {
+  const c = document.documentElement.classList;
+  c.toggle('ytPreso', curTab === 'yt' && !!yId && (yPlaying || c.contains('ytPreso') && c.contains('estudo')));
+}
 function yUi() {
   const pos = yPosNow(), d = yDurNow();
   $('yPlay').innerHTML = yPlaying ? PAUSE : PLAY; $('yPlay').setAttribute('aria-label', yPlaying ? 'Pausar' : 'Tocar');
@@ -108,7 +114,7 @@ export async function ytEnsure() {
           if (d.title) { yWantSheet = false; const m = ytParse(d.title, d.author); yMeta = m; ytSheet(m, d.title); }
         }
         if (e.data === 1 || e.data === 5) { const d = yP.getVideoData?.() || {}; if (d.title && !yMeta.title) yMeta = ytParse(d.title, d.author); if (d.title) { $('yTitle').textContent = d.title; lembrarTitulo(yId, d.title); } }
-        rateUi(); yUi();
+        yPrender(); rateUi(); yUi();
       },
       onPlaybackRateChange: () => rateUi(),
       onAutoplayBlocked: () => { $('yInfo').textContent = 'O navegador não deixou tocar sozinho. Toque no play do vídeo.'; },
@@ -220,7 +226,7 @@ export function iniciarYouTube() {
   $('yVol').oninput = () => yVolSet(+$('yVol').value, false);
   $('yMute').onclick = () => { if (yMuted || !yVol) yVolSet(yVol || yVolPrev || 100, false); else yVolSet(yVol, true); };
   yVolUi();
-  setInterval(() => { if (curTab === 'yt' && yReady) yUi(); }, 250);
+  setInterval(() => { yPrender(); if (curTab === 'yt' && yReady) yUi(); }, 250);
   $('ytKeyForm').onsubmit = e => { e.preventDefault(); store.set('ce_ytkey', $('ytKeyInput').value.trim() || null); ytKeyUi(); };
   ytKeyUi();
   $('ytForm').onsubmit = async e => {
