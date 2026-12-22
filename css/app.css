@@ -165,7 +165,8 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .plHead{display:flex;align-items:center;gap:8px;margin:4px 0 6px}
 .plHead b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* o YouTube não deixa tocar com o vídeo fora da tela: ao rolar a coluna ele gruda na borda; no celular, ver html.ytPreso */
-.ytBox{position:sticky;top:0;bottom:0;z-index:3;aspect-ratio:16/9;min-height:200px;border-radius:12px;overflow:hidden;background:#000;margin-top:12px}
+/* width:100% porque, com a altura mínima, a proporção 16/9 alargaria a caixa além da tela num celular de 360 px */
+.ytBox{width:100%;position:sticky;top:0;bottom:0;z-index:3;aspect-ratio:16/9;min-height:200px;border-radius:12px;overflow:hidden;background:#000;margin-top:12px}
 .ytBox iframe,.ytBox #yt{position:absolute;inset:0;width:100%;height:100%;border:0}
 #paneYt .res{margin-top:10px}
 #paneYt .res img{width:64px;height:44px}
@@ -231,7 +232,7 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .tg button[aria-pressed=true]{border-color:var(--acl)}
 .tg button[aria-pressed=true]::before{background-color:#478094;box-shadow:inset 0 0 0 2px #478094;background-image:radial-gradient(circle at 19px 7px,#fff 5px,transparent 5.5px)}
 .score{position:relative}
-.pdfbar{display:flex;align-items:center;gap:6px;padding:6px 10px;background:#323639;color:#f1f1f1;font-size:14px;min-height:52px}
+.pdfbar{display:flex;flex:none;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;padding:6px 10px;background:#323639;color:#f1f1f1;font-size:14px;min-height:52px}
 .pdfbar[hidden]{display:none}
 .pdfbar .fn{flex:1 1 0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:6px}
 .pdfbar .mid{display:flex;align-items:center;gap:4px;flex:none}
@@ -251,7 +252,9 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .tabbar .ib svg,.tabbar #tabPlay .icon{width:20px;height:20px;fill:currentColor}
 .tabbar select{height:30px;min-height:30px;border:0;border-radius:4px;background:#191b1c;color:#fff;font:inherit;font-size:14px;max-width:180px;padding:0 6px}
 .tabbar select:disabled{opacity:.7}
-.tabbar{flex-wrap:wrap}
+.tabbar{justify-content:flex-start}
+/* em tela estreita os botões descem de linha: sem isso os últimos ficavam fora da tela */
+.tabbar .mid{flex:0 1 auto;flex-wrap:wrap}
 .tabbar .tctl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .tabbar .tctl button,.pdfbar .parBtn{min-height:30px;height:30px;padding:0 12px;font-size:13px;background:transparent;color:inherit;border:1px solid #ffffff40}
 .tabbar .tctl button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#000}
@@ -271,7 +274,7 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
    ".zbar #tabMid .ib" (display:grid) é mais específica e mostrava um segundo botão de tocar */
 .zbar #tabMid #tabPlay{display:none}
 /* volume das trilhas (#tabMix): por trilha, uma caixa (toca ou não) e o volume; embaixo, o geral. No menu do modo estudo abre para cima */
-.mixWrap #tabMixPop{width:min(360px,86vw);gap:8px;padding:12px;color:var(--ink);font-size:14px;line-height:1.35;cursor:default;text-align:left}
+.mixWrap #tabMixPop{width:min(330px,86vw);gap:8px;padding:12px;color:var(--ink);font-size:14px;line-height:1.35;cursor:default;text-align:left}
 .mixWrap #tabMixPop ul{list-style:none;margin:0;padding:0;display:grid;gap:2px;max-height:50vh;overflow:auto}
 .mixWrap #tabMixPop li,.mixWrap .mixGeral{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px;align-items:center;gap:10px;margin:0}
 .mixWrap .mixGeral{border-top:1px solid var(--line);padding-top:8px;font-weight:600}
@@ -290,7 +293,7 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 #tabMix.has::after{content:"";position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:#ff5c5c}
 .mixWrap[hidden]{display:none}
 .tabsheet.marcando .tabarea{cursor:crosshair}
-@media (max-width:820px){.tabbar{flex-wrap:wrap}.tabbar .fn{flex-basis:100%;margin:0 0 2px 6px}}
+@media (max-width:820px){.tabbar .fn{flex-basis:100%;margin:0 0 2px 6px}}
 /* área da tab: papel branco (o alphaTab desenha em preto) e as cores do cursor, do compasso e das notas tocando */
 /* isolation: o cursor do alphaTab tem z-index alto e aparecia por cima da lista de volumes */
 .tabsheet{isolation:isolate;position:absolute;inset:0;overflow:auto;background:#fff;color:#000;outline:none}
@@ -404,6 +407,30 @@ body.dragging iframe{pointer-events:none}
   html.ytPreso body{padding:0 240px 0 0}
   html.ytPreso .score{height:80vh;height:80svh;min-height:0;scroll-margin-top:0}
   html.ytPreso.estudo .score{height:100vh;height:100svh}
+}
+/* vídeo parado: não precisa grudar na borda, e grudado ele cobria a busca (tocando, html.ytPreso cuida dele) */
+@media(max-width:820px),(max-height:500px){html:not(.ytPreso) .ytBox{position:relative;bottom:auto}}
+/* celular em pé ou deitado: a lista de cifras cobre a cifra em vez de espremê-la (e fecha ao abrir uma, ver telaPequena no app.js) */
+@media(max-width:520px),(max-height:500px){
+  .body{position:relative}
+  .side{position:absolute;inset:0;width:auto;z-index:6}
+  .side+.split{display:none}
+}
+/* celular em pé: os botões das barras correm em duas linhas (o nome da cifra já está no cabeçalho) */
+@media(max-width:520px){
+  .pdfbar .mid{display:contents}
+  .pdfbar:not(.tabbar) .fn,.pdfbar .sep{display:none}
+  .pdfbar{justify-content:space-between}
+  .tabbar{justify-content:flex-start}
+  /* a ajuda comprida cobria a barra num celular pequeno: mostra 3 linhas e o resto rola com o dedo */
+  #syncInfo{max-height:3.9em;overflow-y:auto}
+}
+/* celular deitado: as barras tomam quase toda a altura, então a coluna da cifra rola inteira e a ajuda ocupa no máximo 2 linhas */
+@media(max-height:500px){
+  html:not(.estudo) .score{overflow-y:auto}
+  html:not(.estudo) .body{flex:none;height:85vh;height:85svh}
+  .status{position:sticky;margin:0 12px;padding:3px 6px 3px 10px;font-size:12px}
+  #syncInfo{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 }
 /* boas-vindas (primeiro acesso) */
 .wl{width:min(620px,96vw)}

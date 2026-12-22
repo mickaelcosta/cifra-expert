@@ -2,7 +2,7 @@
 import { $, PLAY, PAUSE, fmt, store, esc } from './util.js';
 import { avisarErro } from './erros.js';
 import { findSheetIn, ytIdOf, isoMs, ytParse, norm, semExt } from './nomes.js';
-import { setPlSkipFind, openPdf, curPath, setCurPath, treeItems, renderTree, curTab, findSheet, now, rate, rateUi, flash } from './app.js';
+import { setPlSkipFind, openPdf, curPath, setCurPath, treeItems, renderTree, curTab, cifraArq, findSheet, now, rate, rateUi, flash } from './app.js';
 import { driveOpen } from './drive.js';
 import { lembrarTitulo } from './memoria.js';
 import { VOL_ON, VOL_OFF } from './spotify-premium.js';
@@ -129,8 +129,10 @@ export async function ytEnsure() {
     }
   });
 }
+/* sobe a cada vídeo escolhido ou busca nova: uma busca automática que demorou compara e desiste */
+let yVez = 0;
 /* o vídeo guardado para a cifra (memória por cifra): carrega parado, sem gastar busca */
-export function ytAbrir(v) { yAuto = null; yWantSheet = false; $('ytInput').value = v.title || ''; ytLoad(v); $('yInfo').textContent = 'O vídeo que você usou com esta cifra. Dê play: a cifra acompanha.'; }
+export function ytAbrir(v) { yVez++; yAuto = null; yWantSheet = false; $('ytInput').value = v.title || ''; ytLoad(v); $('yInfo').textContent = 'O vídeo que você usou com esta cifra. Dê play: a cifra acompanha.'; }
 /* carrega um vídeo parado (como o Spotify Premium faz ao abrir a cifra); o play é seu */
 function ytLoad(v) {
   yId = v.id; yContentDur = v.dur || 0; yHold = 0; yInAd = false;
@@ -193,15 +195,18 @@ export async function ytAuto(g) {
   ytEnsure();
   if (!ytKey()) { $('yInfo').innerHTML = 'Para ouvir “' + esc(q) + '”, ' + ytSearchLink(q) + ', copie o link do vídeo e cole acima.'; return; }
   $('yInfo').textContent = 'Buscando “' + q + '” no YouTube…';
+  /* a resposta pode chegar depois de a pessoa abrir outra cifra ou escolher outro vídeo: aí ela não vale mais */
+  const arq = cifraArq, vez = ++yVez, velha = () => arq !== cifraArq || vez !== yVez;
   try {
     const list = await ytSearch(q);
+    if (velha()) return;
     ytRender(list);
     if (!list.length) { $('yInfo').textContent = 'Nada encontrado para “' + q + '”. Ajuste a busca acima.'; return; }
     yAuto = { list, i: 0 };
     yWantSheet = false;
     ytLoad({ ...list[0], meta: { title: g.title, artist: g.artist, daCifra: true }, auto: true });
     $('yInfo').textContent = 'Encontrado. Dê play: a cifra acompanha. Não é a gravação certa? Escolha outra abaixo.';
-  } catch (err) { avisarErro('youtube-busca', err); $('yInfo').innerHTML = 'Busca no YouTube: ' + esc(err.message) + '. Ou ' + ytSearchLink(q) + ' e cole o link acima.'; }
+  } catch (err) { avisarErro('youtube-busca', err); if (!velha()) $('yInfo').innerHTML = 'Busca no YouTube: ' + esc(err.message) + '. Ou ' + ytSearchLink(q) + ' e cole o link acima.'; }
 }
 /* tocou um vídeo escolhido por você: abre a cifra dele, se estiver na sua pasta */
 function ytSheet(m, raw) {
@@ -233,17 +238,17 @@ export function iniciarYouTube() {
     e.preventDefault();
     const q = $('ytInput').value.trim();
     if (!q) return;
-    const id = ytIdOf(q);
+    const vez = ++yVez, id = ytIdOf(q);
     if (id) { yAuto = null; yWantSheet = true; ytLoad({ id }); return; }
     if (!ytKey()) { $('yInfo').innerHTML = 'Para buscar aqui, coloque uma chave de API em “Busca automática pela cifra” (abaixo). Ou ' + ytSearchLink(q) + ' e cole o link acima.'; return; }
     $('ytResults').innerHTML = '<li><small>Buscando…</small></li>';
-    try { ytRender(await ytSearch(q)); }
-    catch (err) { $('ytResults').innerHTML = `<li><small>${esc(err.message)}</small></li>`; }
+    try { const l = await ytSearch(q); if (vez === yVez) ytRender(l); }
+    catch (err) { if (vez === yVez) $('ytResults').innerHTML = `<li><small>${esc(err.message)}</small></li>`; }
   };
   $('ytResults').onclick = e => {
     const b = e.target.closest('button[data-y]'); if (!b) return;
     const v = yList.find(x => x.id === b.dataset.y); if (!v) return;
-    yAuto = null;
+    yAuto = null; yVez++;
     ytLoad(v);
     const m = ytParse(v.title, v.ch); yMeta = m; yWantSheet = false; ytSheet(m, v.title);
   };

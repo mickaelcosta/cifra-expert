@@ -161,3 +161,22 @@ export function pdfDeTexto(linhas) {
   out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + pos.map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('') + `trailer<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
   return Buffer.from(out, 'latin1');
 }
+/* Spotify Web Playback SDK falso: "toca" o que a API mandar e avisa o app como o de verdade */
+export const FAKE_SP = `
+window.Spotify = { Player: function () {
+  const p = this, L = {};
+  let playing = false, pos = 0, at = 0, track = null;
+  const emit = () => L.player_state_changed && L.player_state_changed({ paused: !playing, position: playing ? pos + performance.now() - at : pos, duration: 180000, track_window: { current_track: track } });
+  const ok = () => Promise.resolve();
+  Object.assign(p, {
+    addListener(e, f) { L[e] = f; }, connect() { setTimeout(() => L.ready && L.ready({ device_id: 'dev1' }), 10); return Promise.resolve(true); },
+    setVolume: ok, seek: ok, activateElement() {}, disconnect() {}, previousTrack() {}, nextTrack() {},
+    pause() { if (playing) pos += performance.now() - at; playing = false; emit(); return ok(); },
+    resume() { playing = true; at = performance.now(); emit(); return ok(); },
+    togglePlay() { return playing ? p.pause() : p.resume(); },
+    _load(uri) { track = { uri, name: 'Espelho (Spotify)', artists: [{ name: 'João Nogueira' }], album: { images: [] } }; playing = true; pos = 0; at = performance.now(); emit(); }
+  });
+  window.__sp = p;
+} };
+setTimeout(() => window.onSpotifyWebPlaybackSDKReady && window.onSpotifyWebPlaybackSDKReady(), 0);
+`;

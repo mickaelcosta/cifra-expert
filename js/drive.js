@@ -79,7 +79,8 @@ async function driveWalk(id, path, out, seen = new Set()) {
   for (const f of files) {
     if (f.mimeType === FOLDER) continue;
     const pdf = f.mimeType === 'application/pdf', name = pdf && !/\.pdf$/i.test(f.name) ? f.name + '.pdf' : f.name;
-    if (pdf || isCifra({ name })) out.push({ path: path + '/' + f.name, file: { name, type: tipoDe(name) }, drive: f.id });
+    /* a barra no nome ("AC/DC") viraria uma pasta na árvore */
+    if (pdf || isCifra({ name })) out.push({ path: path + '/' + f.name.replace(/\//g, '-'), file: { name, type: tipoDe(name) }, drive: f.id });
   }
   for (const f of files) if (f.mimeType === FOLDER) await driveWalk(f.id, path + '/' + f.name.replace(/\//g, '-'), out, seen);
 }
@@ -133,6 +134,7 @@ function pickerOpen() {
     $('gdList').innerHTML = '<li><p>Clique em “Conectar” para o Google pedir sua permissão.</p></li>';
     $('gdUse').textContent = 'Conectar';
     $('gdUse').dataset.mode = 'connect';
+    $('gdUse').disabled = false; /* "Compartilhados comigo" deixa o botão desligado */
     return;
   }
   $('gdUse').textContent = 'Abrir esta pasta';

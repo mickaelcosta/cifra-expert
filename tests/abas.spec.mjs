@@ -1,30 +1,11 @@
 // Música da cifra em cada aba: trocar de aba com a cifra aberta busca a música lá também,
 // e cada aba guarda a sua (botão do relógio), seja a cifra aberta por "Abrir PDF", arrastada ou enviada pelo app.
-import { test, expect, VOLTOU, PDF } from './fixtures.mjs';
+import { test, expect, VOLTOU, PDF, FAKE_SP } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 
 const NOME = 'Espelho - João Nogueira.pdf';
 const mem = page => page.evaluate(n => JSON.parse(localStorage.getItem('ce_cifra:' + n) || '{}'), NOME);
 
-/* Spotify Web Playback SDK falso: "toca" o que a API mandar e avisa o app como o de verdade */
-const FAKE_SP = `
-window.Spotify = { Player: function () {
-  const p = this, L = {};
-  let playing = false, pos = 0, at = 0, track = null;
-  const emit = () => L.player_state_changed && L.player_state_changed({ paused: !playing, position: playing ? pos + performance.now() - at : pos, duration: 180000, track_window: { current_track: track } });
-  const ok = () => Promise.resolve();
-  Object.assign(p, {
-    addListener(e, f) { L[e] = f; }, connect() { setTimeout(() => L.ready && L.ready({ device_id: 'dev1' }), 10); return Promise.resolve(true); },
-    setVolume: ok, seek: ok, activateElement() {}, disconnect() {}, previousTrack() {}, nextTrack() {},
-    pause() { if (playing) pos += performance.now() - at; playing = false; emit(); return ok(); },
-    resume() { playing = true; at = performance.now(); emit(); return ok(); },
-    togglePlay() { return playing ? p.pause() : p.resume(); },
-    _load(uri) { track = { uri, name: 'Espelho (Spotify)', artists: [{ name: 'João Nogueira' }], album: { images: [] } }; playing = true; pos = 0; at = performance.now(); emit(); }
-  });
-  window.__sp = p;
-} };
-setTimeout(() => window.onSpotifyWebPlaybackSDKReady && window.onSpotifyWebPlaybackSDKReady(), 0);
-`;
 const FAIXA = { uri: 'spotify:track:ESPELHO0000000000000001', name: 'Espelho (Spotify)', artists: [{ name: 'João Nogueira' }], album: { images: [] } };
 
 test.use({ storage: { ...VOLTOU, ce_premium: 'sim', ce_tab: 'yt', ce_tok: JSON.stringify({ a: 'tok', r: 'ref', x: 4102444800000 }) } });
