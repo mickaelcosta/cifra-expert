@@ -57,7 +57,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Montar o site (só os arquivos do app, sem testes nem ferramentas)
@@ -77,7 +77,21 @@ jobs:
         with:
           path: _site
           name: github-pages-${{ github.run_attempt }}
+      # o pacote recém-enviado demora alguns segundos para aparecer na lista do GitHub; sem a espera, a publicação
+      # falhava com 'No artifacts named "github-pages-1"'. Se ainda assim falhar, espera mais e tenta uma segunda vez
+      - name: Esperar o pacote aparecer
+        run: sleep 15
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - name: Esperar antes da segunda tentativa
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 45
+      - id: deploy2
+        name: Publicar (segunda tentativa)
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
