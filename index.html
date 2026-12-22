@@ -43,7 +43,7 @@
           <select id="sigIn" aria-label="Fórmula de compasso" title="Quantos tempos tem cada compasso"><option value="">Auto</option><option>2/4</option><option>3/4</option><option>4/4</option><option>2/2</option><option>3/8</option><option>6/8</option><option>9/8</option><option>12/8</option><option>5/4</option><option>7/8</option></select>
           <button type="button" id="tapBtn" title="Toque no ritmo da música (4 vezes ou mais) para descobrir o BPM">Toque</button>
         </span>
-        <button id="roteiro" aria-pressed="false" hidden title="Mostra os compassos numerados e a ordem em que são tocados (ritornelos, casas, D.S., Coda). Clique num compasso para corrigir.">Roteiro</button>
+        <button id="roteiro" aria-pressed="false" hidden title="Ordem em que a música é tocada. Na partitura: ritornelos, casas, D.S., Coda. Na cifra com letra: repetições, pulos e Marcar.">Roteiro</button>
         <button id="zHead" type="button" title="Só a cifra na tela, com as funções num menu flutuante (abre sozinho quando a música começa)"><svg viewBox="0 0 24 24"><path d="M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5z"/></svg>Modo estudo</button>
       </span>
       <button class="afBtn conta" id="contaBtn" type="button" hidden></button>
@@ -82,6 +82,12 @@
       <span class="menu memWrap"><button class="ib" id="memBtn" aria-haspopup="true" aria-expanded="false" aria-label="O que o app lembra desta cifra" title="O que o app lembra desta cifra"><svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8z"/></svg></button>
         <div id="memPop" hidden role="dialog" aria-label="Memória desta cifra"><b>Guardado para esta cifra</b><ul id="memList"></ul><small id="memNote">Música, velocidade, zoom, giro, trecho A–B, marcas, Roteiro e BPM voltam sozinhos quando você abre esta cifra de novo.</small><button id="memForget">Esquecer tudo desta cifra</button></div>
       </span>
+    </div>
+    <div class="rotbar" id="rotBar" hidden role="group" aria-label="Roteiro da cifra">
+      <button type="button" id="rotMark" aria-pressed="false" title="Com a música tocando, clique na linha que está tocando agora. Use quando a rolagem estiver adiantada ou atrasada.">Marcar</button>
+      <button type="button" id="rotAdd" title="Marca um trecho que se repete: clique na primeira linha, depois na última">+ Repetição</button>
+      <span id="rotNova" hidden><span id="rotMsg" role="status"></span><button type="button" id="rotCancel">Cancelar</button></span>
+      <span id="rotReps"></span>
     </div>
     <div class="pdfbar tabbar" id="tabbar" hidden>
       <span class="fn" id="tabTitle"></span>
@@ -372,7 +378,7 @@
       </div></li>
       <li><i>3</i><div>
         <b>Toque</b>
-        <p style="margin:0">Dê play: o quadro verde acompanha a música. Se ficar adiantado ou atrasado, use “Marcar” e toque na linha que está tocando.</p>
+        <p style="margin:0">Dê play: o quadro verde acompanha a música. Se ficar adiantado ou atrasado, use “Marcar” (nas cifras com letra, dentro do “Roteiro”) e toque na linha que está tocando.</p>
       </div></li>
     </ol>
     <div class="acts"><button class="sec" value="close" id="wClose">Começar sem o exemplo</button></div>

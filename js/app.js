@@ -9,7 +9,7 @@ import { au, fMeta, fName, loadAudio, aItems, aRender, audioForSheet, aPlay, ini
 import { REDIRECT, login, tokenReq, api, VOL_ON, VOL_OFF, vol, volMuted, volSet, sdk, deviceId, pPlaying, pPos, pDur, pAt, pMeta, pUri, setPendingAuto, spCid, playUri, startSdk, render, searchTracks, iniciarSpotifyPremium } from './spotify-premium.js';
 import { eCtl, ePaused, ePos, eDur, eAt, eMeta, linkUri, linkAbrir, linkAviso, iniciarSpotifyLink } from './spotify-link.js';
 import { lembrar, guardar, esquecer, resumo, musicaDaAba, guardarMusica } from './memoria.js';
-import { lineModel, lineOn, lineMap, uRect, lineOrderText, drawLineEditor, openLinePop } from './roteiro-letra.js';
+import { lineModel, lineOn, lineMap, uRect, lineOrderText, drawLineEditor, openLinePop, lerRoteiro, linhaEm, drawRoteiroBar, escolhendo, escolherLinha, cancelarRepeticao, iniciarRoteiroLetra } from './roteiro-letra.js';
 import { lerp, timeMap, isScore, tempoNow, tempoUi, scoreMap, mRect, iniciarTempo } from './tempo.js';
 import { lyrCheck } from './letra.js';
 import { readRows, findStaves, orderText } from './partitura.js';
@@ -630,6 +630,7 @@ let plCur = null, plLastUri = null, plCache = null;
 let plWant = null;
 export function plNeed(t) {
   plWant = { name: t.name, artist: (t.artists || []).map(a => a.name).join(', '), uri: t.uri };
+  setMarking(false); setEditing(false); /* fecha a barra do Roteiro da cifra anterior */
   ++openTok; S = null; curPath = null; docP = null; cifraArq = null;
   if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
   $('pdfName').textContent = 'Sem cifra: ' + t.name;
@@ -924,7 +925,8 @@ lpUi();
 
 /* ---------- Visualizador da cifra ---------- */
 /* zoom: 'width' (ajustar à largura), 'page' (página inteira) ou um número = % do tamanho real */
-let zoomMode = store.get('ce_zoom2') || 'width', rot = 0, scrollOn = store.get('ce_scroll') !== '0', marking = false;
+let zoomMode = store.get('ce_zoom2') || 'width', rot = 0, scrollOn = store.get('ce_scroll') !== '0';
+export let marking = false;
 if (zoomMode !== 'width' && zoomMode !== 'page') zoomMode = Math.max(25, Math.min(400, +zoomMode || 100));
 const PT = 96 / 72, STEPS = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400];
 async function showDoc(doc, name, tok) {
@@ -937,7 +939,7 @@ async function showDoc(doc, name, tok) {
   const mbox = document.createElement('div'); mbox.className = 'mbox'; mbox.hidden = true;
   const mbar = document.createElement('i'); mbox.append(mbar);
   box.append(cursor, mbox); el.append(box); v.append(el);
-  closePop(); editing = false; $('roteiro').setAttribute('aria-pressed', false);
+  closePop(); editing = false; cancelarRepeticao(); $('roteiro').setAttribute('aria-pressed', false);
   /* ajustes guardados desta cifra: giro, zoom, velocidade e trecho A–B */
   const mem = lembrar(name), salvo = resumo(name);
   rot = [90, 180, 270].includes(mem.rot) ? mem.rot : 0;
@@ -945,7 +947,8 @@ async function showDoc(doc, name, tok) {
   else if (+mem.zoom > 0) zoomMode = Math.max(25, Math.min(400, Math.round(+mem.zoom)));
   rateSet(+mem.rate > 0 ? Math.max(0.5, Math.min(1.2, +mem.rate)) : 1);
   if (Array.isArray(mem.lp) && mem.lp[1] > mem.lp[0]) { lpA = mem.lp[0]; lpB = mem.lp[1]; lpOn = false; lpUi(); }
-  S = { doc, name, tok, el, box, cursor, mbox, mbar, pages: [], rows: [], items: [], lyric: [], marks: loadMarks(name), edits: loadEdits(name), lyr: null, lyrKey: '', lyrState: '', rendering: 0, ver: 0, scoreVer: -1, score: null, bpm: +store.get('ce_bpm:' + name) || 0, ledits: (() => { try { return JSON.parse(store.get('ce_lscore:' + name) || '{}'); } catch { return {}; } })(), lineVer: -1, line: null, sig: store.get('ce_sig:' + name) || '' };
+  S = { doc, name, tok, el, box, cursor, mbox, mbar, pages: [], rows: [], items: [], lyric: [], marks: loadMarks(name), edits: loadEdits(name), lyr: null, lyrKey: '', lyrState: '', rendering: 0, ver: 0, scoreVer: -1, score: null, bpm: +store.get('ce_bpm:' + name) || 0, ledits: lerRoteiro(name), lineVer: -1, line: null, sig: store.get('ce_sig:' + name) || '' };
+  S.comRoteiro = Object.keys(S.ledits).length > 0;
   for (let i = 1; i <= doc.numPages; i++) {
     const page = await doc.getPage(i);
     if (S.tok !== tok) return;
@@ -1127,16 +1130,25 @@ iniciarAfinador();
    { t, pf } posição na cifra; { t, li } linha do Roteiro da letra; { t, mi } id de compasso da partitura.
    Os mapas de tempo (tempo.js, roteiro-letra.js) usam as marcas para acertar a rolagem com a gravação. */
 function loadMarks(name) { try { return JSON.parse(store.get('ce_marks:' + name) || '[]'); } catch { return []; } }
-function saveMarks() { store.set('ce_marks:' + S.name, S.marks.length ? JSON.stringify(S.marks) : null); S.ver++; drawMarks(); }
+export function saveMarks() { store.set('ce_marks:' + S.name, S.marks.length ? JSON.stringify(S.marks) : null); S.ver++; drawMarks(); }
 function loadEdits(name) { try { return JSON.parse(store.get('ce_score:' + name) || '{}'); } catch { return {}; } }
 function saveEdits() {
   for (const k of Object.keys(S.edits)) if (!Object.keys(S.edits[k]).length) delete S.edits[k];
   store.set('ce_score:' + S.name, Object.keys(S.edits).length ? JSON.stringify(S.edits) : null);
   S.ver++; drawMarks();
 }
+/* cifra com letra (sem compassos): "Marcar" fica dentro do Roteiro, na barra #rotBar. Partitura, e cifra sem linhas
+   lidas (sem Roteiro), continuam com o "Marcar" do cabeçalho. */
+const comLetra = () => !isScore() && !!lineModel();
+/* o Marcar do cabeçalho só some depois de procurar pautas em todas as páginas: até lá uma partitura parece cifra com letra */
+const marcarNoRoteiro = () => !rot && comLetra() && S.pages.every(p => p.staves);
 export function drawMarks() {
   if (!S) return;
-  S.box.querySelectorAll('.mk,.mnum').forEach(x => x.remove());
+  $('markBtn').hidden = marcarNoRoteiro();
+  /* "Marcar" ligado antes de a letra ser lida: continua ligado, agora dentro do Roteiro */
+  if ($('markBtn').hidden && marking && !editing) { setEditing(true); return; }
+  drawRoteiroBar(editing && !rot && comLetra() ? lineModel() : null);
+  S.box.querySelectorAll('.mk,.mnum,.repfx').forEach(x => x.remove());
   if (rot) { $('marksClr').hidden = true; return; }
   const sc = isScore(), lm = !sc && lineModel(), lon = lineOn();
   $('roteiro').hidden = !sc && !lm;
@@ -1149,7 +1161,7 @@ export function drawMarks() {
       const u = lon && lm.U.find(x => x.id === m.li);
       if (!u) continue;
       const r = uRect(u), n = seen[m.li] = (seen[m.li] || 0) + 1;
-      top = r.y + r.h / 2; left = r.x - 40 + (n - 1) * 46;
+      top = r.y + r.h / 2; left = Math.max(2, r.x - 40) + (n - 1) * 46;
     } else if (m.mi != null) {
       const mm = sc?.M.find(x => x.id === m.mi);
       if (!mm) continue;
@@ -1192,11 +1204,13 @@ export function drawMarks() {
   }
   $('marksClr').hidden = !S.marks.length;
 }
-function setMarking(v) {
+export function setMarking(v) {
   marking = v;
-  if (v && editing) setEditing(false);
-  $('markBtn').setAttribute('aria-pressed', v);
+  /* na partitura, Marcar e Roteiro não ficam ligados juntos; na cifra com letra, Marcar é uma função do Roteiro */
+  if (v && editing) { if (comLetra()) { cancelarRepeticao(); closePop(); } else setEditing(false); }
+  $('markBtn').setAttribute('aria-pressed', v); $('rotMark').setAttribute('aria-pressed', v);
   S?.el.classList.toggle('marking', v);
+  if (editing) drawMarks();
   infoUi();
 }
 export let editing = false, popId = null;
@@ -1204,7 +1218,8 @@ export const setPopId = v => { popId = v; };
 function setEditing(v) {
   if (v && rot) { flash('Desgire a página para ver o roteiro.'); return; }
   editing = v;
-  if (v && marking) setMarking(false);
+  if (marking && v !== comLetra()) setMarking(false);
+  if (!v) cancelarRepeticao();
   $('roteiro').setAttribute('aria-pressed', v);
   if (!v) closePop();
   drawMarks(); infoUi();
@@ -1261,6 +1276,7 @@ export function openPop(id) {
 }
 $('roteiro').onclick = () => setEditing(!editing);
 $('markBtn').onclick = () => setMarking(!marking);
+iniciarRoteiroLetra();
 $('marksClr').onclick = () => { if (S) { S.marks = []; saveMarks(); } };
 $('scrollOn').setAttribute('aria-pressed', scrollOn);
 $('scrollOn').onclick = () => { scrollOn = !scrollOn; store.set('ce_scroll', scrollOn ? '1' : '0'); $('scrollOn').setAttribute('aria-pressed', scrollOn); holdUntil = 0; follow = now() + 1500; infoUi(); };
@@ -1393,7 +1409,7 @@ setInterval(async () => {
     pedindoTela = false;
   } else if (!quer && telaAcesa) { const l = telaAcesa; telaAcesa = null; l.release().catch(() => {}); }
 }, 1000);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (popId) { closePop(); drawMarks(); } else if (marking) setMarking(false); else if (editing) setEditing(false); else if (zOn && !keyTyping(e.target)) zSet(false, true); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (popId) { closePop(); drawMarks(); } else if (escolhendo()) cancelarRepeticao(); else if (marking) setMarking(false); else if (editing) setEditing(false); else if (zOn && !keyTyping(e.target)) zSet(false, true); } });
 
 /* holdUntil: até quando a rolagem automática espera porque o usuário rolou a cifra à mão.
    follow: até quando a rolagem continua seguindo mesmo com a música parada (depois de um salto, de uma marca…).
@@ -1427,7 +1443,8 @@ function bindSheet(el) {
     const mk = e.target.closest('.mk');
     if (mk) { S.marks.splice(+mk.dataset.i, 1); saveMarks(); return; }
     const mn = e.target.closest('.mnum');
-    if (mn) { if (popId === mn.dataset.id) { closePop(); drawMarks(); } else openPop(mn.dataset.id); return; }
+    if (escolhendo()) { if (mn) escolherLinha(mn.dataset.id); else flash('Clique em cima de uma linha da cifra.'); return; }
+    if (mn && !(marking && comLetra())) { if (popId === mn.dataset.id) { closePop(); drawMarks(); } else openPop(mn.dataset.id); return; }
     if (!marking) return;
     if (rot) { flash('Desgire a página para marcar.'); return; }
     const s = cur();
@@ -1450,12 +1467,13 @@ function bindSheet(el) {
       flash('Marca salva: compasso ' + (sc.M.indexOf(m) + 1) + ' em ' + fmt(t) + '. Marque outro mais adiante para acertar o andamento.');
       return;
     }
-    const pg = e.target.closest('.pg'); if (!pg) return;
-    const i = S.pages.findIndex(p => p.el === pg), r = pg.getBoundingClientRect();
-    const pf = i + Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    /* com o Roteiro aberto o clique cai no quadro da linha (.mnum); senão, na página */
+    const lin = mn && lineModel()?.U.find(x => x.id === mn.dataset.id), pg = e.target.closest('.pg'); if (!pg && !lin) return;
+    let pf = lin?.pf0;
+    if (!lin) { const r = pg.getBoundingClientRect(); pf = S.pages.findIndex(p => p.el === pg) + Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)); }
     if (lineOn()) {
       const lm = lineModel();
-      const u = lm.U.filter(x => !x.ignore && x.pf0 <= pf + 0.004).at(-1) || lm.U.find(x => !x.ignore);
+      const u = lin || linhaEm(lm, pf);
       const occ = []; lm.order.forEach((ui, k) => { if (lm.U[ui].id === u.id) occ.push(k); });
       if (!occ.length) { flash('Essa linha não é tocada na ordem atual. Confira o roteiro.'); return; }
       S.marks = S.marks.filter(x => x.li == null || Math.abs(x.t - t) > 1500);
@@ -1519,13 +1537,13 @@ export function infoUi() {
   if (!S) return;
   let t, k = 'help';
   const sc = isScore();
-  if (editing && (sc || lineModel())) k = 'edit'; else if (marking) k = 'mark';
+  if (marking) k = 'mark'; else if (editing && (sc || lineModel())) k = 'edit';
   if (modeX && modeX !== k) modeX = '';
   infoKind = k;
   if (now() < infoMsgUntil) t = infoMsg;
-  else if (editing && !sc && lineModel()) { const lm = lineModel(); t = `Roteiro da letra: clique numa linha para marcar início e fim de repetição, quantas vezes repete, ou um pulo para outra linha. Ordem tocada (${lm.order.length} linhas): ${lineOrderText(lm)}`; }
-  else if (editing && sc) t = `Roteiro: clique num compasso para ajustar ritornelo, casa, D.S., Coda… Ordem tocada (${sc.order.length} compassos): ${orderText(sc)}`;
   else if (marking) t = sc ? 'Com a música tocando, clique no compasso que está tocando agora. Melhor: marque o 1º compasso quando a música entrar e outro perto do fim.' : 'Com a música tocando, clique na linha da cifra que está tocando agora.';
+  else if (editing && !sc && lineModel()) { const lm = lineModel(); t = `Roteiro da letra: use “+ Repetição” para cada trecho que se repete, e clique numa linha para ignorar, pular para outra ou terminar a música. Ordem tocada (${lm.order.length} linhas): ${lineOrderText(lm)}`; }
+  else if (editing && sc) t = `Roteiro: clique num compasso para ajustar ritornelo, casa, D.S., Coda… Ordem tocada (${sc.order.length} compassos): ${orderText(sc)}`;
   else if (rot) t = 'Página girada: a rolagem automática fica pausada até voltar a posição normal.';
   else if (!scrollOn) t = 'Rolagem automática desligada.';
   else if (!cur().dur()) t = 'Toque a música para a cifra rolar junto.';
@@ -1538,11 +1556,11 @@ export function infoUi() {
       ' Confira a ordem em “Roteiro”.';
   } else if (lineOn()) {
     const ln = lineMap(cur().dur()), nm = S.marks.filter(m => m.li != null).length;
-    t = `Seguindo o seu roteiro (${ln.K} linhas na ordem)` + (ln.lyr ? `, com a letra sincronizada (${ln.lyr} linhas).` : '. Sem letra sincronizada: use “Marcar” para acertar o tempo.');
+    t = `Seguindo o seu roteiro (${ln.K} linhas na ordem)` + (ln.lyr ? `, com a letra sincronizada (${ln.lyr} linhas).` : '. Sem letra sincronizada: use “Marcar”, dentro do Roteiro, para acertar o tempo.');
     if (nm) t += ` ${nm} marca${nm > 1 ? 's' : ''} sua${nm > 1 ? 's' : ''}.`;
   } else {
     const mp = timeMap(cur().dur()), nm = S.marks.filter(m => m.pf != null).length;
-    t = mp.kind === 'letra' ? `Seguindo a letra (${S.lyr.length} linhas sincronizadas).` : 'Rolando no ritmo da duração da música. Se adiantar ou atrasar, use “Marcar”.';
+    t = mp.kind === 'letra' ? `Seguindo a letra (${S.lyr.length} linhas sincronizadas).` : 'Rolando no ritmo da duração da música. Se adiantar ou atrasar, use “Marcar”' + ($('markBtn').hidden ? ', dentro do Roteiro.' : '.');
     if (mp.kind !== 'letra' && S.lyrState === 'busca') t = 'Procurando a letra sincronizada… ' + t;
     if (mp.kind !== 'letra' && S.lyrState === 'nao-casou') t = 'A letra encontrada não bateu com esta cifra. ' + t;
     if (nm) t += ` ${nm} marca${nm > 1 ? 's' : ''} sua${nm > 1 ? 's' : ''}.`;
@@ -1572,7 +1590,7 @@ function frame() {
   const s = cur(), dur = s.dur(), sc = isScore();
   if (sc && sc !== S.lastSc) { S.lastSc = sc; drawMarks(); }
   /* cifra com letra: o botão Roteiro aparece assim que as linhas do PDF são lidas */
-  if (!sc) { const lm = lineModel(); if (!!lm !== !$('roteiro').hidden || (lm && editing && lm !== S.lastLm)) { S.lastLm = lm; drawMarks(); } }
+  if (!sc) { const lm = lineModel(); if (!!lm !== !$('roteiro').hidden || $('markBtn').hidden !== marcarNoRoteiro() || (lm && editing && lm !== S.lastLm)) { S.lastLm = lm; drawMarks(); } }
   if (!dur || rot) { S.cursor.hidden = true; S.mbox.hidden = true; return; }
   const pos = s.pos(), playing = s.playing(), t = now();
   let y;
@@ -1597,7 +1615,8 @@ function frame() {
   }
   if (Math.abs(pos - lastPos) > 1500) follow = t + 1500;
   lastPos = pos;
-  if (!scrollOn || editing || t < holdUntil || (!playing && t > follow)) return;
+  /* editando o Roteiro a cifra fica parada; com o Marcar ligado ela acompanha a música */
+  if (!scrollOn || (editing && !marking) || t < holdUntil || (!playing && t > follow)) return;
   const el = S.el, target = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, S.box.offsetTop + y - el.clientHeight * 0.3));
   const d = target - el.scrollTop;
   if (Math.abs(d) < 0.5) return;
