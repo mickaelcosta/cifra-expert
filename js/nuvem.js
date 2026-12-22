@@ -75,6 +75,21 @@ async function req(caminho, op = {}) {
 
 /* Volta do login (Google ou link do e-mail): o Supabase devolve a sessão no fim do endereço (#access_token=…).
    Vem antes de tudo e limpa o endereço, para o token não ficar no histórico. */
+/* ce_entrando = { at, email }: o login foi pedido neste navegador, há menos de 1 h (validade do link do e-mail).
+   Sem isso, um link com a sessão de OUTRA pessoa no # faria o app entrar na conta dela e mandar para lá as cifras
+   deste aparelho. Link aberto em outro navegador (ou de outro e-mail) também cai aqui: o app mostra a conta e pergunta. */
+const PEDIDO_VALE = 3600e3;
+const pediuEntrar = email => store.set('ce_entrando', JSON.stringify({ at: Date.now(), email: email || '' }));
+export function loginEsperado(pedido, email, agora = Date.now()) {
+  let p; try { p = JSON.parse(pedido || 'null'); } catch { return false; }
+  return !!p && agora - p.at >= 0 && agora - p.at < PEDIDO_VALE && (!p.email || p.email.toLowerCase() === String(email || '').toLowerCase());
+}
+function confirmarConta(email) {
+  const d = $('contaPede');
+  $('contaPedeEmail').textContent = email;
+  d.returnValue = ''; d.showModal();
+  return new Promise(ok => { d.onclose = () => ok(d.returnValue === 'ok'); });
+}
 async function voltaDoLogin() {
   const h = new URLSearchParams(location.hash.slice(1));
   if (!h.get('access_token') && !h.get('error_description')) return false;
@@ -83,7 +98,10 @@ async function voltaDoLogin() {
   const j = { access_token: h.get('access_token'), refresh_token: h.get('refresh_token'), expires_in: h.get('expires_in') };
   const r = await fetch(cfg.url + '/auth/v1/user', { headers: { apikey: cfg.key, authorization: 'Bearer ' + j.access_token } }).catch(() => null);
   if (!r?.ok) { deps.flash('Não deu para entrar: o login não foi confirmado.'); return false; }
-  guardarSessao({ ...j, user: await r.json() });
+  const user = await r.json(), pedido = store.get('ce_entrando');
+  store.set('ce_entrando', null);
+  if (!loginEsperado(pedido, user.email) && !await confirmarConta(user.email || 'conta sem e-mail')) { deps.flash('Você não entrou na conta. Nada foi enviado.'); return false; }
+  guardarSessao({ ...j, user });
   deps.flash('Conta conectada: ' + conta().email + '. Guardando suas cifras na nuvem…');
   return true;
 }
@@ -92,13 +110,14 @@ const ENDERECO = () => location.origin + location.pathname;
 async function entrarGoogle() {
   /* o login troca de página: a árvore de cifras é guardada antes, como no login do Spotify */
   await deps.antesDeSair();
+  pediuEntrar();
   location.href = cfg.url + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(ENDERECO());
 }
 async function entrarEmail(email) {
   const r = await fetch(cfg.url + '/auth/v1/otp?redirect_to=' + encodeURIComponent(ENDERECO()), {
     method: 'POST', headers: { apikey: cfg.key, 'content-type': 'application/json' }, body: JSON.stringify({ email, create_user: true })
   }).catch(() => null);
-  if (r?.ok) return '';
+  if (r?.ok) { pediuEntrar(email); return ''; }
   if (r?.status === 429) return 'Muitos pedidos seguidos. Espere alguns minutos e tente de novo.';
   return 'Não deu para mandar o e-mail' + (r ? ' (erro ' + r.status + ').' : ': sem internet?');
 }

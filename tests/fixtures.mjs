@@ -13,7 +13,8 @@ const pdfBuild = name => require.resolve('pdfjs-dist/build/' + name);
 const AT_CDN = 'https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.9.0/dist/';
 const AT_DIST = path.join(path.dirname(require.resolve('@coderline/alphatab')));
 const AT_TIPOS = { js: 'text/javascript', mjs: 'text/javascript', woff2: 'font/woff2', woff: 'font/woff', otf: 'font/otf', sf2: 'application/octet-stream', sf3: 'application/octet-stream' };
-const js = body => ({ status: 200, contentType: 'text/javascript', body });
+/* CORS liberado como nos CDNs: os scripts com hash (integrity) são pedidos em modo CORS */
+const js = body => ({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body });
 const alphaTabLocal = route => {
   const arq = path.join(AT_DIST, new URL(route.request().url()).pathname.slice(new URL(AT_CDN).pathname.length));
   return readFile(arq).then(body => route.fulfill({ status: 200, body, headers: { 'content-type': AT_TIPOS[arq.split('.').pop()] || 'application/octet-stream', 'access-control-allow-origin': '*' } }), () => route.fulfill({ status: 404, body: '' }));

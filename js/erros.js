@@ -26,8 +26,9 @@ const fila = [];
 const guardar = e => { if (!sentry && fila.length < LIMITE) fila.push([e.error || new Error(e.message || 'Erro de script')]); };
 const guardarPromessa = e => { if (!sentry && fila.length < LIMITE) fila.push([e.reason]); };
 
-/* tira dos endereços o que não deve sair do aparelho: o código do login do Spotify (?code=), tokens e a chave da API */
-const limpar = s => typeof s === 'string' ? s.replace(/([?&#](?:code|access_token|refresh_token|key|token)=)[^&#\s]+/gi, '$1…') : s;
+/* tira dos endereços o que não deve sair do aparelho: o código do login do Spotify (?code=), a chave da API e
+   qualquer token (o login do Google pela nuvem também devolve provider_token e provider_refresh_token) */
+const limpar = s => typeof s === 'string' ? s.replace(/([?&#](?:code|key|\w*token)=)[^&#\s]+/gi, '$1…') : s;
 
 if (ligado) {
   addEventListener('error', guardar);

@@ -12,12 +12,14 @@ import { cur, musicaTocar, musicaDaTab, teclasNaMusica } from './app.js';
 /* Versão fixa no endereço: o conteúdo nunca muda, então o service worker guarda esses arquivos para usar
    sem internet (ver sw.js). Os testes trocam este endereço pelo pacote npm de mesma versão (fixtures.mjs). */
 export const AT_URL = 'https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.9.0/dist/';
+/* o hash garante que o arquivo do CDN é o esperado; muda junto com a versão */
+const AT_HASH = 'sha384-6xxxZBQ25tRZmoEn3kquC5YX6UFZab3KX1ITou+AMN3K5fdaREO8CSsgm1AcUlm+';
 let carregando = null;
 function alphaTab() {
   return carregando ||= new Promise((ok, no) => {
     if (window.alphaTab) { ok(window.alphaTab); return; }
     const s = document.createElement('script');
-    s.src = AT_URL + 'alphaTab.min.js';
+    s.src = AT_URL + 'alphaTab.min.js'; s.integrity = AT_HASH; s.crossOrigin = 'anonymous';
     s.onload = () => ok(window.alphaTab);
     s.onerror = () => { carregando = null; s.remove(); no(new Error('Não foi possível carregar o leitor de tablaturas. Verifique a internet.')); };
     document.head.append(s);
