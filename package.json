@@ -11,6 +11,10 @@
   "devDependencies": {
     "@coderline/alphatab": "1.9.0",
     "@playwright/test": "1.63.0",
+    "canvas": "file:tests/sem-canvas",
     "pdfjs-dist": "3.11.174"
+  },
+  "overrides": {
+    "canvas": "$canvas"
   }
 }

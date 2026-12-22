@@ -65,6 +65,7 @@ Os logins do Spotify e do Google só aceitam os endereços cadastrados nos apps 
 | `tests/` | testes de ponta a ponta (Playwright) e unitários (Node); ver `tests/LEIA-ME.md` |
 | `.github/workflows/testes-e-publicacao.yml` | roda os testes em todo push/PR e publica no Pages a partir da `main` |
 | `package.json` | só ferramentas de teste (`@playwright/test`, `pdfjs-dist`, `@coderline/alphatab`); o app não tem dependências npm (pdf.js e alphaTab vêm de CDN) |
+| `tests/sem-canvas/` | pacote vazio que entra no lugar do `canvas` (opcional do `pdfjs-dist`, para desenhar no Node, que os testes não usam): o de verdade traz o `tar`, com alertas de segurança |
 | `DOCUMENTACAO.md` | este arquivo |
 | `README.md`, `CLAUDE.md` | apresentação do repositório; regras para quem (pessoa ou Claude) muda o código |
 | `.github/pull_request_template.md` | checklist do PR, inclusive atualizar esta documentação |

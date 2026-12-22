@@ -31,11 +31,15 @@ const test = base.extend({
 /* espera o service worker controlar a página e ter guardado o app (página, app.js e o pdf.js) */
 async function esperarGuardado(page) {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-  await page.waitForFunction(async () => {
-    const tem = async u => !!(await caches.match(u));
-    return await tem(new URL('./', location).href) && await tem(new URL('js/app.js', location).href) &&
-      await tem('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js');
-  }, null, { timeout: 15_000 });
+  /* expect.poll, e não waitForFunction: com função async ele não repete até dar certo, e o teste ficava sem internet
+     antes de todos os arquivos estarem guardados. Confere todos os js e css: sem um módulo o app não inicia. */
+  await expect.poll(() => page.evaluate(async () => {
+    const daqui = performance.getEntriesByType('resource').map(r => r.name).filter(u => u.startsWith(location.origin) && /\.(js|css)$/.test(u));
+    const faltam = [];
+    for (const u of [new URL('./', location).href, new URL('js/app.js', location).href, ...daqui,
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js']) if (!await caches.match(u)) faltam.push(u);
+    return faltam;
+  }), { timeout: 15_000 }).toEqual([]);
 }
 
 test.describe('app instalável (PWA)', () => {

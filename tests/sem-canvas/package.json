@@ -1,0 +1,6 @@
+{
+  "name": "canvas",
+  "version": "2.11.2",
+  "private": true,
+  "description": "Pacote vazio no lugar do canvas, que o pdfjs-dist pede como opcional para desenhar PDF no Node. Os testes desenham no navegador, e o canvas de verdade traz o tar, cheio de alertas de segurança."
+}
