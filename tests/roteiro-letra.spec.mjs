@@ -1,0 +1,141 @@
+// Roteiro das cifras com letra: Marcar dentro do Roteiro e várias repetições (A, B, C…).
+import { test, expect, VOLTOU, MP3, audio, pdfDeTexto } from './fixtures.mjs';
+import { readFile } from 'node:fs/promises';
+
+const NOME = 'Cifra de Teste.pdf';
+/* 9 linhas no Roteiro: o título e 8 versos (acordes + letra viram uma linha só) */
+const LETRA = ['Cifra de teste do roteiro'];
+for (const v of ['Abro a janela devagar', 'Vejo a rua clarear', 'Pego o meu violao', 'Canto junto o refrao', 'Passa o dia sem parar', 'Volta a noite pra ficar', 'Toco agora mais uma vez', 'Fecho a conta de uma vez']) LETRA.push('C   G7   Am   F', v);
+
+async function abrir(page) {
+  await page.locator('#pdfInput').setInputFiles({ name: NOME, mimeType: 'application/pdf', buffer: pdfDeTexto(LETRA) });
+  await expect(page.locator('#pdfName')).toHaveText(NOME);
+  /* o Marcar sai do cabeçalho quando o app vê que é cifra com letra */
+  await expect(page.locator('#markBtn')).toBeHidden();
+  await expect(page.locator('#roteiro')).toBeVisible();
+  /* o MP3 vem depois da cifra: abrir a cifra busca a música no YouTube e trocaria de aba */
+  await page.locator('#fInput').setInputFiles({ name: 'Cifra de Teste.mp3', mimeType: 'audio/mpeg', buffer: await readFile(MP3) });
+  await expect.poll(() => page.evaluate(() => document.getElementById('audio').duration > 0)).toBe(true);
+}
+const linha = (page, n) => page.locator('.sheet .lnum').nth(n - 1);
+const guardado = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem(k) || 'null'), k + NOME);
+const info = page => page.locator('#syncInfo');
+async function repetir(page, a, b) {
+  await page.locator('#rotAdd').click();
+  await linha(page, a).click();
+  await linha(page, b).click();
+}
+
+test.use({ storage: VOLTOU });
+test.beforeEach(async ({ page }) => { await page.goto('/'); });
+
+test('várias repetições, cada uma com início, fim e quantidade, e ficam guardadas', async ({ page }) => {
+  await abrir(page);
+  await expect(page.locator('#rotBar')).toBeHidden();
+  await page.locator('#roteiro').click();
+  await expect(page.locator('#rotBar')).toBeVisible();
+  await expect(page.locator('.sheet .lnum')).toHaveCount(9);
+
+  await page.locator('#rotAdd').click();
+  await expect(page.locator('#rotMsg')).toHaveText('Clique na primeira linha do trecho.');
+  await linha(page, 2).click();
+  await expect(page.locator('#rotMsg')).toContainText('Começa na linha 2');
+  await linha(page, 3).click();
+  await expect(info(page)).toContainText('Ordem tocada (11 linhas): 1–3, 2–9');
+
+  await repetir(page, 7, 6); /* de trás para a frente também vale */
+  const reps = page.locator('#rotReps .rep');
+  await expect(reps.locator('b')).toHaveText(['A', 'B']);
+  await reps.nth(1).locator('[data-k=mais]').click();
+  await expect(reps.locator('output')).toHaveText(['2x', '3x']);
+  await expect(info(page)).toContainText('Ordem tocada (15 linhas): 1–3, 2–7, 6–7, 6–9');
+  await expect(page.locator('.sheet .repfx')).toHaveCount(2);
+
+  /* mudar o fim da B pela barra e já clicar num botão: os dois valem */
+  await reps.nth(1).locator('[data-k=b]').fill('8');
+  await reps.nth(1).locator('[data-k=menos]').click();
+  await expect(info(page)).toContainText('Ordem tocada (14 linhas): 1–3, 2–8, 6–9');
+  expect(await guardado(page, 'ce_lscore:')).toEqual({ reps: [{ a: 'L1', b: 'L2', n: 2 }, { a: 'L5', b: 'L7', n: 2 }] });
+
+  await page.reload();
+  await abrir(page);
+  await page.locator('#roteiro').click();
+  await expect(reps.locator('b')).toHaveText(['A', 'B']);
+
+  await reps.nth(0).locator('[data-k=apagar]').click();
+  await expect(reps).toHaveCount(1);
+  await expect(info(page)).toContainText('Ordem tocada (12 linhas): 1–8, 6–9');
+  await reps.nth(0).locator('[data-k=apagar]').click();
+  expect(await guardado(page, 'ce_lscore:')).toBe(null);
+});
+
+test('começar pelo quadro da linha; Esc cancela; trecho igual não duplica', async ({ page }) => {
+  await abrir(page);
+  await page.locator('#roteiro').click();
+  await linha(page, 4).click();
+  await page.locator('.sheet .pop [data-a=rep]').click();
+  await expect(page.locator('#rotMsg')).toContainText('Começa na linha 4');
+  await linha(page, 5).click();
+  await expect(page.locator('#rotReps .rep')).toHaveCount(1);
+  await linha(page, 4).click();
+  await expect(page.locator('.sheet .pop')).toContainText('Repetição A: linhas 4 a 5, 2 vezes');
+  await page.keyboard.press('Escape');
+  await repetir(page, 4, 5);
+  await expect(info(page)).toContainText('já é uma repetição');
+  await expect(page.locator('#rotReps .rep')).toHaveCount(1);
+  await page.locator('#rotAdd').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#rotNova')).toBeHidden();
+  await expect(page.locator('#roteiro')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#rotBar')).toBeHidden();
+});
+
+test('Marcar dentro do Roteiro; a marca continua ao criar e ao apagar a repetição', async ({ page }) => {
+  await abrir(page);
+  await audio.irPara(page, 20);
+  await page.locator('#roteiro').click();
+  await page.locator('#rotMark').click();
+  await expect(page.locator('#rotMark')).toHaveAttribute('aria-pressed', 'true');
+  await linha(page, 5).click();
+  await expect(page.locator('.sheet .pop')).toHaveCount(0);
+  await expect(page.locator('.sheet .mk')).toHaveText('0:20');
+  expect((await guardado(page, 'ce_marks:'))[0].pf).toBeGreaterThan(0);
+
+  /* a cifra acompanha a música com o Marcar ligado: o cursor está na linha marcada */
+  const dy = await page.evaluate(() => Math.abs(document.querySelector('.sheet .cursor').getBoundingClientRect().top - document.querySelectorAll('.sheet .lnum')[4].getBoundingClientRect().top));
+  expect(dy).toBeLessThan(8);
+
+  /* criar repetição desliga o Marcar e a marca passa a ser da linha */
+  await repetir(page, 6, 7);
+  await expect(page.locator('#rotMark')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.sheet .mk')).toHaveText('0:20');
+  expect((await guardado(page, 'ce_marks:'))[0].li).toBe('L4');
+  await page.locator('#rotReps [data-k=apagar]').click();
+  await expect(page.locator('.sheet .mk')).toHaveText('0:20');
+  expect((await guardado(page, 'ce_marks:'))[0].pf).toBeGreaterThan(0);
+
+  /* fechar o Roteiro desliga o Marcar */
+  await page.locator('#rotMark').click();
+  await page.locator('#roteiro').click();
+  await expect(page.locator('#rotMark')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#rotBar')).toBeHidden();
+});
+
+test('repetição feita na versão anterior vira a repetição A', async ({ page }) => {
+  await page.evaluate(k => localStorage.setItem(k, JSON.stringify({ L1: { repStart: true }, L3: { repEnd: true, times: 3 } })), 'ce_lscore:' + NOME);
+  await abrir(page);
+  await page.locator('#roteiro').click();
+  await expect(page.locator('#rotReps .rep b')).toHaveText(['A']);
+  await expect(page.locator('#rotReps output')).toHaveText('3x');
+  await expect(info(page)).toContainText('Ordem tocada (15 linhas): 1–4, 2–4, 2–9');
+});
+
+test('no modo estudo a barra do Roteiro continua à mão', async ({ page }) => {
+  await abrir(page);
+  await page.locator('#zHead').click();
+  await page.locator('#roteiro').click();
+  await expect(page.locator('#rotBar')).toBeVisible();
+  await repetir(page, 2, 4);
+  await expect(page.locator('#rotReps .rep')).toHaveCount(1);
+});

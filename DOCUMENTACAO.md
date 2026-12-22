@@ -96,7 +96,8 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/partitura.js` | leitura do PDF: linhas de texto, OCR de páginas escaneadas (Tesseract), pautas e barras de compasso lidas da imagem, fórmula de compasso e andamento escritos, modelo da partitura com ritornelos/casas/D.C./D.S./Coda/Fine |
 | `js/letra.js` | letra sincronizada (LRCLIB) e alinhamento das linhas da letra com as linhas do PDF |
 | `js/tempo.js` | mapas tempo → posição (`timeMap`, `scoreMap`), BPM e fórmula de compasso (digitados, escritos, medidos ou do Deezer), botão "Toque" |
-| `js/roteiro-letra.js` | Roteiro das cifras com letra (sem compassos): linhas, repetições, pulos e o mapa tempo → linha (`lineMap`) |
+| `js/roteiro-letra.js` | Roteiro das cifras com letra (sem compassos): linhas, pulos, a barra `#rotBar` (Marcar e repetições A, B, C…) e o mapa tempo → linha (`lineMap`) |
+| `js/repeticoes.js` | funções puras das repetições do Roteiro da letra: ordem tocada (`ordemTocada`), letras e a passagem do formato antigo (`migrar`) |
 
 ### Como os módulos conversam
 
@@ -128,7 +129,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `rows[]`, `items[]`, `lyric[]` | linhas de texto do PDF (`{ pf, fx, text }`), palavras soltas e as linhas que parecem letra (`readRows()`) |
 | `lyr`, `lyrLines`, `lyrKey`, `lyrState` | letra sincronizada alinhada (`[{ t, pf }]`) e o estado da busca (`busca`, `ok`, `nao-casou`, `sem-letra`) |
 | `marks[]` | marcas de sincronia do usuário: `{ t, pf }` (cifra), `{ t, li }` (linha do Roteiro da letra) ou `{ t, mi }` (compasso) |
-| `edits`, `ledits` | ajustes à mão do Roteiro da partitura (por id de compasso) e da letra (por id de linha) |
+| `edits`, `ledits` | ajustes à mão do Roteiro da partitura (por id de compasso) e da letra (por id de linha, mais `reps`, a lista de repetições); `comRoteiro` diz se `ledits` tem algum ajuste |
 | `bpm`, `sig` | BPM e fórmula de compasso digitados pelo usuário (0/'' = automático) |
 | `ver` | contador de versão: sobe sempre que algo que muda os modelos muda (texto lido, pautas, marcas, edições, letra) |
 | `score`/`scoreVer`, `line`/`lineVer` | cache de `scoreModel()` e `lineModel()`; são recalculados só quando `ver` muda |
@@ -299,6 +300,23 @@ Projeto Supabase do app: `APP_SUPA_URL`/`APP_SUPA_KEY` no `nuvem.js` ("Cifra Exp
    Supabase (refresh inválido) sai sozinha e avisa.
 
 Avisos sem cifra aberta: `flash()` mostra no `#aviso` (mesmo canto do `#status`, que só existe com uma cifra aberta).
+
+### Roteiro da cifra com letra
+
+Vale para PDF com letra e sem compassos (`comLetra()` em `app.js`). O botão **Roteiro** numera as linhas e abre a barra
+`#rotBar`, que continua visível no modo estudo:
+
+1. **Marcar** (`#rotMark`): com a música tocando, clicar na linha que soa agora grava uma marca. Nessas cifras o
+   Marcar do cabeçalho (`#markBtn`) some; ele continua nas partituras e nas cifras sem linhas lidas. Com o Marcar
+   ligado a cifra acompanha a música; só com o Roteiro aberto ela fica parada para edição.
+2. **+ Repetição** (`#rotAdd`): clicar na primeira e na última linha do trecho cria uma repetição de 2 vezes. Cada uma
+   ganha uma letra, uma cor (na barra e na margem da cifra) e campos para início, fim e vezes (2 a 12). A letra é a
+   posição na lista: criar uma repetição reordena a lista pela primeira linha; mudar os campos não reordena.
+3. **Clicar numa linha** abre o quadro dela: ignorar, pular para outra linha, terminar a música, começar uma repetição ali.
+
+`ordemTocada` monta a sequência: uma repetição dentro de outra toca inteira a cada volta da de fora; duas que só se
+cruzam não se refazem. As marcas são `{ t, pf }` enquanto não há ajuste no Roteiro e `{ t, li }` depois; `salvar()`
+converte de um tipo para o outro, para nenhuma marca sumir ao criar a primeira repetição ou apagar a última.
 
 ### Modo estudo
 
@@ -471,7 +489,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_cifra:` | memória por cifra (`memoria.js`): `{ musicas: { yt, prem, link, file }, rate, zoom, rot, lp }`; nas tabs também `faixa: { i, nome }`, `metro`, `trecho: [tick início, tick fim]`, `som: 'musica'`, `sinc: [marcas de sincronia]` e `mudas: [índices das trilhas silenciadas]`, só quando diferem do arquivo (zoom em %) |
 | `ce_marks:` | marcas de sincronia (`S.marks`) |
 | `ce_score:` | Roteiro da partitura (`S.edits`) |
-| `ce_lscore:` | Roteiro da letra (`S.ledits`) |
+| `ce_lscore:` | Roteiro da letra (`S.ledits`): `{ L<n>: { ignore, jump, fine }, reps: [{ a: 'L<n>', b: 'L<n>', n }] }` (primeira linha, última linha, vezes). O formato antigo (`repStart`, `repEnd`, `times` na linha) é convertido ao abrir por `migrar()` |
 | `ce_bpm:`, `ce_sig:` | BPM e fórmula de compasso digitados |
 | `ce_ocr:` | texto lido por OCR (não é apagado por "Esquecer": é só um atalho) |
 
@@ -522,7 +540,7 @@ nunca entra no app.
 
 ## Testes e publicação
 
-- `npm run test:unit`: testes de Node em `tests/unit/` para as funções puras (`nomes.js`, `memoria.js`, `afinacao.js`, `nuvem.js`).
+- `npm run test:unit`: testes de Node em `tests/unit/` para as funções puras (`nomes.js`, `memoria.js`, `afinacao.js`, `nuvem.js`, `repeticoes.js`).
 - `npm run test:e2e`: Playwright em `tests/*.spec.mjs`, sem internet: `tests/fixtures.mjs` troca pdf.js e alphaTab
   pelos pacotes npm e simula YouTube, Spotify, Google, Deezer e LRCLIB (e o Sentry, em `erros.spec.mjs`).
 - O que cada arquivo de teste cobre está em `tests/LEIA-ME.md`.
@@ -541,7 +559,7 @@ nunca entra no app.
   publicação depende desse formato para acrescentar `?v=`.
 - IDs de elementos do HTML são curtos e acessados com `$('id')`; o prefixo indica a área
   (`y…` YouTube, `p…` Premium, `e…` Link/embed, `f…` Áudio MP3, `pl…` playlist, `lp…` loop A–B,
-  `z…` modo estudo, `w…` boas-vindas, `mem…` memória, `gd…`/`drive…` Google Drive, `pick…` menu "Abrir").
+  `rot…` barra do Roteiro da letra, `z…` modo estudo, `w…` boas-vindas, `mem…` memória, `gd…`/`drive…` Google Drive, `pick…` menu "Abrir").
 - Trabalho assíncrono que depende da cifra aberta guarda o `tok` (ou o próprio `S`) e confere antes de
   escrever, porque o usuário pode abrir outra cifra no meio.
 - Tudo o que for guardado por cifra usa o nome do arquivo como chave, igual às chaves que já existem.

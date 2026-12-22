@@ -148,3 +148,16 @@ export const audio = {
   tempo: page => page.evaluate(() => document.getElementById('audio').currentTime),
   tocando: page => page.evaluate(() => !document.getElementById('audio').paused)
 };
+
+/* PDF de uma página com uma linha de texto por item (Helvetica, sem acento): cifra com letra para os testes */
+export function pdfDeTexto(linhas) {
+  const txt = 'BT /F1 13 Tf 60 780 Td ' + linhas.map(l => '(' + l.replace(/[\\()]/g, '\\$&') + ') Tj 0 -' + (/^[A-G][^ ]*( +[A-G][^ ]*)*$/.test(l) ? 16 : 34) + ' Td').join(' ') + ' ET';
+  const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+    `<</Length ${txt.length}>>stream\n${txt}\nendstream`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
+  let out = '%PDF-1.4\n'; const pos = [];
+  objs.forEach((o, i) => { pos.push(out.length); out += `${i + 1} 0 obj${o}endobj\n`; });
+  const x = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + pos.map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('') + `trailer<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`;
+  return Buffer.from(out, 'latin1');
+}

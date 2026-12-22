@@ -1,12 +1,14 @@
-// Roteiro das cifras com letra (sem compassos): linhas, repetições e pulos, tempo → linha.
-import { store, esc } from './util.js';
-import { S, pxOf, drawMarks, popId, setPopId, closePop, openPop, infoUi } from './app.js';
+// Roteiro das cifras com letra (sem compassos): linhas, repetições (A, B, C…), pulos, barra #rotBar e tempo → linha.
+import { $, store, esc } from './util.js';
+import { S, pxOf, drawMarks, popId, setPopId, closePop, openPop, infoUi, saveMarks, flash, marking, setMarking } from './app.js';
 import { lerp, isScore } from './tempo.js';
 import { alignLyrics } from './letra.js';
+import { MAX_VEZES, letraDe, emOrdem, migrar, ordemTocada } from './repeticoes.js';
 
 /* ---------- Roteiro das cifras com letra (sem compassos) ---------- */
 /* linhas da cifra para o Roteiro da letra (com cache em S.line até S.ver mudar):
-   { U: [{ id: 'L<n>', pf0, pf1, text, lyric, chords, ignore, repStart, repEnd, times, jump, fine }], order: índices de U na ordem tocada }.
+   { U: [{ id: 'L<n>', pf0, pf1, text, lyric, chords, ignore, jump, fine }],
+     reps: [{ a, b, n, nome }] (índices de U), order: índices de U na ordem tocada }.
    Linha de acordes + linha de letra logo abaixo viram uma linha só; um bloco de tablatura também. */
 export function lineModel() {
   if (!S || !S.rows?.length) return null;
@@ -37,30 +39,39 @@ export function lineModel() {
     u.pf1 = nx && Math.floor(nx.pf0) === pg ? Math.min(nx.pf0, u.pf0 + (u.text.startsWith('Tablatura') ? 0.2 : 0.08)) : Math.min(pg + 1, u.pf0 + 0.04);
   });
   const ed = S.ledits || {};
-  for (const u of U) { const e = ed[u.id] || {}; Object.assign(u, { ignore: !!e.ignore, repStart: !!e.repStart, repEnd: !!e.repEnd, times: e.times || 2, jump: e.jump || 0, fine: !!e.fine }); }
-  let start = 0;
-  U.forEach((u, i) => { if (u.repStart) start = i; if (u.repEnd) { u.secStart = start; start = i + 1; } });
-  const order = [], cnt = new Map(), done = new Set(), hasJump = U.some(u => u.jump && !u.ignore);
-  let i = 0, steps = 0;
-  while (i < U.length && steps++ < 20000) {
-    const u = U[i];
-    if (u.ignore) { i++; continue; }
-    order.push(i);
-    /* "Fim" vale depois de um pulo (como o Fine da partitura); sem nenhum pulo no roteiro, vale direto */
-    if (u.fine && (done.size || !hasJump)) break;
-    if (u.repEnd) {
-      const c = cnt.get(i) || 1;
-      if (c < u.times) { cnt.set(i, c + 1); i = u.secStart; continue; }
-      cnt.delete(i);
-    }
-    if (u.jump && !done.has(i) && U[u.jump - 1]) { done.add(i); i = u.jump - 1; continue; }
-    i++;
-  }
-  S.line = { U, order };
+  for (const u of U) { const e = ed[u.id] || {}; Object.assign(u, { ignore: !!e.ignore, jump: e.jump || 0, fine: !!e.fine }); }
+  const idx = id => U.findIndex(u => u.id === id);
+  /* `i` é a posição em S.ledits.reps; repetição de linha que não existe mais (outro PDF com o mesmo nome) fica de fora */
+  const reps = (ed.reps || []).map((x, i) => ({ i, a: idx(x.a), b: idx(x.b), n: x.n, nome: letraDe(i) })).filter(x => x.a >= 0 && x.b >= x.a);
+  const order = ordemTocada(U, reps);
+  S.line = { U, reps, order };
   return S.line;
 }
 /* o Roteiro da letra só comanda a rolagem depois que o usuário ajustou alguma linha */
 export const lineOn = () => S && !isScore() && Object.keys(S.ledits || {}).length > 0 && lineModel();
+/* ajustes guardados da cifra, já no formato atual */
+export function lerRoteiro(nome) { try { return migrar(JSON.parse(store.get('ce_lscore:' + nome) || '{}')); } catch { return {}; } }
+/* a linha da cifra numa posição da página */
+export const linhaEm = (lm, pf) => lm.U.filter(x => !x.ignore && x.pf0 <= pf + 0.004).at(-1) || lm.U.find(x => !x.ignore);
+function salvar() {
+  const ed = S.ledits, antes = S.comRoteiro;
+  for (const k of Object.keys(ed)) if (!Object.keys(ed[k]).length) delete ed[k];
+  store.set('ce_lscore:' + S.name, Object.keys(ed).length ? JSON.stringify(ed) : null);
+  S.ver++;
+  S.comRoteiro = Object.keys(ed).length > 0;
+  /* sem ajuste no Roteiro as marcas são por posição (pf); com ajuste, por linha (li). Ao passar de um para o outro
+     elas são convertidas, senão as marcas já feitas sumiriam ao criar a primeira repetição (ou apagar a última) */
+  if (antes !== S.comRoteiro && S.marks.length) {
+    const lm = lineModel();
+    S.marks = S.marks.map(m => {
+      if (S.comRoteiro && m.pf != null) { const u = linhaEm(lm, m.pf); return u ? { t: m.t, li: u.id } : m; }
+      if (!S.comRoteiro && m.li != null) { const u = lm.U.find(x => x.id === m.li); return u ? { t: m.t, pf: Math.round(u.pf0 * 1e4) / 1e4 } : m; }
+      return m;
+    });
+    saveMarks();
+  }
+  setTimeout(infoUi);
+}
 let lnCache = { key: '' };
 export function lineMap(dur) {
   const lm = lineModel(), key = S.tok + '|' + S.ver + '|' + Math.round(dur);
@@ -109,50 +120,136 @@ export function drawLineEditor(lm) {
     b.className = 'mnum lnum' + (u.ignore ? ' off ign' : played.has(i) ? '' : ' off') + (popId === u.id ? ' sel' : '');
     b.dataset.id = u.id;
     b.style.cssText = `left:${r.x}px;top:${r.y - 2}px;width:${r.w}px;height:${r.h}px`;
-    const tags = [];
+    if (nova?.a === i) b.classList.add('sel');
+    const tags = [], rs = [];
+    for (const x of lm.reps) {
+      if (x.a === i) rs.push(`<em style="background:${corDe(x.i)}">𝄆 ${x.nome}</em>`);
+      if (x.b === i) rs.push(`<em style="background:${corDe(x.i)}">${x.nome} 𝄇 ${x.n}x</em>`);
+    }
     if (u.ignore) tags.push('ignorada');
-    if (u.repStart) tags.push('𝄆 início');
-    if (u.repEnd) tags.push('𝄇 fim ' + u.times + 'x');
     if (u.jump) tags.push('→ linha ' + u.jump);
     if (u.fine) tags.push('Fim');
-    b.innerHTML = `${tags.length ? '<em>' + esc(tags.join(' · ')) + '</em>' : ''}<span>linha ${i + 1}</span>`;
-    b.title = 'Linha ' + (i + 1) + ': ' + u.text + '. Clique para ajustar.';
+    b.innerHTML = `${rs.join('')}${tags.length ? '<em>' + esc(tags.join(' · ')) + '</em>' : ''}<span>linha ${i + 1}</span>`;
+    b.title = 'Linha ' + (i + 1) + ': ' + u.text + (marking ? '. Clique quando ela estiver tocando.' : nova ? '' : '. Clique para ajustar.');
     S.box.append(b);
+  });
+  /* faixa colorida na margem, do começo ao fim de cada repetição; as que se encontram ficam lado a lado */
+  lm.reps.forEach((x, k) => {
+    const r0 = uRect(lm.U[x.a]), r1 = uRect(lm.U[x.b]), col = lm.reps.slice(0, k).filter(y => y.a <= x.b && y.b >= x.a).length;
+    const f = document.createElement('i');
+    f.className = 'repfx';
+    f.style.cssText = `left:${Math.max(2, r0.x - 8 - col * 7)}px;top:${r0.y}px;height:${r1.y + r1.h - r0.y}px;background:${corDe(x.i)}`;
+    S.box.append(f);
+  });
+}
+
+/* ---------- Barra do Roteiro da letra (#rotBar): Marcar e a lista de repetições ---------- */
+const CORES = ['#1a6fd1', '#b3471d', '#7b3fc4', '#0f7d5c', '#b0237a', '#8a6100'];
+const corDe = i => CORES[i % CORES.length];
+/* repetição sendo criada: null, { a: null } (falta a 1ª linha) ou { a: índice } (falta a última) */
+let nova = null;
+export const escolhendo = () => !!nova;
+export function novaRepeticao(a = null) { if (marking) setMarking(false); closePop(); nova = { a }; drawMarks(); infoUi(); }
+export function cancelarRepeticao() { if (!nova) return; nova = null; drawMarks(); infoUi(); }
+const existe = (a, b, menos = -1) => (S.ledits.reps || []).some((x, i) => i !== menos && x.a === a && x.b === b);
+/* clique numa linha enquanto a repetição é criada: o primeiro é o início, o segundo é o fim (em qualquer ordem) */
+export function escolherLinha(id) {
+  const lm = lineModel(), i = lm ? lm.U.findIndex(u => u.id === id) : -1;
+  if (i < 0) return;
+  if (nova.a == null) { nova.a = i; drawMarks(); return; }
+  const a = lm.U[Math.min(nova.a, i)].id, b = lm.U[Math.max(nova.a, i)].id;
+  nova = null;
+  if (existe(a, b)) flash('Esse trecho já é uma repetição. Mude a quantidade de vezes na barra do Roteiro.');
+  else { S.ledits.reps = emOrdem([...(S.ledits.reps || []), { a, b, n: 2 }]); salvar(); }
+  drawMarks(); infoUi();
+}
+/* desenha a barra; lm = null esconde. Os itens são atualizados no lugar, sem refazer: ao sair de um campo clicando
+   num botão, refazer a lista entre o apertar e o soltar faria o clique se perder */
+export function drawRoteiroBar(lm) {
+  $('rotBar').hidden = !lm;
+  if (!lm) return;
+  const box = $('rotReps');
+  while (box.children.length > lm.reps.length) box.lastChild.remove();
+  while (box.children.length < lm.reps.length) {
+    const c = document.createElement('span');
+    c.className = 'rep'; c.setAttribute('role', 'group');
+    c.innerHTML = `<b></b><label>linha <input type="number" data-k="a" min="1"></label><label>até <input type="number" data-k="b" min="1"></label>
+      <button type="button" data-k="menos">−</button><output></output><button type="button" data-k="mais">+</button><button type="button" data-k="apagar">×</button>`;
+    box.append(c);
+  }
+  lm.reps.forEach((x, k) => {
+    const c = box.children[k], q = s => c.querySelector(s), nome = 'repetição ' + x.nome;
+    c.dataset.i = x.i; c.style.setProperty('--c', corDe(x.i));
+    c.setAttribute('aria-label', 'Repetição ' + x.nome);
+    q('b').textContent = x.nome;
+    for (const [s, v, r] of [['a', x.a, 'Primeira'], ['b', x.b, 'Última']]) {
+      const n = q(`input[data-k=${s}]`);
+      n.value = v + 1; n.max = lm.U.length; n.setAttribute('aria-label', r + ' linha da ' + nome);
+    }
+    q('output').textContent = x.n + 'x';
+    q('output').title = 'Quantas vezes o trecho toca';
+    q('[data-k=menos]').disabled = x.n <= 2; q('[data-k=mais]').disabled = x.n >= MAX_VEZES;
+    for (const [s, t] of [['menos', 'Tocar uma vez a menos a '], ['mais', 'Tocar uma vez a mais a '], ['apagar', 'Apagar a ']]) { q(`[data-k=${s}]`).title = t + nome; q(`[data-k=${s}]`).setAttribute('aria-label', t + nome); }
+  });
+  $('rotAdd').hidden = !!nova; $('rotNova').hidden = !nova;
+  $('rotMsg').textContent = nova?.a == null ? 'Clique na primeira linha do trecho.' : 'Começa na linha ' + (nova.a + 1) + '. Agora clique na última.';
+}
+export function iniciarRoteiroLetra() {
+  $('rotMark').onclick = () => setMarking(!marking);
+  $('rotAdd').onclick = () => novaRepeticao();
+  $('rotCancel').onclick = cancelarRepeticao;
+  const doItem = ev => { const el = ev.target.closest('[data-k]'), i = +el?.closest('.rep')?.dataset.i, x = el && S?.ledits.reps?.[i]; return x ? { k: el.dataset.k, el, i, x } : {}; };
+  $('rotReps').addEventListener('click', ev => {
+    const { k, i, x } = doItem(ev);
+    if (k === 'menos') x.n = Math.max(2, x.n - 1);
+    else if (k === 'mais') x.n = Math.min(MAX_VEZES, x.n + 1);
+    else if (k === 'apagar') { S.ledits.reps.splice(i, 1); closePop(); }
+    else return;
+    salvar(); drawMarks();
+  });
+  $('rotReps').addEventListener('change', ev => {
+    const { k, el, i, x } = doItem(ev), lm = lineModel();
+    if (!x || !lm || (k !== 'a' && k !== 'b')) return;
+    const n = parseInt(el.value) - 1, lin = id => lm.U.findIndex(u => u.id === id);
+    if (n >= 0 && n < lm.U.length) {
+      /* o início não passa do fim: o outro lado acompanha */
+      const a = k === 'a' ? n : Math.min(lin(x.a), n), b = k === 'b' ? n : Math.max(lin(x.b), n);
+      if (existe(lm.U[a].id, lm.U[b].id, i)) flash('Esse trecho já é uma repetição.');
+      else { x.a = lm.U[a].id; x.b = lm.U[b].id; salvar(); }
+    }
+    drawMarks();
   });
 }
 export function openLinePop(id) {
   const lm = lineModel(); if (!lm) return;
   const i = lm.U.findIndex(u => u.id === id); if (i < 0) return;
-  const u = lm.U[i], r = uRect(u), e = S.ledits[id] || {};
+  const u = lm.U[i], r = uRect(u);
   setPopId(id);
   const pop = document.createElement('div');
   pop.className = 'pop';
   const ck = (k, label) => `<label><input type="checkbox" data-k="${k}"${u[k] ? ' checked' : ''}> ${label}</label>`;
   pop.innerHTML = `<b>Linha ${i + 1}</b><small>${esc(u.text.slice(0, 80))}</small>
     ${ck('ignore', 'Ignorar esta linha')}
-    ${ck('repStart', 'Começa a repetição aqui 𝄆')}
-    ${ck('repEnd', 'Termina a repetição aqui 𝄇')}
-    ${u.repEnd ? `<label class="in">Tocar o trecho <input type="number" data-k="times" min="2" max="12" value="${u.times}"> vezes</label>` : ''}
+    ${lm.reps.filter(x => x.a <= i && x.b >= i).map(x => `<small>Repetição ${x.nome}: linhas ${x.a + 1} a ${x.b + 1}, ${x.n} vezes</small>`).join('')}
     <label class="in">Depois desta linha, pular para a linha <input type="number" data-k="jump" min="1" max="${lm.U.length}" value="${u.jump || ''}" placeholder="—"></label>
     ${ck('fine', 'Fim da música aqui (depois do pulo)')}
-    <div class="acts"><button type="button" data-a="reset">Voltar ao normal</button><button type="button" data-a="close">Fechar</button></div>`;
+    <div class="acts"><button type="button" data-a="rep">Começar uma repetição aqui</button><button type="button" data-a="reset">Voltar ao normal</button><button type="button" data-a="close">Fechar</button></div>`;
   const w = 300, x = Math.min(Math.max(8, r.x + 30), S.box.clientWidth - w - 8);
   pop.style.cssText = `left:${x}px;top:${r.y + r.h + 4}px;width:${w}px`;
   S.box.append(pop);
   drawMarks();
-  const save = () => { for (const k of Object.keys(S.ledits)) if (!Object.keys(S.ledits[k]).length) delete S.ledits[k]; store.set('ce_lscore:' + S.name, Object.keys(S.ledits).length ? JSON.stringify(S.ledits) : null); S.ver++; setTimeout(infoUi); };
   /* cada quadro trata uma mudança só (ao ser refeito, o campo perde o foco e dispararia de novo) */
-  const set = (k, v) => { if (pop._done) return; pop._done = true; const o = (S.ledits[id] ||= {}); if (v === false || v === 0 || v === '') delete o[k]; else o[k] = v; save(); openPop(id); };
+  const set = (k, v) => { if (pop._done) return; pop._done = true; const o = (S.ledits[id] ||= {}); if (v === false || v === 0 || v === '') delete o[k]; else o[k] = v; salvar(); openPop(id); };
   pop.addEventListener('change', ev => {
     const k = ev.target.dataset.k; if (!k) return;
-    if (k === 'times') set(k, Math.max(2, Math.min(12, +ev.target.value || 2)));
-    else if (k === 'jump') { const n = parseInt(ev.target.value) || 0; set(k, n >= 1 && n <= lm.U.length && n !== i + 1 ? n : 0); }
+    if (k === 'jump') { const n = parseInt(ev.target.value) || 0; set(k, n >= 1 && n <= lm.U.length && n !== i + 1 ? n : 0); }
     else set(k, ev.target.checked);
   });
   pop.addEventListener('click', ev => {
     const a = ev.target.closest('button[data-a]')?.dataset.a; if (!a) return;
     if (a === 'close') { closePop(); drawMarks(); return; }
-    if (a === 'reset') { delete S.ledits[id]; save(); openPop(id); }
+    if (a === 'reset') { delete S.ledits[id]; salvar(); openPop(id); }
+    if (a === 'rep') novaRepeticao(i);
   });
 }
 

@@ -294,7 +294,7 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .helpBtn:hover{opacity:1}
 .helpBtn[hidden],.status[hidden]+.helpBtn{display:none}
 .sheet{position:absolute;inset:0;overflow:auto;background:light-dark(#d9d4c8,#0c0b0a);outline:0}
-.sheet.marking .pg{cursor:crosshair}
+.sheet.marking .pg,.sheet.marking .mnum{cursor:crosshair}
 .pages{position:relative;padding:12px 12px 60vh}
 .pg{position:relative;margin:0 auto 12px;background:#fff;box-shadow:0 2px 10px #0003}
 .pg canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -310,6 +310,22 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .mnum:hover{background:#1a6fd122}
 .mnum.lnum{flex-direction:row;align-items:center;justify-content:flex-end;gap:6px;padding:0 6px}
 .mnum.lnum span{background:#fff;border:1px solid currentColor;border-radius:10px;padding:1px 7px;font-size:11px}
+.repfx{position:absolute;width:5px;border-radius:3px;pointer-events:none;z-index:2}
+/* barra do Roteiro da letra: Marcar e uma etiqueta por repetição (cor da faixa na margem da cifra em --c) */
+.rotbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 16px;background:var(--paper);border-bottom:1px solid var(--line);font-size:14px;max-height:34%;overflow:auto;flex:none}
+.rotbar[hidden],.rotbar [hidden],.rotbar #rotNova[hidden]{display:none}
+.rotbar #rotReps{display:contents}
+.rotbar #rotNova{display:flex;align-items:center;gap:8px}
+.rotbar button{min-height:36px;padding:0 14px;font-size:14px;background:transparent;color:var(--ink);border:1px solid var(--line)}
+.rotbar #rotMark[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#000}
+.rotbar .rep{display:flex;align-items:center;gap:6px;border:1px solid var(--c);border-radius:999px;padding:3px 4px}
+.rotbar .rep b{background:var(--c);color:#fff;border-radius:999px;min-width:28px;height:28px;padding:0 6px;display:grid;place-content:center}
+.rotbar .rep label{display:flex;align-items:center;gap:4px}
+.rotbar .rep input{width:46px;min-height:28px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:center;padding:0;-moz-appearance:textfield}
+.rotbar .rep input::-webkit-inner-spin-button{display:none}
+.rotbar .rep output{font-weight:700;min-width:24px;text-align:center}
+.rotbar .rep button{width:30px;min-height:30px;padding:0;font-size:16px}
+.rotbar .rep button:disabled{opacity:.4;cursor:default}
 .mnum.ign{background:repeating-linear-gradient(45deg,#d1432f22,#d1432f22 6px,transparent 6px,transparent 12px);border-color:#d1432f;color:#d1432f}
 .mnum.ign em{background:#d1432f}
 .pop{position:absolute;z-index:6;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px #0005;display:grid;gap:6px;font-size:14px}
