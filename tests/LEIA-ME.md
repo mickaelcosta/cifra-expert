@@ -28,7 +28,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `arrastar.spec.mjs` | PDF solto na tela ou aberto por “Abrir PDF” entra na árvore (“Enviadas pelo app”), sem duplicar, e continua lá ao recarregar |
 | `excluir.spec.mjs` | excluir cifra da árvore: lixeira, clique direito e Delete, confirmação, a cifra aberta fecha ao ser excluída, apagar de vez as enviadas pelo app (com ou sem a memória), a cifra de uma pasta enviada, ocultar e “Mostrar” as do Google Drive |
 | `pastas.spec.mjs` | pasta de cifras enviada: continua ao recarregar (com subpastas e o MP3 de mesmo nome), várias pastas juntas, excluir a pasta inteira, aviso quando não cabe no navegador |
-| `pareamento.spec.mjs` | YouTube acha a música da cifra, pasta de músicas (MP3) ↔ cifra, Link Spotify (link aceito/recusado e o visual do Premium comandando uma iFrame API falsa) |
+| `pareamento.spec.mjs` | YouTube acha a música da cifra, pasta de músicas (MP3) ↔ cifra, Link Spotify (link aceito/recusado e o player oficial à vista, com uma iFrame API falsa) |
 | `rolagem.spec.mjs` | rolagem automática, liga/desliga, BPM, “Toque”, Marcar |
 | `roteiro.spec.mjs` | compassos numerados, ordem com ritornelos e casas, ajuste à mão |
 | `roteiro-letra.spec.mjs` | Roteiro das cifras com letra: várias repetições (início, fim, vezes), guardadas ao reabrir, formato antigo convertido, Marcar dentro do Roteiro, a barra no modo estudo. A cifra é um PDF feito na hora (`pdfDeTexto` de `fixtures.mjs`) |
@@ -43,6 +43,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `nuvem.spec.mjs` | conta e nuvem com um Supabase falso (banco e arquivos em memória no processo do teste): sem entrar nada vai para a nuvem, entrar com Google leva o que já estava no navegador, um segundo aparelho (outro contexto, `prepararPagina` de `fixtures.mjs`) recebe a cifra e a memória, apagar lá apaga aqui, sair não apaga nada, link por e-mail, link de uma conta não pedida (pergunta antes), sessão recusada, pasta enviada em um aparelho chega ao outro (e reenviar só sobe o que mudou), download interrompido continua depois, arquivo recusado não segura os outros |
 | `seguranca.spec.mjs` | barreiras de segurança: PDF aberto sem `eval` (CVE-2024-4367), hash nos scripts de CDN e a política de conteúdo (CSP) barrando script injetado |
 | `memoria.spec.mjs` | a cifra reabre do jeito que ficou (velocidade, zoom, giro, A–B, vídeo do YouTube) e “Esquecer” |
+| `politicas.spec.mjs` | regras do YouTube e do Spotify: prazo dos dados guardados, marcas, links de volta, termos, player do Link Spotify e vídeo do YouTube preso na tela do celular |
 | `unit/nomes.test.mjs` | pareamento por nome, busca sem acento, links e títulos do YouTube, tipos de arquivo da árvore (PDF/tab) e o par cifra ↔ tab (`parDe`) |
 | `unit/afinacao.test.mjs` | afinador: notas, cents, corda mais perto e a detecção da frequência em sons de corda sintéticos (todas as cordas, 44,1 e 48 kHz, menos de 2 cents de erro), silêncio e ruído, a suavização das leituras (ignora saltos de mais de 10 cents) e a mola da agulha |
 | `unit/repeticoes.test.mjs` | repetições do Roteiro da letra: ordem tocada (separadas, encaixadas, cruzadas, com pulo e fim) e a passagem do formato antigo |

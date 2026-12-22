@@ -1,7 +1,7 @@
 // Testes unitários da memória por cifra (js/memoria.js): npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lembrar, guardar, esquecer, resumo, musicaDaAba, guardarMusica } from '../../js/memoria.js';
+import { lembrar, guardar, esquecer, resumo, musicaDaAba, guardarMusica, limparDadosDaApi } from '../../js/memoria.js';
 
 const novo = (init = {}) => { const m = new Map(Object.entries(init)); return { m, get: k => m.has(k) ? m.get(k) : null, set: (k, v) => v == null ? m.delete(k) : m.set(k, v) }; };
 
@@ -41,7 +41,7 @@ test('resumo diz em português o que está guardado', () => {
     'ce_marks:A.pdf': '[{"t":1,"pf":0},{"t":2,"pf":1}]', 'ce_score:A.pdf': '{"3":{}}', 'ce_bpm:A.pdf': '96', 'ce_sig:A.pdf': '2/4'
   });
   assert.deepEqual(resumo('A.pdf', st), [
-    'Música no YouTube: Carinhoso', '2 marcas na cifra', 'Roteiro da partitura', '96 BPM, compasso 2/4',
+    'Música no YouTube', '2 marcas na cifra', 'Roteiro da partitura', '96 BPM, compasso 2/4',
     'Velocidade 75%', 'Zoom na página inteira', 'Cifra girada', 'Trecho A–B: 0:12 a 0:30'
   ]);
   assert.deepEqual(resumo('B.pdf', st), []);
@@ -53,15 +53,17 @@ test('uma música por aba: guardar numa aba não mexe na outra', () => {
   const st = novo();
   const yt = { aba: 'yt', id: 'AAA', title: 'Carinhoso' }, prem = { aba: 'prem', uri: 'spotify:track:1', title: 'Carinhoso - Pixinguinha' };
   guardarMusica('A.pdf', yt, st);
-  assert.deepEqual(musicaDaAba('A.pdf', 'yt', st), yt);
+  /* o título veio da API: não fica guardado, só o id */
+  assert.deepEqual(musicaDaAba('A.pdf', 'yt', st), { aba: 'yt', id: 'AAA' });
   assert.equal(musicaDaAba('A.pdf', 'prem', st), null);
   guardarMusica('A.pdf', prem, st);
-  assert.deepEqual(musicaDaAba('A.pdf', 'yt', st), yt);
-  assert.deepEqual(musicaDaAba('A.pdf', 'prem', st), prem);
+  assert.equal(musicaDaAba('A.pdf', 'yt', st).id, 'AAA');
+  assert.deepEqual(musicaDaAba('A.pdf', 'prem', st), { aba: 'prem', uri: 'spotify:track:1' });
   /* trocar o vídeo do YouTube não apaga a do Spotify */
   guardarMusica('A.pdf', { aba: 'yt', id: 'BBB', title: 'Outro' }, st);
   assert.equal(musicaDaAba('A.pdf', 'yt', st).id, 'BBB');
-  assert.deepEqual(musicaDaAba('A.pdf', 'prem', st), prem);
+  assert.equal(musicaDaAba('A.pdf', 'prem', st).uri, 'spotify:track:1');
+  /* o nome aparece no resumo porque a música carregou agora (lista em memória) */
   assert.deepEqual(resumo('A.pdf', st), ['Música no YouTube: Outro', 'Música no Spotify Premium: Carinhoso - Pixinguinha']);
 });
 
@@ -71,4 +73,18 @@ test('a música guardada no formato antigo (uma só) vale só para a aba dela', 
   assert.equal(musicaDaAba('A.pdf', 'prem', st), null);
   guardarMusica('A.pdf', { aba: 'link', uri: 'spotify:track:2' }, st);
   assert.deepEqual(lembrar('A.pdf', st), { rate: 0.8, musicas: { yt: { aba: 'yt', id: 'AAA' }, link: { aba: 'link', uri: 'spotify:track:2' } } });
+});
+
+test('limparDadosDaApi tira título, canal e artista guardados por versões antigas e mantém o resto', () => {
+  const st = novo({
+    'ce_cifra:A.pdf': JSON.stringify({ rate: 0.8, musicas: {
+      yt: { aba: 'yt', id: 'AAA', title: 'Título do vídeo', meta: { title: 'X', artist: 'Canal' } },
+      prem: { aba: 'prem', uri: 'spotify:track:1', title: 'Faixa - Artista' }, file: { aba: 'file', nome: 'a.mp3' } } }),
+    'ce_cifra:B.pdf': JSON.stringify({ musica: { aba: 'yt', id: 'BBB', title: 'T', meta: { title: 'Da cifra', artist: '', daCifra: true } } }),
+    'ce_cifra:C.pdf': '{"zoom":150}', 'ce_tab': 'yt'
+  });
+  limparDadosDaApi(st, [...st.m.keys()]);
+  assert.deepEqual(lembrar('A.pdf', st), { rate: 0.8, musicas: { yt: { aba: 'yt', id: 'AAA' }, prem: { aba: 'prem', uri: 'spotify:track:1' }, file: { aba: 'file', nome: 'a.mp3' } } });
+  assert.deepEqual(lembrar('B.pdf', st), { musicas: { yt: { aba: 'yt', id: 'BBB', meta: { title: 'Da cifra', artist: '', daCifra: true } } } });
+  assert.deepEqual(lembrar('C.pdf', st), { zoom: 150 });
 });

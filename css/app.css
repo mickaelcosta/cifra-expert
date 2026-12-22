@@ -90,15 +90,15 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .music input{background:var(--side2);color:var(--sideink);border:1px solid #333}
 .music small,.hint{color:var(--sidemute);font-size:13px}
 .now{display:grid;gap:14px;background:var(--side2);border-radius:16px;padding:16px}
-.art{aspect-ratio:1;width:100%;max-width:260px;justify-self:center;border-radius:10px;background:#2a2a2a center/cover no-repeat;display:grid;place-content:center;color:#555;font-size:48px}
+.art{aspect-ratio:1;width:100%;max-width:260px;justify-self:center;border-radius:8px;background:#2a2a2a center/contain no-repeat;display:grid;place-content:center;color:#555;font-size:48px}
 .title{font-size:22px;font-weight:800;line-height:1.15;margin:0}
 .artist{color:var(--sidemute);margin:2px 0 0}
 .ctrls{display:flex;align-items:center;justify-content:center;gap:14px}
 .ctrls .play{width:64px;height:64px;padding:0;background:var(--acc);color:#000;display:grid;place-content:center}
 .ctrls .sm{background:transparent;color:var(--sideink);border:1px solid #444;min-height:40px;padding:0 14px;font-size:14px}
-#player .ctrls,#ePlayer .ctrls{gap:18px;flex-wrap:nowrap}
-#player .ctrls .play,#ePlayer .ctrls .play{width:45px;height:45px}
-#player .ctrls .play svg,#ePlayer .ctrls .play svg{width:20px;height:20px}
+#player .ctrls{gap:18px;flex-wrap:nowrap}
+#player .ctrls .play{width:45px;height:45px}
+#player .ctrls .play svg{width:20px;height:20px}
 .ctrls .ic{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;background:transparent;color:var(--sideink);border:0;display:grid;place-content:center}
 .ctrls .ic svg{width:22px;height:22px;fill:currentColor}
 .ctrls .ic:disabled{opacity:.3;cursor:default}
@@ -143,22 +143,29 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .res img{width:44px;height:44px;border-radius:4px;object-fit:cover;background:#2a2a2a}
 .res span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .res em{display:block;overflow:hidden;text-overflow:ellipsis;font-style:normal;color:var(--sidemute);font-size:13px}
+/* marcas do Spotify e do YouTube com o link de volta: tamanho mínimo das regras de marca (Spotify 70px de largura e ícone 21px; YouTube 20px de altura) */
+.spLogo,.ytLogo{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--sidemute);font-size:13px;text-decoration:none}
+.ytLogo{margin-top:10px}
+.spLogo:hover span,.ytLogo:hover span{text-decoration:underline}
+.spLogo img,.ytLogo img{display:block;flex:none}
+.res li:has(.spGo){display:flex;align-items:center}
+.res li:has(.spGo) button{flex:1;min-width:0}
+.res .spGo{flex:none;display:grid;place-content:center;width:40px;height:44px}
+.res .spGo img{width:22px;height:22px;border-radius:0;background:none}
+.music small a{color:var(--sideink)}
 .res button.on{background:var(--side2);box-shadow:inset 3px 0 0 var(--acc)}
 .res .yes{color:var(--acc)}
 .plHead[hidden]{display:none}
 .plHead{display:flex;align-items:center;gap:8px;margin:4px 0 6px}
 .plHead b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ytBox{position:relative;aspect-ratio:16/9;min-height:200px;border-radius:12px;overflow:hidden;background:#000;margin-top:12px}
+/* o YouTube não deixa tocar com o vídeo fora da tela: ao rolar a coluna ele gruda na borda; no celular, ver html.ytPreso */
+.ytBox{position:sticky;top:0;bottom:0;z-index:3;aspect-ratio:16/9;min-height:200px;border-radius:12px;overflow:hidden;background:#000;margin-top:12px}
 .ytBox iframe,.ytBox #yt{position:absolute;inset:0;width:100%;height:100%;border:0}
 #paneYt .res{margin-top:10px}
 #paneYt .res img{width:64px;height:44px}
 #paneYt .res button{grid-template-columns:64px 1fr}
 #ytKeyBox{margin-top:12px}
 .embed{border-radius:12px;overflow:hidden;min-height:152px;background:var(--side2)}
-/* fechado, o player do Spotify continua na página (é ele que toca a música pela iFrame API), só que com altura zero:
-   com display:none o navegador poderia não carregar ou segurar o iframe */
-.embed[data-fechado]{height:0;min-height:0}
-#embedBtn{justify-self:start}
 #eMsg.erro{color:#ff8a80}
 .msg{font-size:14px;color:var(--warn)}
 .music details{background:var(--side2);border-radius:12px;padding:12px 14px;font-size:14px}
@@ -377,6 +384,20 @@ body.dragging iframe{pointer-events:none}
   .score{border-right:0;border-bottom:1px solid var(--line);height:80vh;height:80svh}
   .music{overflow:visible}
   .music,.tree,.thumbs,.view,.sheet,#plList{overscroll-behavior:auto}
+}
+/* celular: tocando no YouTube, o vídeo fica preso no topo da tela e a cifra encolhe para nada ficar por baixo dele
+   (200px é o tamanho mínimo permitido). Deitado, ele vai para o canto direito. O iframe não muda de lugar na página: isso o recarregaria. */
+@media(max-width:820px){
+  html.ytPreso .ytBox{position:fixed;inset:0 0 auto;height:200px;aspect-ratio:auto;margin:0;border-radius:0;z-index:20}
+  html.ytPreso body{padding-top:200px}
+  html.ytPreso .score{height:calc(80vh - 200px);height:calc(80svh - 200px);min-height:240px;scroll-margin-top:200px}
+  html.ytPreso.estudo .score{height:calc(100vh - 200px);height:calc(100svh - 200px)}
+}
+@media(max-width:820px) and (orientation:landscape){
+  html.ytPreso .ytBox{inset:0 0 auto auto;width:240px}
+  html.ytPreso body{padding:0 240px 0 0}
+  html.ytPreso .score{height:80vh;height:80svh;min-height:0;scroll-margin-top:0}
+  html.ytPreso.estudo .score{height:100vh;height:100svh}
 }
 /* boas-vindas (primeiro acesso) */
 .wl{width:min(620px,96vw)}

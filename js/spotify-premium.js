@@ -1,5 +1,5 @@
 // Aba Spotify Premium: login PKCE, Web Playback SDK, volume e busca.
-import { $, PLAY, PAUSE, fmt, store, esc, trackId } from './util.js';
+import { $, PLAY, PAUSE, fmt, store, esc, trackId, spLink } from './util.js';
 import { avisarErro } from './erros.js';
 import { treeSaveJump, plStop, plTrack, runAuto } from './app.js';
 
@@ -9,7 +9,7 @@ export const spCid = () => store.get('ce_cid') || APP_SPOTIFY_CID;
 
 /* ---------- Modo 2: Premium (PKCE + Web Playback SDK) ---------- */
 export const REDIRECT = location.origin + location.pathname;
-const SCOPES = 'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative';
+const SCOPES = 'streaming user-read-email user-read-private user-modify-playback-state playlist-read-private playlist-read-collaborative';
 
 const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export async function login(cid) {
@@ -77,7 +77,7 @@ function showState(s) {
   pPlaying = !s.paused; pPos = s.position; pDur = s.duration; pAt = performance.now();
   pMeta = { title: t?.name || '', artist: t?.artists?.[0]?.name || '' }; pUri = t?.uri || '';
   plTrack(s, t);
-  $('pTitle').textContent = t?.name || '—';
+  $('pTitle').textContent = t?.name || '—'; $('pOpen').href = spLink(t?.uri);
   $('pArtist').textContent = (t?.artists || []).map(a => a.name).join(', ');
   const img = t?.album?.images?.[0]?.url;
   $('pArt').style.backgroundImage = img ? `url("${img}")` : '';
@@ -119,9 +119,11 @@ export function startSdk() {
   document.body.append(s);
 }
 
+/* o ícone ao lado de cada resultado: o Spotify pede o link de volta junto do nome e da capa */
+export const spAbrir = uri => `<a class="spGo" href="${esc(spLink(uri))}" target="_blank" rel="noopener" title="Ouvir no Spotify" aria-label="Ouvir no Spotify"><img alt="" src="icones/spotify-icone.svg"></a>`;
 export function render(items) {
   $('results').innerHTML = items.length ? items.map(t =>
-    `<li><button data-uri="${esc(t.uri)}"><img alt="" src="${esc(t.album?.images?.at(-1)?.url || '')}"><span>${esc(t.name)}<em>${esc(t.artists.map(a => a.name).join(', '))}</em></span></button></li>`
+    `<li><button data-uri="${esc(t.uri)}"><img alt="" src="${esc(t.album?.images?.at(-1)?.url || '')}"><span>${esc(t.name)}<em>${esc(t.artists.map(a => a.name).join(', '))}</em></span></button>${spAbrir(t.uri)}</li>`
   ).join('') : '<li><small>Nada encontrado. Ajuste o texto da busca acima.</small></li>';
 }
 export const searchTracks = async q => (await api('/search?' + new URLSearchParams({ q, type: 'track', limit: 5 })))?.tracks?.items || [];

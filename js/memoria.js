@@ -24,9 +24,34 @@ const musicasDe = m => {
 };
 /* a música guardada para a cifra nesta aba (ou null): cada aba tem a sua, e uma não muda a outra */
 export function musicaDaAba(nome, aba, st = store) { return musicasDe(lembrar(nome, st))[aba] || null; }
+/* Regra do YouTube e do Spotify: nome, canal e artista vindos da API não podem ficar guardados por tempo indeterminado
+   (YouTube: 30 dias). Só o id/uri da música fica; o nome vem de novo do player quando ela carrega e vive nesta lista,
+   em memória, para o "Esquecer" poder mostrá-lo. `meta` fica só se saiu da própria cifra (daCifra), não do vídeo. */
+const titulos = new Map();
+export const lembrarTitulo = (id, t) => { if (id && t) titulos.set(id, t); };
+export function semDadosDaApi(m) {
+  if (!m || m.aba === 'file') return m;
+  const out = { aba: m.aba };
+  if (m.id) out.id = m.id;
+  if (m.uri) out.uri = m.uri;
+  if (m.meta?.daCifra) out.meta = m.meta;
+  return out;
+}
+/* tira o que versões anteriores guardaram; mudando a chave por `st.set`, a conta na nuvem também é limpa */
+export function limparDadosDaApi(st, chaves) {
+  for (const k of chaves) {
+    if (!k.startsWith(K)) continue;
+    const nome = k.slice(K.length), m = lembrar(nome, st);
+    if (!m.musicas && !m.musica) continue;
+    const ms = Object.fromEntries(Object.entries(musicasDe(m)).map(([a, x]) => [a, semDadosDaApi(x)]));
+    if (m.musica || JSON.stringify(ms) !== JSON.stringify(m.musicas)) guardar(nome, { musicas: ms, musica: null }, st);
+  }
+}
 /* guarda a música na aba dela, sem mexer nas das outras abas */
 export function guardarMusica(nome, m, st = store) {
   if (!nome || !m?.aba) return {};
+  lembrarTitulo(m.id || m.uri, m.title);
+  m = semDadosDaApi(m);
   const ms = musicasDe(lembrar(nome, st));
   if (JSON.stringify(ms[m.aba]) === JSON.stringify(m)) return lembrar(nome, st);
   ms[m.aba] = m;
@@ -50,7 +75,7 @@ export function resumo(nome, st = store) {
   if (!nome) return [];
   const m = lembrar(nome, st), out = [];
   const ms = musicasDe(m);
-  for (const a of ABAS) { const x = ms[a]; if (x) out.push('Música no ' + ABA[a] + (x.title ? ': ' + x.title : x.nome ? ': ' + x.nome : '')); }
+  for (const a of ABAS) { const x = ms[a]; const t = x && (titulos.get(x.id || x.uri) || x.nome); if (x) out.push('Música no ' + ABA[a] + (t ? ': ' + t : '')); }
   const marks = json(st, 'ce_marks:' + nome, '[]');
   if (marks.length) out.push(marks.length === 1 ? '1 marca na cifra' : marks.length + ' marcas na cifra');
   if (Object.keys(json(st, 'ce_score:' + nome, '{}')).length) out.push('Roteiro da partitura');
