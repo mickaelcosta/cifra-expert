@@ -10,9 +10,12 @@ export const au = $('audio');
 export let fUrl = null, fMeta = { title: '', artist: '' }, fName = '';
 export function loadAudio(file, quiet) {
   if (!file) return;
-  setTimeout(() => analyzeTempo(file, fUrl), 300);
+  /* música de fora da lista: quando ela acabar, a lista não continua. O aPlay marca a dele de novo. */
+  if (aCur >= 0) { aCur = -1; aRender(); }
   if (fUrl) URL.revokeObjectURL(fUrl);
-  fUrl = URL.createObjectURL(file);
+  const url = fUrl = URL.createObjectURL(file);
+  /* o url é o deste arquivo: se outro entrar antes dos 300 ms, a análise deste não vale para ele */
+  setTimeout(() => analyzeTempo(file, url), 300);
   au.src = fUrl;
   au.defaultPlaybackRate = au.playbackRate = rate();
   const n = file.name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').trim();
@@ -116,7 +119,7 @@ export function audioForSheet(pdfName) {
 /* toca a música da lista; com withSheet, abre a cifra dela (ou o convite para enviar) */
 export function aPlay(it, withSheet = true) {
   const i = aItems.indexOf(it); if (i < 0) return;
-  aCur = i; loadAudio(it.file, true); $('fInfo').textContent = 'Da sua lista de músicas' + (it.artist ? ' · ' + it.artist : '') + '.'; if (withSheet) tab('file'); aRender();
+  loadAudio(it.file, true); aCur = i; $('fInfo').textContent = 'Da sua lista de músicas' + (it.artist ? ' · ' + it.artist : '') + '.'; if (withSheet) tab('file'); aRender();
   if (withSheet) {
     au.play().catch(() => {});
     const sh = treeItems.length && (bestMatch(it.file.name, treeItems, t => t.path.split('/').pop(), segCounts(aItems.map(x => x.file.name)))?.x || null);

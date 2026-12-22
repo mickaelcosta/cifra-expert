@@ -171,11 +171,17 @@ cur().meta()     // { title, artist } da música
 2. `showDoc()` monta as páginas, aplica a memória da cifra (giro, zoom, velocidade, trecho A–B), cria `S`,
    começa a leitura do texto (`readRows`) e desenha as páginas (`renderPages`, que também roda
    `findStaves` numa imagem de 1400 px de largura).
-3. A música que toca 5 s com a cifra aberta vira a música dela naquela aba (`guardarMusica`).
+   Se o PDF não abrir, `soltarPdf()` fecha a cifra anterior com as barras dela antes de mostrar o erro. O zoom é o
+   guardado para a cifra ou, sem ele, o último escolhido (`ce_zoom2`).
+3. A música que toca 5 s com a cifra aberta vira a música dela naquela aba (`guardarMusica`). A que **já tocava
+   antes** de a cifra ser aberta à mão (`musAntes`) não conta, porque é da cifra anterior: só passa a valer se for
+   pausada e tocada de novo.
 4. **Trocando de aba com a cifra aberta** (clique na aba, `abaClicada`), a nova aba também recebe a música da
    cifra, uma vez por cifra (`musicaNaAba`): a que está guardada para essa aba ou, se não houver, uma busca
    nova (YouTube, Spotify Premium, link de busca no Link Spotify, ou o MP3 de mesmo nome). As trocas de aba
    que o próprio app faz (`tab()`) não disparam isso, porque já cuidam da música.
+5. **Busca que demora**: `ytAuto` e `runAuto` guardam a cifra (`cifraArq`) e a vez da busca (`yVez`, `pVez`) e
+   conferem quando a resposta chega. Se a pessoa já abriu outra cifra ou escolheu outra música, a resposta é ignorada.
 
 ### Árvore de cifras
 
@@ -195,6 +201,10 @@ cur().meta()     // { title, artist } da música
   playlist) passa por `guardarNaArvore(file)`: entra em "Enviadas pelo app", fica guardado no store `up` e
   continua na árvore depois de recarregar ou fechar o app, junto de qualquer pasta aberta. Um PDF com o
   mesmo nome substitui o anterior (não duplica). A pasta da cifra aberta (`curPath`) já aparece aberta.
+- Soltar **vários arquivos** de uma vez guarda todas as cifras em "Enviadas pelo app" e abre a primeira.
+- **No celular** (até 520 px de largura, ou deitado, até 500 px de altura) a lista cobre a cifra em vez de espremê-la
+  e fecha sozinha ao abrir uma cifra (`telaPequena()` em `app.js`, com a mesma medida no `app.css`).
+- Do Drive, a "/" no nome de um arquivo ou pasta vira "-", porque o caminho da árvore é separado por barras.
 - `buildTree(items)` separa PDFs e áudios (os áudios viram `audioByName`, para parear pelo nome) e
   `renderTree()` desenha e filtra (busca sem acento, palavras em qualquer ordem).
 - **Sobrevive ao login do Spotify**, que troca de página: `treeSave(jump)` guarda a árvore no IndexedDB
@@ -273,7 +283,9 @@ cur().meta()     // { title, artist } da música
 Com o Premium conectado, "Escolher playlist" toca uma playlist sua; a cada troca de faixa
 (`plTrack`) o app procura a cifra na árvore (`findSheet`) e abre. Música sem cifra mostra o convite
 "Faça o upload da cifra" (`plNeed`); o PDF enviado é renomeado para "Música - Artista.pdf" se o nome não
-lembrar a música, e fica guardado no IndexedDB.
+lembrar a música, e fica guardado no IndexedDB. O convite fecha a cifra ou a tab que estava aberta, com as barras dela.
+Na aba Áudio, a lista de músicas (`aItems`) só passa para a próxima quando a que acabou é dela (`aCur`): um áudio
+carregado por outro caminho, como o MP3 da pasta da cifra, zera o `aCur`.
 O mesmo botão vira "Esconder lista" enquanto a lista está aberta e a esconde de novo.
 
 ### Memória por cifra
@@ -331,6 +343,7 @@ Vale para PDF com letra e sem compassos (`comLetra()` em `app.js`). O botão **R
 `ordemTocada` monta a sequência: uma repetição dentro de outra toca inteira a cada volta da de fora; duas que só se
 cruzam não se refazem. As marcas são `{ t, pf }` enquanto não há ajuste no Roteiro e `{ t, li }` depois; `salvar()`
 converte de um tipo para o outro, para nenhuma marca sumir ao criar a primeira repetição ou apagar a última.
+Com todas as linhas ignoradas não há ordem para seguir: `lineOn()` devolve `null` e a cifra rola pela duração da música.
 
 ### Modo estudo
 
@@ -340,6 +353,8 @@ quando a música começa a tocar; sair à mão (botão ou Esc) impede a entrada 
 
 No celular, com o YouTube tocando, `yPrender()` (youtube.js) põe a classe `ytPreso` no `<html>`: o vídeo fica preso no
 topo (deitado, no canto direito) e a cifra encolhe para não ficar por baixo dele. No modo estudo ele continua preso na pausa.
+Parado e fora do modo estudo, o vídeo do celular e do tablet em pé rola junto com a página, para não cobrir a busca.
+As barras `.pdfbar` quebram em mais de uma linha quando não cabem; `celular.spec.mjs` confere que nenhum botão fica fora da tela.
 
 ### App instalável (PWA)
 
@@ -429,12 +444,23 @@ novo quando a aba volta para a tela (o navegador solta sozinho ao esconder). Sem
 Valem depois de um clique na coluna da música (ou no menu do modo estudo de uma cifra PDF): Espaço toca/pausa,
 ← → pulam 10 s, ↑ ↓ mudam o volume em 5%. Um clique na cifra devolve as teclas para a rolagem da cifra; com uma
 tab aberta, devolve para os atalhos da tab (passo 9 das tabs).
+Com um diálogo aberto (o afinador, por exemplo) os atalhos do player e da tab ficam desligados: as teclas são do diálogo.
 Ver o comentário antes de `keyArea` em `app.js`.
+
+### Trecho A–B
+
+O laço de 50 ms em `app.js` volta para A quando a música passa de B, ou 0,3 s antes do fim dela se B estiver no fim
+(depois do fim o player para e o trecho não repetiria). O `ended` do MP3 cobre a aba escondida, em que o laço fica lento.
 
 ### Boas-vindas e login do Spotify
 
 No fim do `app.js`, um bloco assíncrono trata a volta do login do Spotify (`?code=` na URL), escolhe a aba
 inicial (`ce_tab`, `ce_premium`) e abre as boas-vindas no primeiro acesso (`ce_welcome`).
+
+O token vence a cada hora e `token()` (`spotify-premium.js`) o renova; pedidos ao mesmo tempo esperam a mesma renovação
+(`renovando`). Se o Spotify responder `invalid_grant`, a sessão acabou: `spFim()` apaga o token e mostra de novo o botão
+de entrar, com o motivo. Falha de internet não desconecta ninguém. Abrir uma cifra na aba Premium sem ter entrado mostra
+em `#premMsg` o que falta.
 
 ## Rolagem automática: tempo → posição na cifra
 

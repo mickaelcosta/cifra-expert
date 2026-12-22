@@ -3,10 +3,10 @@
 // Mapa do código, estado compartilhado (S, cur()) e o que fica guardado: DOCUMENTACAO.md.
 import { $, PLAY, PAUSE, fmt, store, esc, stem, byName } from './util.js';
 import { avisarErro } from './erros.js';
-import { fold, hiName, tidyName, bestMatch, findSheetIn, clean, GENERIC, isTab, isCifra, tipoDe, semExt, parDe } from './nomes.js';
+import { fold, hiName, tidyName, bestMatch, findSheetIn, clean, GENERIC, isPdf, isTab, isCifra, tipoDe, semExt, parDe } from './nomes.js';
 import { yP, yReady, yPlaying, yMeta, yId, yVol, yMuted, yRate, yPosNow, yPlayingNow, yDurNow, yVolSet, ytEnsure, ytAuto, ytAbrir, yToggle, ySeek, iniciarYouTube } from './youtube.js';
-import { au, fMeta, fName, loadAudio, aItems, aRender, audioForSheet, aPlay, iniciarAudio } from './audio.js';
-import { spAbrir, REDIRECT, login, tokenReq, api, VOL_ON, VOL_OFF, vol, volMuted, volSet, sdk, deviceId, pPlaying, pPos, pDur, pAt, pMeta, pUri, setPendingAuto, spCid, playUri, startSdk, render, searchTracks, iniciarSpotifyPremium } from './spotify-premium.js';
+import { au, fUrl, fMeta, fName, loadAudio, aItems, aRender, audioForSheet, aPlay, iniciarAudio } from './audio.js';
+import { spAbrir, REDIRECT, login, tokenReq, api, VOL_ON, VOL_OFF, vol, volMuted, pVez, pNovaVez, volSet, sdk, deviceId, pPlaying, pPos, pDur, pAt, pMeta, pUri, setPendingAuto, spCid, playUri, startSdk, render, searchTracks, iniciarSpotifyPremium } from './spotify-premium.js';
 import { eCtl, ePaused, ePos, eDur, eAt, eMeta, linkUri, linkAbrir, linkAviso, iniciarSpotifyLink } from './spotify-link.js';
 import { limparDadosDaApi, lembrar, guardar, esquecer, resumo, musicaDaAba, guardarMusica } from './memoria.js';
 import { lineModel, lineOn, lineMap, uRect, lineOrderText, drawLineEditor, openLinePop, lerRoteiro, linhaEm, drawRoteiroBar, escolhendo, escolherLinha, cancelarRepeticao, iniciarRoteiroLetra } from './roteiro-letra.js';
@@ -44,6 +44,9 @@ export async function openPdf(file) {
   if (!file || !isCifra(file)) return;
   /* tab do Guitar Pro ou MusicXML: o js/tab.js desenha no lugar do PDF (a música da coluna não muda) */
   parUi(file.name);
+  if (telaPequena()) side(false);
+  /* a busca que esperava o player do Spotify conectar era da cifra anterior */
+  setPendingAuto(null);
   if (isTab(file)) { abrirTabAqui(file); return; }
   /* saindo de uma tab: os botões dela voltam do menu do modo estudo antes de ela fechar */
   if (T) { zSet(false); fecharTab(); }
@@ -56,6 +59,8 @@ export async function openPdf(file) {
   cifraArq = file; abasDaCifra = new Set([curTab]);
   const fromMusic = plSkipFind === file.name;
   if (fromMusic) plSkipFind = null;
+  /* o que já tocava antes de abrir a cifra à mão não vira a música dela (ver o laço de musKey) */
+  musAntes = !fromMusic && cur().playing() ? musicaChave() : '';
   /* a música que você tocou com esta cifra da última vez volta (sem nova busca) */
   const back = !fromMusic && musicaVolta(musicaDaAba(file.name, curTab));
   /* cifra aberta à mão: procura o áudio dela (mesmo nome na pasta da cifra, ou na lista de músicas do modo Áudio) */
@@ -69,7 +74,12 @@ export async function openPdf(file) {
   if (back) guess(file).then(g => { if (tok === openTok) lastGuess = g; });
   else if (!fromMusic && !(ai && curTab === 'file')) autoFind(file);
   let doc;
-  try { doc = await docP; } catch (err) { avisarErro('abrir-pdf', err); if (tok === openTok) $('view').innerHTML = '<div class="drop"><b>Não deu para abrir o PDF</b><span>' + esc(err.message || err) + '</span></div>'; return; }
+  try { doc = await docP; } catch (err) {
+    avisarErro('abrir-pdf', err);
+    /* solta a cifra anterior: sem isso as barras dela ficavam na tela e a música desta era guardada nela */
+    if (tok === openTok) { soltarPdf(); $('view').innerHTML = '<div class="drop"><b>Não deu para abrir o PDF</b><span>' + esc(err.message || err) + '</span></div>'; }
+    return;
+  }
   if (tok === openTok) showDoc(doc, file.name, tok);
 }
 export const isAudio = f => /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|oga|flac|opus)$/i.test(f.name);
@@ -97,13 +107,18 @@ function musicaAgora() {
   if (curTab === 'link') return linkUri ? { aba: 'link', uri: linkUri, title: eMeta.title || '' } : null;
   return fName && au.src ? { aba: 'file', nome: fName } : null;
 }
-/* a música que tocou 5 s com a cifra aberta fica sendo a música dela */
-let musKey = '', musT = 0;
+/* a música que tocou 5 s com a cifra aberta fica sendo a música dela. musAntes = a que já tocava quando a cifra foi
+   aberta à mão: é da cifra anterior, e só passa a valer se a pessoa pausar e tocar de novo. */
+let musKey = '', musT = 0, musAntes = '';
+const musicaChave = () => { const m = musicaAgora(); return m ? m.id || m.uri || fUrl : ''; };
 setInterval(() => {
   /* vale também para a tab que toca com a música (som "Com a música", ver tab.js) */
   const nome = S?.name || (T?.som === 'musica' ? T.name : null);
   if (!nome || !cur().playing()) return;
+  /* outra cifra está sendo aberta: a música já é dela, e S ainda é a anterior */
+  if (cifraArq && cifraArq.name !== nome) return;
   const m = musicaAgora(); if (!m) return;
+  if (musAntes) { if (musAntes === musicaChave()) return; musAntes = ''; }
   const k = nome + '|' + (m.id || m.uri || m.nome);
   if (k !== musKey) { musKey = k; musT = 0; }
   if (++musT === 5) guardarMusica(nome, m);
@@ -121,7 +136,8 @@ async function avulso(f) {
 $('pdfInput').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f && isCifra(f)) avulso(f); };
 $('dirInput').onchange = e => { const l = [...e.target.files].map(f => ({ path: f.webkitRelativePath || f.name, file: f })); e.target.value = ''; abrirPasta(l); };
 
-/* barra lateral */
+/* barra lateral. No celular ela cobre a cifra (css: .side em telas pequenas), então fecha sozinha ao abrir uma cifra */
+const telaPequena = () => matchMedia('(max-width:520px),(max-height:500px)').matches;
 export let curPath = null;
 export const setCurPath = v => { curPath = v; };
 export function side(show) {
@@ -483,7 +499,7 @@ export async function guardarNaArvore(file) {
   upItems = upItems.filter(u => u.name !== file.name).concat({ name: file.name, file });
   juntarEnviadas();
   contagem();
-  side(true);
+  if (!telaPequena()) side(true);
   curPath = treeItems.find(i => i.up && i.chave === file.name).path; $('treeFilter').value = ''; renderTree();
   if (aItems.length) aRender();
   return saved;
@@ -555,9 +571,11 @@ document.addEventListener('drop', async e => {
   const entry = e.dataTransfer.items?.[0]?.webkitGetAsEntry?.();
   if (entry?.isDirectory) { const out = []; await walk(entry, out); abrirPasta(out); }
   else {
-    const f = e.dataTransfer.files[0];
-    if (f && isAudio(f)) loadAudio(f);
-    else if (f && isCifra(f)) avulso(f);
+    const fs = [...e.dataTransfer.files], [primeira, ...outras] = fs.filter(isCifra), som = fs.find(isAudio);
+    /* várias de uma vez: todas entram na lista e a primeira abre (por último, para ficar marcada na árvore) */
+    for (const f of outras) await guardarNaArvore(f);
+    if (primeira) avulso(primeira);
+    else if (som) loadAudio(som);
   }
 });
 
@@ -588,7 +606,8 @@ function abaClicada(which) {
    Ao abrir a cifra, a música é procurada só na aba aberta. Trocando de aba com a cifra aberta, a outra aba
    também recebe a música dela, uma vez por cifra: a que ficou guardada para essa aba (memória por cifra)
    ou, se não houver, uma busca nova. Assim cada aba tem a sua e o usuário não precisa buscar à mão. */
-let cifraArq = null, abasDaCifra = new Set();
+export let cifraArq = null;
+let abasDaCifra = new Set();
 async function musicaNaAba(aba) {
   const file = cifraArq, tok = openTok;
   if (musicaVolta(musicaDaAba(file.name, aba))) return;
@@ -598,11 +617,13 @@ async function musicaNaAba(aba) {
   lastGuess = g;
   const q = [g.title, g.artist].filter(Boolean).join(' ');
   if (aba === 'yt') ytAuto(g);
-  else if (aba === 'prem') { if (!store.get('ce_tok')) return; if (deviceId) runAuto(g); else { setPendingAuto(g); $('searchInput').value = q; } }
+  else if (aba === 'prem') { if (!store.get('ce_tok')) { premEntrar(q); return; } if (deviceId) runAuto(g); else { setPendingAuto(g); $('searchInput').value = q; } }
   else if (aba === 'link') {
     linkAviso('A busca automática usa o modo Spotify Premium. Aqui, <a style="color:var(--acc)" href="https://open.spotify.com/search/' + encodeURIComponent(q) + '">procure “' + esc(q) + '” no Spotify</a> e cole o link no campo acima.');
   }
 }
+/* sem entrar no Spotify, a aba Premium não tem como procurar: diz o que falta, na própria aba */
+function premEntrar(q) { $('premMsg').textContent = 'Para ouvir “' + q + '” aqui, entre no Spotify. Sem Premium, use a aba YouTube.'; }
 /* tab tocando "Com a música" (tab.js): procura a música dela como numa cifra aberta, uma vez por abertura.
    g = título e artista escritos no próprio arquivo, que valem mais que o nome do arquivo. */
 export function musicaDaTab(file, g) {
@@ -630,11 +651,12 @@ let plCur = null, plLastUri = null, plCache = null;
 let plWant = null;
 export function plNeed(t) {
   plWant = { name: t.name, artist: (t.artists || []).map(a => a.name).join(', '), uri: t.uri };
-  setMarking(false); setEditing(false); /* fecha a barra do Roteiro da cifra anterior */
-  ++openTok; S = null; curPath = null; docP = null; cifraArq = null;
-  if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
+  /* fecha a cifra ou a tab anterior com as barras dela (soltarPdf antes: ele devolve os botões que estão no menu do modo estudo) */
+  soltarPdf(); fecharTab(); parUi('');
+  if (telaPequena()) side(false);
+  setPendingAuto(null);
+  ++openTok; curPath = null;
   $('pdfName').textContent = 'Sem cifra: ' + t.name;
-  $('thumbs').hidden = true; $('thumbs').dataset.tok = '';
   if (treeItems.length) renderTree();
   $('view').innerHTML = `<div class="drop need" id="drop"><b>Faça o upload da cifra dessa música</b><span class="song">${esc(plWant.name)}${plWant.artist ? ' · ' + esc(plWant.artist) : ''}</span><span>O PDF entra na sua lista de cifras (pasta “${UP_DIR}”) e, da próxima vez que essa música tocar, abre sozinho.</span><button class="upBtn" type="button" id="upBtn">Enviar a cifra (PDF)</button></div>`;
   $('upBtn').onclick = () => $('upInput').click();
@@ -799,18 +821,22 @@ export async function runAuto(g) {
   const q = [g.title, g.artist].filter(Boolean).join(' ');
   $('searchInput').value = q;
   $('results').innerHTML = '<li><small>Buscando “' + esc(q) + '” no Spotify…</small></li>';
+  /* a resposta pode chegar depois de a pessoa abrir outra cifra ou escolher outra música: aí ela não vale mais */
+  const arq = cifraArq, vez = pNovaVez(), velha = () => arq !== cifraArq || vez !== pVez;
   try {
     let items = g.artist ? await searchTracks(`track:${g.title} artist:${g.artist}`) : [];
     /* nomes "Artista - Música" (ordem trocada): tenta ao contrário antes da busca livre */
     if (!items.length && g.artist) items = await searchTracks(`track:${g.artist} artist:${g.title}`);
     if (!items.length) items = await searchTracks(q);
+    if (velha()) return;
     render(items);
     if (items[0]) playUri(items[0].uri, true);
-  } catch (err) { $('results').innerHTML = `<li><small>${esc(err.message)}</small></li>`; }
+  } catch (err) { if (!velha()) $('results').innerHTML = `<li><small>${esc(err.message)}</small></li>`; }
 }
 export let lastGuess = { title: '', artist: '' };
 async function autoFind(file, g0) {
   const g = g0?.title ? g0 : await guess(file);
+  if (cifraArq !== file) return;
   lastGuess = g;
   if (!g.title) return;
   const q = [g.title, g.artist].filter(Boolean).join(' ');
@@ -825,7 +851,9 @@ async function autoFind(file, g0) {
     /* sem Spotify Premium: a música vem do YouTube */
     abasDaCifra.add('yt'); tab('yt');
     if (!musicaVolta(musicaDaAba(file.name, 'yt'))) ytAuto(g);
-  } else {
+  } else if (curTab === 'prem') premEntrar(q);
+  else if (curTab === 'file') $('fInfo').textContent = 'Não achei o áudio de “' + q + '”. Escolha o arquivo aqui embaixo ou use a aba YouTube.';
+  else {
     linkAviso('A busca automática usa o modo Spotify Premium. Aqui, <a style="color:var(--acc)" href="https://open.spotify.com/search/' + encodeURIComponent(q) + '">procure “' + esc(q) + '” no Spotify</a> e cole o link no campo acima.');
   }
 }
@@ -919,15 +947,18 @@ setInterval(() => {
   if (!lpOn) return;
   const s = cur();
   if (!s.playing() || now() < lpGuard) return;
-  if (s.pos() >= lpB) { lpGuard = now() + 800; s.seek(lpA); }
+  /* B no fim da música: volta um pouco antes, senão ela termina e o trecho não repete */
+  if (s.pos() >= Math.min(lpB, (s.dur() || Infinity) - 300)) { lpGuard = now() + 800; s.seek(lpA); }
 }, 50);
+/* com a aba do navegador escondida o laço acima fica lento e o MP3 pode chegar ao fim antes dele */
+au.addEventListener('ended', () => { if (lpOn && curTab === 'file') { au.currentTime = lpA / 1000; au.play().catch(() => {}); } });
 lpUi();
 
 /* ---------- Visualizador da cifra ---------- */
 /* zoom: 'width' (ajustar à largura), 'page' (página inteira) ou um número = % do tamanho real */
-let zoomMode = store.get('ce_zoom2') || 'width', rot = 0, scrollOn = store.get('ce_scroll') !== '0';
+const zoomDe = z => z === 'width' || z === 'page' ? z : +z > 0 ? Math.max(25, Math.min(400, Math.round(+z))) : null;
+let zoomMode = zoomDe(store.get('ce_zoom2')) || 'width', rot = 0, scrollOn = store.get('ce_scroll') !== '0';
 export let marking = false;
-if (zoomMode !== 'width' && zoomMode !== 'page') zoomMode = Math.max(25, Math.min(400, +zoomMode || 100));
 const PT = 96 / 72, STEPS = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400];
 async function showDoc(doc, name, tok) {
   const v = $('view');
@@ -943,8 +974,8 @@ async function showDoc(doc, name, tok) {
   /* ajustes guardados desta cifra: giro, zoom, velocidade e trecho A–B */
   const mem = lembrar(name), salvo = resumo(name);
   rot = [90, 180, 270].includes(mem.rot) ? mem.rot : 0;
-  if (mem.zoom === 'width' || mem.zoom === 'page') zoomMode = mem.zoom;
-  else if (+mem.zoom > 0) zoomMode = Math.max(25, Math.min(400, Math.round(+mem.zoom)));
+  /* sem zoom guardado vale o último escolhido (ce_zoom2), e não o da cifra que estava aberta */
+  zoomMode = zoomDe(mem.zoom) || zoomDe(store.get('ce_zoom2')) || 'width';
   rateSet(+mem.rate > 0 ? Math.max(0.5, Math.min(1.2, +mem.rate)) : 1);
   if (Array.isArray(mem.lp) && mem.lp[1] > mem.lp[0]) { lpA = mem.lp[0]; lpB = mem.lp[1]; lpOn = false; lpUi(); }
   S = { doc, name, tok, el, box, cursor, mbox, mbar, pages: [], rows: [], items: [], lyric: [], marks: loadMarks(name), edits: loadEdits(name), lyr: null, lyrKey: '', lyrState: '', rendering: 0, ver: 0, scoreVer: -1, score: null, bpm: +store.get('ce_bpm:' + name) || 0, ledits: lerRoteiro(name), lineVer: -1, line: null, sig: store.get('ce_sig:' + name) || '' };
@@ -1043,7 +1074,7 @@ function keepPlace(fn) {
 function setZoom(z) {
   keepPlace(() => { zoomMode = z === 'width' || z === 'page' ? z : Math.max(25, Math.min(400, Math.round(z))); store.set('ce_zoom2', String(zoomMode)); if (S) guardar(S.name, { zoom: zoomMode }); });
 }
-const pctNow = () => Math.round(scaleNow() / PT * 100);
+const pctNow = () => !S ? 100 : Math.round(scaleNow() / PT * 100);
 $('zoomIn').onclick = () => { const c = pctNow(); setZoom(STEPS.find(x => x > c) ?? 400); };
 $('zoomOut').onclick = () => { const c = pctNow(); setZoom([...STEPS].reverse().find(x => x < c) ?? 25); };
 $('zoomPct').onchange = () => { const v = parseFloat($('zoomPct').value); $('zoomPct').blur(); if (v > 0) setZoom(v); else sizePages(); };
@@ -1289,7 +1320,7 @@ document.addEventListener('pointerdown', e => { keyArea = e.target.closest?.('.m
 /* as teclas de atalho estão com a música (clique na coluna da música)? tab.js usa para não disputar as teclas */
 export const teclasNaMusica = () => keyArea === 'music';
 const keyTyping = t => !!t.closest?.('textarea,select,[contenteditable]:not([contenteditable="false"]),input:not([type=range],[type=checkbox],[type=radio],[type=button],[type=submit],[type=file])');
-const keyOn = e => keyArea === 'music' && (curTab === 'prem' || curTab === 'file' || curTab === 'yt') && !e.metaKey && !e.ctrlKey && !e.altKey && !keyTyping(e.target);
+const keyOn = e => keyArea === 'music' && !document.querySelector('dialog[open]') && (curTab === 'prem' || curTab === 'file' || curTab === 'yt') && !e.metaKey && !e.ctrlKey && !e.altKey && !keyTyping(e.target);
 let fBump = 0;
 function auVol(d) {
   au.muted = false; au.volume = Math.round(Math.max(0, Math.min(1, au.volume + d)) * 100) / 100;
@@ -1386,6 +1417,7 @@ function musicaAlterna() {
 }
 let zPlayIc = '';
 setInterval(() => {
+  if (musAntes && !cur().playing()) musAntes = '';
   /* a tab também entra sozinha no modo estudo quando começa a tocar (o som dela ou a música que ela segue) */
   const ready = T ? true : !!S && S.pages.length > 0, p = ready && (T ? tabTocando() : cur().playing());
   if (p && !zWas && !zOn && zSkip !== (S || T).name) zSet(true);
@@ -1542,6 +1574,7 @@ export function infoUi() {
   infoKind = k;
   if (now() < infoMsgUntil) t = infoMsg;
   else if (marking) t = sc ? 'Com a música tocando, clique no compasso que está tocando agora. Melhor: marque o 1º compasso quando a música entrar e outro perto do fim.' : 'Com a música tocando, clique na linha da cifra que está tocando agora.';
+  else if (!sc && lineModel() && !lineModel().order.length) t = 'Todas as linhas estão ignoradas no Roteiro: a cifra rola pela duração da música. Desmarque “Ignorar esta linha” em alguma.';
   else if (editing && !sc && lineModel()) { const lm = lineModel(); t = `Roteiro da letra: use “+ Repetição” para cada trecho que se repete, e clique numa linha para ignorar, pular para outra ou terminar a música. Ordem tocada (${lm.order.length} linhas): ${lineOrderText(lm)}`; }
   else if (editing && sc) t = `Roteiro: clique num compasso para ajustar ritornelo, casa, D.S., Coda… Ordem tocada (${sc.order.length} compassos): ${orderText(sc)}`;
   else if (rot) t = 'Página girada: a rolagem automática fica pausada até voltar a posição normal.';
@@ -1675,6 +1708,8 @@ const demoLoad = () => demoFiles ||= Promise.all(['pdf', 'mp3'].map(async ext =>
 function demoPlay([pdf, mp3]) {
   welcomeClose();
   plSkipFind = pdf.name;
+  /* o exemplo não está na árvore: a cifra anterior deixa de ser a marcada */
+  if (curPath) { curPath = null; if (treeItems.length) renderTree(true); }
   tab('file');
   loadAudio(mp3, true);
   $('fInfo').textContent = 'Áudio de exemplo (choro, livre para usar). Acompanhe a cifra: ela rola sozinha.';

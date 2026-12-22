@@ -31,15 +31,29 @@ export async function tokenReq(params) {
     body: new URLSearchParams({ client_id: spCid(), ...params })
   });
   const j = await r.json();
-  if (!r.ok) throw new Error(j.error_description || j.error || 'Falha no login');
+  if (!r.ok) throw Object.assign(new Error(j.error_description || j.error || 'Falha no login'), { codigo: j.error });
   store.set('ce_tok', JSON.stringify({ a: j.access_token, r: j.refresh_token || JSON.parse(store.get('ce_tok') || '{}').r, x: Date.now() + (j.expires_in - 60) * 1000 }));
 }
+/* player e buscas pedem o token ao mesmo tempo: todos esperam a mesma renovação */
+let renovando = null;
 async function token() {
   const t = JSON.parse(store.get('ce_tok') || 'null');
   if (!t) throw new Error('Não conectado');
   if (Date.now() < t.x) return t.a;
-  await tokenReq({ grant_type: 'refresh_token', refresh_token: t.r });
+  renovando ||= tokenReq({ grant_type: 'refresh_token', refresh_token: t.r }).finally(() => { renovando = null; });
+  try { await renovando; }
+  catch (err) {
+    /* invalid_grant: o Spotify encerrou a sessão, e só um login novo resolve. Sem internet o erro é outro, e o login fica. */
+    if (err.codigo === 'invalid_grant') { spFim(); throw new Error('Sua sessão do Spotify terminou. Entre de novo.'); }
+    throw err;
+  }
   return JSON.parse(store.get('ce_tok')).a;
+}
+function spFim() {
+  store.set('ce_tok', null);
+  sdk?.disconnect(); deviceId = null; pPlaying = false;
+  $('player').hidden = true; $('setup').hidden = false;
+  $('premMsg').textContent = 'Sua sessão do Spotify terminou. Entre de novo para continuar.';
 }
 export async function api(path, opt = {}) {
   const r = await fetch('https://api.spotify.com/v1' + path, { ...opt, headers: { Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' } });
@@ -93,7 +107,11 @@ function tick() {
 }
 let pendingPause = null, pendingAuto = null;
 export const setPendingAuto = v => { pendingAuto = v; };
+/* sobe a cada música escolhida ou busca nova: uma busca automática que demorou compara e desiste (runAuto, no app.js) */
+export let pVez = 0;
+export const pNovaVez = () => ++pVez;
 export async function playUri(uri, paused) {
+  pVez++;
   sdk?.activateElement?.();
   plStop();
   if (!deviceId) { $('devState').textContent = 'O player ainda está conectando, tente de novo em instantes.'; return; }
@@ -105,7 +123,7 @@ export function startSdk() {
   $('setup').hidden = true; $('player').hidden = false;
   requestAnimationFrame(tick);
   window.onSpotifyWebPlaybackSDKReady = () => {
-    sdk = new Spotify.Player({ name: 'Cifra Expert', getOAuthToken: cb => token().then(cb).catch(() => {}), volume: volNow() });
+    sdk = new Spotify.Player({ name: 'Cifra Expert', getOAuthToken: cb => token().then(cb).catch(err => { $('devState').textContent = 'Não foi possível conectar: ' + err.message; }), volume: volNow() });
     sdk.addListener('ready', ({ device_id }) => { deviceId = device_id; $('devState').textContent = 'Player conectado à sua conta.'; if (pendingAuto) { const g = pendingAuto; pendingAuto = null; if (g.uri) playUri(g.uri, true); else runAuto(g); } });
     sdk.addListener('not_ready', () => { deviceId = null; $('devState').textContent = 'Player desconectado.'; });
     sdk.addListener('player_state_changed', showState);
@@ -159,7 +177,8 @@ export function iniciarSpotifyPremium() {
     if (!q) return;
     const id = trackId(q);
     if (id) { playUri('spotify:track:' + id); return; }
-    try { render(await searchTracks(q)); }
-    catch (err) { $('results').innerHTML = `<li><small>${esc(err.message)}</small></li>`; }
+    const vez = ++pVez;
+    try { const l = await searchTracks(q); if (vez === pVez) render(l); }
+    catch (err) { if (vez === pVez) $('results').innerHTML = `<li><small>${esc(err.message)}</small></li>`; }
   };
 }

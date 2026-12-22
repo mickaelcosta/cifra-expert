@@ -1,0 +1,100 @@
+// Celular em pé e deitado: nenhum botão das barras pode ficar fora da tela ou embaixo de outro.
+import { test, expect, VOLTOU, PDF, GP, abrirExemplo, esperarCompassos, audio } from './fixtures.mjs';
+import { readFile } from 'node:fs/promises';
+
+const pdf = await readFile(PDF), gp = await readFile(GP);
+test.use({ storage: { ...VOLTOU, ce_premium: 'nao', ce_tab: 'yt' }, hasTouch: true, isMobile: true });
+
+/* botões da barra que saem da tela pelos lados ou estão cobertos (o centro deles pertence a outro elemento) */
+const ruins = (page, barra) => page.evaluate(b => {
+  const W = document.documentElement.clientWidth, out = [];
+  if (document.documentElement.scrollWidth > W + 1) out.push('a página rola para o lado');
+  for (const e of document.querySelectorAll(b + ' button,' + b + ' select,' + b + ' input')) {
+    if (!e.checkVisibility()) continue;
+    e.scrollIntoView({ block: 'nearest' });
+    const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (r.left < -1 || r.right > W + 1) out.push(e.id + ' fora da tela');
+    else if (t !== e && !e.contains(t)) out.push(e.id + ' coberto por ' + (t?.id || t?.className || t?.tagName));
+  }
+  return out;
+}, barra);
+
+for (const [nome, viewport] of [['em pé', { width: 390, height: 844 }], ['pequeno', { width: 360, height: 640 }], ['deitado', { width: 844, height: 390 }]]) {
+  test.describe('celular ' + nome, () => {
+    test.use({ viewport });
+
+    test('partitura: todos os botões da barra do PDF dão para tocar', async ({ page }) => {
+      await page.goto('/');
+      await abrirExemplo(page);
+      /* a música do exemplo liga o modo estudo, com o menu fechado no celular */
+      await page.locator('#zExit').click();
+      await esperarCompassos(page);
+      await audio.pausar(page);
+      await expect(page.locator('#pdfbar')).toBeVisible();
+      expect(await ruins(page, '#pdfbar')).toEqual([]);
+      await page.locator('#memBtn').click();
+      /* deitado a coluna rola; o que não pode é a janelinha sair pelos lados ou ficar cortada */
+      await page.locator('#memForget').scrollIntoViewIfNeeded();
+      await expect(page.locator('#memForget')).toBeInViewport({ ratio: 1 });
+      expect(await ruins(page, '#memPop')).toEqual([]);
+    });
+
+    test('tab: todos os botões da barra dão para tocar', async ({ page }) => {
+      await page.goto('/');
+      await page.locator('#pdfInput').setInputFiles({ name: 'x.gp', mimeType: '', buffer: gp });
+      await expect(page.locator('#tabPlay')).toBeEnabled({ timeout: 30_000 });
+      expect(await ruins(page, '#tabbar')).toEqual([]);
+      await page.locator('#tabSom').selectOption('musica');
+      expect(await ruins(page, '#tabbar')).toEqual([]);
+    });
+
+    test('a lista de cifras fecha ao abrir uma cifra e cobre a tela ao ser aberta', async ({ page }) => {
+      await page.goto('/');
+      await page.locator('#pdfInput').setInputFiles({ name: 'Espelho.pdf', mimeType: 'application/pdf', buffer: pdf });
+      await expect(page.locator('.pg canvas').first()).toBeVisible();
+      await expect(page.locator('#side')).toBeHidden();
+      await page.locator('#sideBtn').click();
+      const [l, v] = await page.evaluate(() => ['side', 'view'].map(i => document.getElementById(i).parentElement.clientWidth - (i === 'side' ? document.getElementById(i).offsetWidth : 0)));
+      expect(l).toBeLessThan(60);
+      expect(v).toBeGreaterThan(300);
+      await page.locator('#tree button.f').click();
+      await expect(page.locator('#side')).toBeHidden();
+    });
+
+    test('com a música tocando a cifra rola, e o menu do modo estudo abre o BPM e o Roteiro', async ({ page }) => {
+      await page.goto('/');
+      await abrirExemplo(page);
+      const barra = () => page.locator('#zbar').evaluate(e => e.classList.contains('min'));
+      if (await barra()) await page.locator('#zMore').click();
+      await esperarCompassos(page);
+      await page.locator('#zIn').click();
+      await page.locator('#zIn').click();
+      await audio.irPara(page, 60);
+      await expect.poll(() => page.locator('.sheet').evaluate(e => e.scrollTop)).toBeGreaterThan(40);
+      expect(await ruins(page, '#zbar')).toEqual([]);
+      await audio.pausar(page);
+      await page.locator('#bpmUp').click();
+      await expect(page.locator('#bpmIn')).toHaveValue('81');
+      await page.locator('#roteiro').click();
+      await expect(page.locator('.mnum').first()).toBeAttached();
+    });
+
+    test('excluir uma cifra pela lista', async ({ page }) => {
+      await page.goto('/');
+      await page.locator('#pdfInput').setInputFiles({ name: 'Espelho.pdf', mimeType: 'application/pdf', buffer: pdf });
+      await expect(page.locator('.pg canvas').first()).toBeVisible();
+      await page.locator('#sideBtn').click();
+      await page.locator('#tree .fx').last().click();
+      await page.locator('#delOk').click();
+      await expect(page.locator('#tree button.f')).toHaveCount(0);
+      await expect(page.locator('#pdfName')).toHaveText('Nenhuma cifra aberta');
+    });
+
+    test('vídeo parado do YouTube não cobre a busca', async ({ page }) => {
+      await page.goto('/');
+      await page.locator('#pdfInput').setInputFiles({ name: 'Espelho.pdf', mimeType: 'application/pdf', buffer: pdf });
+      await expect(page.locator('#yInfo')).toContainText('Encontrado');
+      expect(await ruins(page, '#ytForm')).toEqual([]);
+    });
+  });
+}

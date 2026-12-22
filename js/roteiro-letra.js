@@ -47,8 +47,9 @@ export function lineModel() {
   S.line = { U, reps, order };
   return S.line;
 }
-/* o Roteiro da letra só comanda a rolagem depois que o usuário ajustou alguma linha */
-export const lineOn = () => S && !isScore() && Object.keys(S.ledits || {}).length > 0 && lineModel();
+/* o Roteiro da letra só comanda a rolagem depois que o usuário ajustou alguma linha. Com todas ignoradas não há ordem
+   para seguir (order vazio), e a cifra rola pela duração da música. */
+export const lineOn = () => { const lm = S && !isScore() && Object.keys(S.ledits || {}).length > 0 && lineModel(); return lm && lm.order.length ? lm : null; };
 /* ajustes guardados da cifra, já no formato atual */
 export function lerRoteiro(nome) { try { return migrar(JSON.parse(store.get('ce_lscore:' + nome) || '{}')); } catch { return {}; } }
 /* a linha da cifra numa posição da página */

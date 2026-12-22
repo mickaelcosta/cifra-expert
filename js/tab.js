@@ -433,7 +433,7 @@ export function iniciarTab() {
   /* Atalhos com a tab aberta: espaço toca/para, → compasso seguinte, ← compasso anterior, ↑ ↓ volume geral.
      Não valem depois de um clique na coluna da música (lá as mesmas teclas são do player, ver app.js),
      nem escrevendo, na lista de cifras ou num campo de escolha (lá as setas e o espaço já têm uso). */
-  const teclaDaTab = e => !!T && !teclasNaMusica() && !e.metaKey && !e.ctrlKey && !e.altKey &&
+  const teclaDaTab = e => !!T && !document.querySelector('dialog[open]') && !teclasNaMusica() && !e.metaKey && !e.ctrlKey && !e.altKey &&
     !e.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), #tree, #tabMixPop');
   document.addEventListener('keydown', e => {
     const k = e.key;
