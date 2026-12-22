@@ -3,11 +3,11 @@
 // (com velocidade, metrônomo e trecho repetido) ou a música da coluna da direita (YouTube, Spotify, MP3),
 // com marcas de sincronia para o cursor seguir a gravação.
 // Quem decide abrir é o openPdf() do app.js (pelo nome do arquivo, ver isTab em nomes.js).
-import { $, esc, fmt, PLAY, PAUSE } from './util.js';
+import { $, esc, fmt, store, PLAY, PAUSE } from './util.js';
 import { avisarErro } from './erros.js';
 import { semExt } from './nomes.js';
 import { lembrar, guardar } from './memoria.js';
-import { cur, musicaTocar, musicaDaTab, teclasNaMusica } from './app.js';
+import { cur, musicaTocar, musicaDaTab, teclasNaMusica, flash } from './app.js';
 
 /* Versão fixa no endereço: o conteúdo nunca muda, então o service worker guarda esses arquivos para usar
    sem internet (ver sw.js). Os testes trocam este endereço pelo pacote npm de mesma versão (fixtures.mjs). */
@@ -29,7 +29,8 @@ function alphaTab() {
 /* T = a tab aberta, ou null. Fica separada do S (o PDF aberto) porque nada do que lê o PDF (páginas, pautas,
    Roteiro) vale aqui: o próprio arquivo já diz notas, compassos e tempo.
    { name, file, api, score, el, faixa, som: 'arquivo' | 'musica', sinc: [marcas de sincronia], marcando,
-     mudas: Set dos índices das trilhas silenciadas no som do arquivo } */
+     mudas: Set dos índices das trilhas silenciadas no som do arquivo,
+     vols: { índice da trilha: volume em % }, só as que não estão em 100% } */
 export let T = null;
 const ZOOMS = [50, 60, 75, 90, 100, 110, 125, 150, 175, 200];
 const RATES = [0.5, 0.6, 0.75, 0.9, 1, 1.1, 1.2];
@@ -63,6 +64,8 @@ export async function abrirTab(file, tok, atual) {
   /* trilhas silenciadas: as guardadas desta tab ou, na primeira vez, as que o próprio arquivo já traz mudas */
   const mudas = new Set(Array.isArray(mem.mudas) ? mem.mudas.filter(i => i < score.tracks.length)
     : score.tracks.filter(tr => tr.playbackInfo?.isMute).map(tr => tr.index));
+  const vols = {};
+  if (mem.vols && typeof mem.vols === 'object') for (const [i, v] of Object.entries(mem.vols)) if (score.tracks[i] && v >= 0 && v < 100) vols[i] = v;
   if (sinc.length) score.applyFlatSyncPoints(sinc);
 
   const el = document.createElement('div'); el.className = 'tabsheet'; el.tabIndex = 0;
@@ -82,7 +85,7 @@ export async function abrirTab(file, tok, atual) {
       enablePlaybackRangeSelection: true
     }
   });
-  T = { name: file.name, file, api, score, el, faixa, som: 'arquivo', sinc, marcando: false, at, mudas };
+  T = { name: file.name, file, api, score, el, faixa, som: 'arquivo', sinc, marcando: false, at, mudas, vols };
   const t = T;
   api.error.on(err => { if (T === t) aviso(lerErro(err)); });
   api.renderFinished.on(() => {
@@ -95,6 +98,8 @@ export async function abrirTab(file, tok, atual) {
     $('tabPlay').disabled = $('tabStop').disabled = false;
     api.playbackSpeed = t.rate; api.metronomeVolume = t.metro ? 1 : 0;
     aplicarMudas();
+    /* logo depois deste aviso o alphaTab põe o volume da faixa mostrada por conta própria: o nosso vem em seguida */
+    queueMicrotask(() => { if (T === t) aplicarVolumes(); });
   });
   api.playerStateChanged.on(e => { if (T === t && t.som === 'arquivo') playUi(e.state === 1); });
   api.playerPositionChanged.on(e => { if (T === t && t.som === 'arquivo') $('tabTime').textContent = fmt(e.currentTime) + ' / ' + fmt(e.endTime); });
@@ -167,14 +172,38 @@ function aplicarMudas() {
   if (!t || !t.api.isReadyForPlayback) return;
   for (const tr of t.score.tracks) t.api.changeTrackMute([tr], t.mudas.has(tr.index));
 }
+/* ---------- Volumes ----------
+   100% é o volume que o arquivo pede: ele já vai nas notas (evento de volume do MIDI), e o changeTrackVolume
+   multiplica por cima. O geral vale para todas as trilhas e para qualquer tab, como o volume dos players;
+   o de cada trilha é guardado com a tab. Só mexem no som do arquivo. */
+const VOL_K = 'ce_tabvol';
+let volGeral = (v => Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 100)(+(store.get(VOL_K) ?? 100));
+const volDe = i => T.vols[i] ?? 100;
+function aplicarVolumes() {
+  const t = T;
+  if (!t || t.som !== 'arquivo' || !t.api.isReadyForPlayback) return;
+  t.api.masterVolume = volGeral / 100;
+  t.score.tracks.forEach((tr, i) => t.api.changeTrackVolume([tr], volDe(i) / 100));
+}
+function volGeralSet(v) {
+  volGeral = Math.max(0, Math.min(100, v));
+  store.set(VOL_K, String(volGeral));
+  aplicarVolumes(); volGeralUi();
+}
+function volGeralUi() { $('tabVol').value = String(volGeral); $('tabVolPct').textContent = volGeral + '%'; }
+
 function mixUi() {
   if (!T) return;
   const n = T.mudas.size;
-  $('tabMixList').innerHTML = T.score.tracks.map((tr, i) =>
-    `<li><label><input type="checkbox" data-i="${i}"${T.mudas.has(i) ? '' : ' checked'}> ${esc(tr.name || 'Faixa ' + (i + 1))}</label></li>`).join('');
+  $('tabMixList').innerHTML = T.score.tracks.map((tr, i) => {
+    const nome = esc(tr.name || 'Faixa ' + (i + 1)), muda = T.mudas.has(i), v = volDe(i);
+    return `<li><label><input type="checkbox" data-i="${i}"${muda ? '' : ' checked'}> <span>${nome}</span></label>` +
+      `<input type="range" min="0" max="100" step="5" value="${v}" data-vol="${i}" aria-label="Volume: ${nome}"${muda ? ' disabled' : ''}><output>${v}%</output></li>`;
+  }).join('');
+  volGeralUi();
   $('tabMix').classList.toggle('has', n > 0);
-  const dica = n ? (n === 1 ? '1 trilha silenciada' : n + ' trilhas silenciadas') : 'Silenciar trilhas';
-  $('tabMix').title = dica + ' (por exemplo, a guitarra que você vai tocar)';
+  const dica = n ? (n === 1 ? '1 trilha silenciada' : n + ' trilhas silenciadas') : 'Volume das trilhas';
+  $('tabMix').title = dica + ' (volume de cada trilha e geral; silencie, por exemplo, a guitarra que você vai tocar)';
   $('tabMix').setAttribute('aria-label', dica);
 }
 function mixOpen(v) { $('tabMixPop').hidden = !v; $('tabMix').setAttribute('aria-expanded', v); }
@@ -232,6 +261,24 @@ function trechoVolta(tr) {
    estica ou encolhe o andamento entre uma marca e outra. Sem marca, a tab anda no próprio andamento,
    começando junto com a música. */
 let segue = 0;
+/* Rolagem no modo "Com a música": o alphaTab só rola a tela quando é ele que está tocando, e aqui quem toca é a
+   música (para ele, a tab está sempre parada). Não dá para só mandá-lo "tocar" junto: ao pausar, ele leva a
+   posição para a primeira vez em que o compasso toca, e a música pularia para trás num ritornelo. Então o app
+   rola: quando a linha que está tocando muda (para a frente ou de volta, na repetição), ela vai para o topo,
+   igual ao som do arquivo. Rolar à mão vale até a próxima troca de linha ou até tocar de novo. */
+function rolarComMusica(t, comecou) {
+  const lk = t.api.tickCache?.masterBars;
+  if (!lk?.length) return;
+  const tick = t.api.tickPosition + 20; /* folga de 20 ticks: ver tabCompasso */
+  const m = lk[Math.max(0, lk.findLastIndex(x => x.start <= tick))];
+  const y = t.api.boundsLookup?.findMasterBarByIndex(m.masterBar.index)?.realBounds.y;
+  if (y == null || (y === t.linhaY && !comecou)) return;
+  const primeira = t.linhaY == null;
+  t.linhaY = y;
+  /* ao abrir, parada no começo, a tela fica como está (com o título à vista) */
+  if (primeira && !comecou) return;
+  t.el.scrollTo({ top: t.el.firstElementChild.offsetTop + y, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
 function setSom(som) {
   if (!T || T.som === som) return;
   const t = T, at = t.at;
@@ -256,11 +303,15 @@ function setSom(som) {
     /* a música desta tab: a guardada para a aba aberta, o MP3 de mesmo nome ou uma busca pelo título */
     musicaDaTab(t.file, { title: t.score.title || '', artist: t.score.artist || '' });
     cancelAnimationFrame(segue);
+    t.linhaY = null;
+    let tocava = false;
     const passo = () => {
       if (T !== t || t.som !== 'musica') return;
       const s = cur(), p = s.playing();
       t.api.player?.output?.updatePosition(s.pos());
       playUi(p);
+      rolarComMusica(t, p && !tocava);
+      tocava = p;
       $('tabTime').textContent = s.dur() ? fmt(s.pos()) + ' / ' + fmt(s.dur()) : 'Escolha a música na coluna da direita';
       segue = requestAnimationFrame(passo);
     };
@@ -268,14 +319,14 @@ function setSom(som) {
   } else {
     $('tabTime').textContent = 'Carregando o som…';
     $('tabPlay').disabled = $('tabStop').disabled = !t.api.isReadyForPlayback;
-    if (t.api.isReadyForPlayback) { t.api.playbackSpeed = t.rate; t.api.metronomeVolume = t.metro ? 1 : 0; aplicarMudas(); $('tabTime').textContent = fmt(0) + ' / ' + fmt(t.api.endTime || 0); }
+    if (t.api.isReadyForPlayback) { t.api.playbackSpeed = t.rate; t.api.metronomeVolume = t.metro ? 1 : 0; aplicarMudas(); aplicarVolumes(); $('tabTime').textContent = fmt(0) + ' / ' + fmt(t.api.endTime || 0); }
   }
 }
 function somUi() {
   if (!T) return;
   const m = T.som === 'musica';
   $('tabRate').hidden = $('tabMetro').hidden = $('tabLoop').hidden = m;
-  /* com a música da coluna da direita o arquivo não toca, então não há trilha para silenciar */
+  /* com a música da coluna da direita o arquivo não toca, então não há trilha para silenciar nem volume para mudar */
   $('tabMix').parentNode.hidden = m;
   if (m) mixOpen(false);
   $('tabMark').hidden = !m;
@@ -353,8 +404,10 @@ export function iniciarTab() {
   $('tabMixPop').onclick = e => e.stopPropagation();
   document.addEventListener('click', () => { if (!$('tabMixPop').hidden) mixOpen(false); });
   $('tabMixList').onchange = e => {
+    if (!T) return;
+    if (e.target.dataset.vol) { guardar(T.name, { vols: Object.keys(T.vols).length ? T.vols : null }); return; }
     const i = +e.target.dataset.i;
-    if (!T || !T.score.tracks[i]) return;
+    if (!T.score.tracks[i]) return;
     if (e.target.checked) T.mudas.delete(i); else T.mudas.add(i);
     aplicarMudas(); mixUi();
     /* guarda só o que difere do próprio arquivo (que pode já vir com trilhas mudas); [] = todas tocando */
@@ -362,13 +415,33 @@ export function iniciarTab() {
     const doArquivo = T.score.tracks.filter(tr => tr.playbackInfo?.isMute).map(tr => tr.index).join();
     guardar(T.name, { mudas: lista.join() === doArquivo ? null : lista });
   };
-  /* Atalhos com a tab aberta: espaço toca/para, → compasso seguinte, ← compasso anterior.
+  /* o som muda enquanto arrasta; guarda só ao soltar (o change, acima) */
+  $('tabMixList').oninput = e => {
+    const i = e.target.dataset.vol;
+    if (!T || i == null) return;
+    const v = +e.target.value;
+    if (v === 100) delete T.vols[i]; else T.vols[i] = v;
+    e.target.nextElementSibling.textContent = v + '%';
+    aplicarVolumes();
+  };
+  $('tabVol').oninput = () => volGeralSet(+$('tabVol').value);
+  /* Atalhos com a tab aberta: espaço toca/para, → compasso seguinte, ← compasso anterior, ↑ ↓ volume geral.
      Não valem depois de um clique na coluna da música (lá as mesmas teclas são do player, ver app.js),
      nem escrevendo, na lista de cifras ou num campo de escolha (lá as setas e o espaço já têm uso). */
   const teclaDaTab = e => !!T && !teclasNaMusica() && !e.metaKey && !e.ctrlKey && !e.altKey &&
     !e.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), #tree, #tabMixPop');
   document.addEventListener('keydown', e => {
     const k = e.key;
+    if (k === 'ArrowUp' || k === 'ArrowDown') {
+      /* com a música, o volume é o do player dela: aqui as setas continuam rolando a tab */
+      if (T?.som !== 'arquivo') return;
+      /* valem também com a lista de trilhas aberta, menos com o foco num volume (as setas são dele) */
+      if (!teclaDaTab(e) && !(e.target.matches?.('#tabMixPop :not([type=range])') && !e.metaKey && !e.ctrlKey && !e.altKey)) return;
+      e.preventDefault();
+      volGeralSet(volGeral + (k === 'ArrowUp' ? 5 : -5));
+      flash('Volume da tab: ' + volGeral + '%');
+      return;
+    }
     if ((k !== ' ' && k !== 'ArrowRight' && k !== 'ArrowLeft') || !teclaDaTab(e)) return;
     e.preventDefault();
     if (k === ' ') { if (!e.repeat) tabPlayPause(); }
