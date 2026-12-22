@@ -53,6 +53,8 @@ test('várias repetições, cada uma com início, fim e quantidade, e ficam guar
 
   /* mudar o fim da B pela barra e já clicar num botão: os dois valem */
   await reps.nth(1).locator('[data-k=b]').fill('8');
+  /* a cifra é redesenhada no meio da digitação (o teclado do tablet abre, por exemplo): o número digitado fica */
+  await page.evaluate(async () => (await import('/js/app.js')).drawMarks());
   await reps.nth(1).locator('[data-k=menos]').click();
   await expect(info(page)).toContainText('Ordem tocada (14 linhas): 1–3, 2–8, 6–9');
   expect(await guardado(page, 'ce_lscore:')).toEqual({ reps: [{ a: 'L1', b: 'L2', n: 2 }, { a: 'L5', b: 'L7', n: 2 }] });

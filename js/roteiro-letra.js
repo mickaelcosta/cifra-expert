@@ -184,7 +184,9 @@ export function drawRoteiroBar(lm) {
     q('b').textContent = x.nome;
     for (const [s, v, r] of [['a', x.a, 'Primeira'], ['b', x.b, 'Última']]) {
       const n = q(`input[data-k=${s}]`);
-      n.value = v + 1; n.max = lm.U.length; n.setAttribute('aria-label', r + ' linha da ' + nome);
+      /* a barra é refeita a qualquer hora (outro quadro, a tela muda de tamanho): o número sendo digitado fica */
+      if (!n.dataset.digitando) n.value = v + 1;
+      n.max = lm.U.length; n.setAttribute('aria-label', r + ' linha da ' + nome);
     }
     q('output').textContent = x.n + 'x';
     q('output').title = 'Quantas vezes o trecho toca';
@@ -207,7 +209,11 @@ export function iniciarRoteiroLetra() {
     else return;
     salvar(); drawMarks();
   });
+  $('rotReps').addEventListener('input', ev => { ev.target.dataset.digitando = '1'; });
+  /* fora do campo, o próximo desenho volta a mostrar o que está guardado */
+  $('rotReps').addEventListener('focusout', ev => { delete ev.target.dataset.digitando; });
   $('rotReps').addEventListener('change', ev => {
+    delete ev.target.dataset.digitando;
     const { k, el, i, x } = doItem(ev), lm = lineModel();
     if (!x || !lm || (k !== 'a' && k !== 'b')) return;
     const n = parseInt(el.value) - 1, lin = id => lm.U.findIndex(u => u.id === id);

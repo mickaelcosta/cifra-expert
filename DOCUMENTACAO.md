@@ -325,6 +325,7 @@ Vale para PDF com letra e sem compassos (`comLetra()` em `app.js`). O botão **R
 2. **+ Repetição** (`#rotAdd`): clicar na primeira e na última linha do trecho cria uma repetição de 2 vezes. Cada uma
    ganha uma letra, uma cor (na barra e na margem da cifra) e campos para início, fim e vezes (2 a 12). A letra é a
    posição na lista: criar uma repetição reordena a lista pela primeira linha; mudar os campos não reordena.
+   A barra é refeita a cada desenho da cifra; o campo em que a pessoa está digitando (`data-digitando`) fica como está.
 3. **Clicar numa linha** abre o quadro dela: ignorar, pular para outra linha, terminar a música, começar uma repetição ali.
 
 `ordemTocada` monta a sequência: uma repetição dentro de outra toca inteira a cada volta da de fora; duas que só se
