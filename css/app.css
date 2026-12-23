@@ -921,7 +921,8 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 .anotbar button span{display:none}
 @container anot (min-width:1130px){.anotbar button span{display:inline}}
 @container anot (max-width:860px){.anotbar .anG{gap:2px}.anotbar button,.anotbar #anCores button{min-width:36px;min-height:38px;padding:0 6px}.anotbar #anCores button{width:36px;padding:0}.anotbar #anFim{padding:0 12px}}
-@container anot (max-width:400px){.anotbar button,.anotbar #anCores button{min-width:34px;padding:0;font-size:13px}.anotbar #anCores button{width:34px}.anotbar #anFim{padding:0 8px}}
+/* celular estreito: larguras fixas, porque com a letra de alguns aparelhos os botões cresciam e a barra ganhava outra linha */
+@container anot (max-width:400px){.anotbar .anG button,.anotbar #anCores button{width:34px;min-width:0;padding:0;font-size:13px}.anotbar .anFim #anFim{width:66px;padding:0}}
 @media(max-width:520px),(max-height:500px){.anotbar{gap:4px 6px;padding:4px 6px}}
 /* celular deitado: uma linha só, que rola para o lado, porque duas tomariam um quarto da tela. Desfazer e Pronto ficam à vista */
 @media(max-height:500px){.anotbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.anotbar .anG{flex:none}.anotbar .anFim{position:sticky;right:0;background:var(--paper);box-shadow:-8px 0 8px var(--paper)}}
