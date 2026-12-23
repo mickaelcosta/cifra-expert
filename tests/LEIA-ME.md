@@ -32,6 +32,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `rolagem.spec.mjs` | rolagem automática, liga/desliga, BPM, “Toque”, Marcar |
 | `roteiro.spec.mjs` | compassos numerados, ordem com ritornelos e casas, ajuste à mão |
 | `roteiro-letra.spec.mjs` | Roteiro das cifras com letra: várias repetições (início, fim, vezes), guardadas ao reabrir, formato antigo convertido, Marcar dentro do Roteiro, a barra no modo estudo. A cifra é um PDF feito na hora (`pdfDeTexto` de `fixtures.mjs`) |
+| `cifra-texto.spec.mjs` | cifra em texto: converter cifra com letra, partitura e grade escaneada, corrigir e reabrir, avisos de digitação, desfazer correções, baixar em ChordPro, PDF sem acordes e “Esquecer”. A grade escaneada é desenhada na hora por `grade-em-imagem.mjs` |
 | `estudo.spec.mjs` | modo estudo, atalhos de teclado do player e tela acesa enquanto a música toca |
 | `instalar.spec.mjs` | convite para instalar no celular/tablet: texto do iPhone e do Android, botão Instalar, “Agora não”, espera as boas-vindas |
 | `pwa.spec.mjs` | app instalável: manifesto e ícones, abrir e ler um PDF sem internet, versão nova aparece na hora (o único com o service worker ligado) |
@@ -48,6 +49,8 @@ npm start                         # abre o app em http://localhost:4173/
 | `celular.spec.mjs` | celular em pé (390 e 360 px) e deitado: cabeçalho e barras em uma linha cada, ajuste do compasso inteiro na tela, menu do “+” por cima da lista de cifras, botões das barras do PDF, da tab e da busca dentro da tela e sem nada por cima, a lista de cifras que fecha ao abrir uma, excluir por ela, e o menu do modo estudo com a cifra rolando |
 | `politicas.spec.mjs` | regras do YouTube e do Spotify: prazo dos dados guardados, marcas, links de volta, termos, player do Link Spotify, vídeo do YouTube preso na tela do celular e cores do app diferentes das do Spotify |
 | `unit/nomes.test.mjs` | pareamento por nome, busca sem acento, links e títulos do YouTube, tipos de arquivo da árvore (PDF/tab) e o par cifra ↔ tab (`parDe`) |
+| `unit/acordes.test.mjs`, `unit/chordpro.test.mjs` | reconhecer e arrumar acordes; ler, escrever e mostrar a cifra em texto (ida e volta sem perda, avisos, sem HTML do texto) |
+| `unit/conversor.test.mjs`, `unit/leitor.test.mjs` | conversão de PDF para texto com cifras inventadas (letra, grade, escaneada, sinais desenhados) e a leitura de acordes numa imagem com as linhas da pauta por trás |
 | `unit/afinacao.test.mjs` | afinador: notas, cents, corda mais perto e a detecção da frequência em sons de corda sintéticos (todas as cordas, 44,1 e 48 kHz, menos de 2 cents de erro), silêncio e ruído, a suavização das leituras (ignora saltos de mais de 10 cents) e a mola da agulha |
 | `unit/repeticoes.test.mjs` | repetições do Roteiro da letra: ordem tocada (separadas, encaixadas, cruzadas, com pulo e fim) e a passagem do formato antigo |
 | `unit/memoria.test.mjs` | memória por cifra: guardar, esquecer, resumo do que está guardado |

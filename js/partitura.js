@@ -55,7 +55,7 @@ async function ocrPage(page, vp, name, i, n, tok) {
 /* linhas de texto do PDF (para casar com a letra) */
 const CHORD = /^\(?[A-G][#b♯♭]?(m|M|maj|min|dim|aug|sus|add|°|º|ø|\+|-)?[0-9]*(\([^)]*\))?(M|maj|sus|add)?[0-9]*(\/[A-G][#b♯♭]?)?\)?$/;
 /* lê o texto de todas as páginas e preenche S.rows (linhas: { pf, fx, text }), S.items (palavras com posição
-   na página) e S.lyric (as linhas que parecem letra, não acordes). Sobe S.ver para os modelos recalcularem. */
+   na página: fx/fy em fração; x, y da base, h e w em pontos; f = fonte, que o conversor.js usa) e S.lyric (as linhas que parecem letra, não acordes). Sobe S.ver para os modelos recalcularem. */
 export async function readRows(tok) {
   const rows = [], items = [];
   for (let i = 0; i < S.pages.length; i++) {
@@ -66,7 +66,7 @@ export async function readRows(tok) {
     let items0 = tc.items.filter(it => it.str && it.str.trim()).map(it => {
       const [x, y] = vp.convertToViewportPoint(it.transform[4], it.transform[5]);
       const h = Math.hypot(it.transform[2], it.transform[3]) || 10;
-      return { x, y, h, w: it.width * vp.scale, s: it.str };
+      return { x, y, h, w: it.width * vp.scale, s: it.str, f: it.fontName };
     });
     /* página escaneada (sem texto, ou só um cabeçalho): lê a imagem com OCR */
     if (items0.reduce((n, it) => n + it.s.trim().length, 0) < OCR_MIN) {
@@ -76,7 +76,7 @@ export async function readRows(tok) {
       if (o) items0 = items0.concat(o.filter(w => !items0.some(it => Math.abs(it.y - w.y) < Math.max(it.h, w.h) * 0.8)));
     }
     items0.sort((a, b) => a.y - b.y || a.x - b.x);
-    for (const it of items0) items.push({ pi: i, fx: it.x / vp.width, fy: (it.y - it.h / 2) / vp.height, s: it.s });
+    for (const it of items0) items.push({ pi: i, fx: it.x / vp.width, fy: (it.y - it.h / 2) / vp.height, s: it.s, x: it.x, y: it.y, h: it.h, w: it.w, f: it.f || '' });
     let row = null;
     for (const it of items0) {
       if (!row || Math.abs(it.y - row.y) > Math.max(2, it.h * 0.35)) { row = { y: it.y, h: it.h, parts: [] }; rows.push(row); row.pf = i; row.vh = vp.height; row.vw = vp.width; }
@@ -102,7 +102,7 @@ export async function readRows(tok) {
 /* linhas de pauta e compassos (partituras), lidos da imagem da página.
    Devolve { W, H, staves: [{ top, bot, l, r, sp, bars: [{ x0, x1, thick, dl, dr }], brk, ts }], syms } em pixels da imagem:
    sp = espaço entre as linhas da pauta, dl/dr = pontos de ritornelo à esquerda/direita de uma barra grossa,
-   brk = colchetes de casa (1., 2.), ts = fórmula de compasso desenhada, syms = Segno e Coda desenhados. */
+   bot2 = fim da pauta de baixo e junto = é a pauta de baixo (piano), brk = colchetes de casa (1., 2.), ts = fórmula de compasso desenhada, syms = Segno e Coda desenhados. */
 export function findStaves(c) {
   const W = c.width, H = c.height;
   let d; try { d = c.getContext('2d').getImageData(0, 0, W, H).data; } catch { return { W, H, staves: [] }; }
@@ -127,17 +127,46 @@ export function findStaves(c) {
   const weak = lines.filter(x => x.best <= W * 0.4);
   lines.splice(0, lines.length, ...lines.filter(x => x.best > W * 0.4));
   const staves = [];
+  /* última linha da música, com poucos compassos: 5 traços curtos do mesmo tamanho e com espaços iguais também são pauta */
+  for (let i = 0; i + 4 < weak.length; i++) {
+    const v = weak.slice(i, i + 5), m = v.map(x => (x.y1 + x.y2) / 2), e = m.slice(1).map((y, k) => y - m[k]);
+    if (Math.max(...e) - Math.min(...e) > 2 || e[0] < 4 || e[0] > H * 0.02 || v.some(x => Math.abs(x.l - v[0].l) > 6 || Math.abs(x.r - v[0].r) > 6)) continue;
+    if (lines.some(x => Math.abs((x.y1 + x.y2) / 2 - m[2]) < e[0] * 4)) continue;
+    lines.push(...v); i += 4;
+  }
+  lines.sort((a, b) => a.y1 - b.y1);
   let g = [];
   const flush = () => {
+    /* colchete de casa (1., 2.) da largura da pauta e colado nela: não é o 6º traço. Os traços da pauta têm espaços iguais */
+    const meio = x => (x.y1 + x.y2) / 2;
+    while (g.length > 5) {
+      const v = g.slice(1).map((x, i) => meio(x) - meio(g[i])), med = v.slice().sort((a, b) => a - b)[v.length >> 1];
+      if (v.at(-1) > med * 1.4) g.pop(); else if (v[0] > med * 1.4) g.shift(); else break;
+    }
     if (g.length >= 4) staves.push({ top: g[0].y1, bot: g.at(-1).y2, l: Math.min(...g.map(x => x.l)), r: Math.max(...g.map(x => x.r)), n: g.length, rows: g.map(x => [x.y1, x.y2]) });
     g = [];
   };
   for (const ln of lines) {
     const c0 = (ln.y1 + ln.y2) / 2, p = g.at(-1);
-    if (p && c0 - (p.y1 + p.y2) / 2 > H * 0.02) flush();
+    /* pautas de piano muito juntas: com 5 traços já lidos, um vão bem maior que o deles começa outra pauta */
+    const meio = x => (x.y1 + x.y2) / 2;
+    if (p && (c0 - meio(p) > H * 0.02 || g.length >= 5 && c0 - meio(p) > (meio(p) - meio(g[0])) / (g.length - 1) * 1.8)) flush();
     g.push(ln);
   }
   flush();
+  /* piano: duas pautas ligadas pelas mesmas barras, que descem da de cima até a de baixo sem falha. Conta como um sistema só:
+     as barras ficam na pauta de cima (com `bot2`, o fim da de baixo) e a de baixo sai marcada com `junto` */
+  for (let i = 0; i + 1 < staves.length; i++) {
+    const a = staves[i], b = staves[i + 1], h = a.bot - a.top;
+    if (b.top - a.bot > h * 3.5 || a.r - a.l < W * 0.4) continue;
+    const xs = [];
+    for (let x = Math.max(0, a.l - 2); x <= Math.min(W - 1, a.r + 2); x++) {
+      let falta = 0; for (let y = a.top; y <= b.bot && falta < 3; y++) if (!darkL(x, y)) falta++;
+      if (falta < 3) xs.push(x);
+    }
+    if (xs.filter((x, k) => !k || x - xs[k - 1] > h / 4).length < 3) continue;
+    a.liga = xs; a.bot2 = b.bot; b.junto = true; i++;
+  }
   for (const s of staves) {
     /* completa a pauta com traços mais curtos que faltaram (ex.: o 5º traço) */
     for (let sp0 = (s.bot - s.top) / (s.n - 1), k = 0; s.n < 5 && k < 2; k++) {
@@ -150,14 +179,36 @@ export function findStaves(c) {
     s.sp = sp;
     const onLine = y => s.rows.some(([a, b]) => y >= a - 1 && y <= b + 1);
     /* barras de compasso: colunas escuras do 1º ao último traço da pauta, que não passam dela (a clave e as hastes passam) */
-    const cols = [];
-    for (let x = s.l - 2; x <= s.r + 2; x++) {
-      let n = 0;
-      for (let y = s.top; y <= s.bot; y++) if (dark(x, y)) n++;
-      if (n < (hgt + 1) * 0.95) continue;
-      if (dark(x, s.top - ext) || dark(x, s.bot + ext)) continue;
-      cols.push(x);
-    }
+    /* ligadura ou colchete que passa perto, sem encostar: há papel branco entre a pauta e ele (a haste de nota continua sem falha) */
+    const solto = (x, y, d) => { for (let k = 1; k < ext; k++) if (!darkL(x, y + d * k)) return true; return false; };
+    /* o que passa por cima da barra é o tracinho do colchete de casa (1., 2.): ele sobe até uma linha
+       horizontal fina e comprida (a haste de nota sobe até uma barra grossa de colcheias, ou não acha linha nenhuma) */
+    const colchete = x => {
+      let y = s.top - ext; while (y > 0 && dark(x, y)) y--;
+      y++;
+      if (s.top - y < sp || s.top - y > sp * 6) return false;
+      /* para a direita (começo da casa) ou para a esquerda (fim da casa anterior) */
+      return [1, -1].some(d => {
+        for (let k = 2; k < sp * (d > 0 ? 3 : 7); k++) if (!darkL(x + d * k, y) && !darkL(x + d * k, y + 1)) return false;
+        let n = 0; for (let k = -3; k <= sp * 0.8; k++) if (dark(x + d * Math.round(sp * 1.5), y + k)) n++;
+        return n <= sp * 0.35;
+      });
+    };
+    const colunas = dk => {
+      const out = [];
+      for (let x = Math.max(0, s.l - 2); x <= Math.min(W - 1, s.r + 2); x++) {
+        let n = 0;
+        for (let y = s.top; y <= s.bot; y++) if (dk(x, y)) n++;
+        if (n < (hgt + 1) * 0.95) continue;
+        if (dark(x, s.bot + ext) && !solto(x, s.bot, 1) || dark(x, s.top - ext) && !solto(x, s.top, -1) && !colchete(x)) continue;
+        out.push(x);
+      }
+      return out;
+    };
+    let cols = s.liga || colunas(dark);
+    /* cifra escaneada: a barra fina sai cinza-claro e nenhuma passa no limite normal (só as das pontas ou as grossas) */
+    const claras = colunas(darkL), dentro = c => c.filter((x, i) => x > s.l + sp && x < s.r - sp && x - (c[i - 1] ?? -9) > 1).length;
+    if (!s.liga && dentro(claras) >= 2 && dentro(cols) < dentro(claras) / 2) cols = claras;
     const bars = [];
     for (const x of cols) { const b = bars.at(-1); if (b && x - b.x1 <= 1) b.x1 = x; else bars.push({ x0: x, x1: x }); }
     const cx = [];
@@ -182,14 +233,21 @@ export function findStaves(c) {
     const glued = (xa, xb, ya, yb) => {
       let n = 0, t = 0;
       for (let x = Math.round(xa); x <= Math.round(xb); x++) for (let y = Math.round(ya); y <= Math.round(yb); y++) { if (onLine(y)) continue; t++; if (dark(x, y)) n++; }
-      return t ? n / t : 0;
+      if (!t || n / t <= 0.3) return false;
+      /* ligadura que atravessa a barra é um risco fino; a cabeça da nota e a barra de colcheias são grossas */
+      let g = 0, c = 0;
+      for (let x = Math.round(xa); x <= Math.round(xb); x++, c++) {
+        let run = 0, mx = 0;
+        for (let y = Math.round(ya - sp * 0.3); y <= Math.round(yb + sp * 0.3); y++) { run = dark(x, y) ? run + 1 : 0; if (run > mx) mx = run; }
+        if (mx > sp * 0.42) g++;
+      }
+      return g >= c * 0.6;
     };
     const stem = b => {
-      const w = Math.max(2, sp * 0.45);
-      return Math.max(glued(b.x1 + 1, b.x1 + w, s.top, s.top + sp * 0.9), glued(b.x0 - w, b.x0 - 1, s.top, s.top + sp * 0.9),
-        glued(b.x1 + 1, b.x1 + w, s.bot - sp * 0.9, s.bot), glued(b.x0 - w, b.x0 - 1, s.bot - sp * 0.9, s.bot)) > 0.3;
+      const w = Math.max(2, sp * 0.45), pontas = [[s.top, s.top + sp * 0.9], [s.bot - sp * 0.9, s.bot], [s.top - sp * 0.8, s.top], [s.bot, s.bot + sp * 0.8]];
+      return pontas.some(([ya, yb]) => glued(b.x1 + 1, b.x1 + w, ya, yb) || glued(b.x0 - w, b.x0 - 1, ya, yb));
     };
-    for (let i = cx.length - 1; i >= 0; i--) if (!cx[i].thick && cx[i].parts === 1 && cx[i].x0 > s.l + sp && cx[i].x1 < s.r - sp && stem(cx[i])) cx.splice(i, 1);
+    for (let i = cx.length - 1; i >= 0; i--) if (!s.liga && !cx[i].thick && cx[i].parts === 1 && cx[i].x0 > s.l + sp && cx[i].x1 < s.r - sp && stem(cx[i])) cx.splice(i, 1);
     /* ritornelo = barra grossa com pontinhos colados nela */
     for (const b of cx) if (b.thick) { b.dl = dots(b.x0 - sp * 0.9, b.x0 - 1); b.dr = dots(b.x1 + 1, b.x1 + sp * 0.9); }
     s.bars = cx;
@@ -197,20 +255,27 @@ export function findStaves(c) {
     s.brk = [];
     for (let y = Math.max(0, Math.round(s.top - sp * 5)); y < s.top - sp * 0.6; y++) {
       let run0 = -1, gap = 0;
-      for (let x = Math.round(s.l - sp); x <= s.r + 6; x++) {
-        if (dark(x, y)) { if (run0 < 0) run0 = x; gap = 0; continue; }
+      for (let x = Math.round(s.l - sp); x <= s.r + 8; x++) {
+        if (x <= s.r + 6 && dark(x, y)) { /* as 2 colunas a mais fecham o colchete que vai até o fim da pauta */ if (run0 < 0) run0 = x; gap = 0; continue; }
         if (run0 >= 0 && ++gap > 1) {
           const x1 = x - gap;
           if (x1 - run0 >= sp * 2) {
             let tick = 0; for (let yy = y + 1; yy < y + sp * 0.9; yy++) if (dark(run0, yy) || dark(run0 + 1, yy)) tick++;
             if (tick >= sp * 0.6 && !s.brk.some(b => Math.abs(b.y - y) < sp * 0.5 && Math.abs(b.x0 - run0) < sp)) s.brk.push({ x0: run0, x1, y });
+            /* duas casas na mesma linha, sem espaço entre elas: a segunda começa no tracinho que desce no meio */
+            if (tick >= sp * 0.6) for (let xx = Math.round(run0 + sp * 5); xx < x1 - sp * 3; xx++) {
+              let t = 0; for (let yy = y + 1; yy < y + sp * 1.2; yy++) if (dark(xx, yy)) t++;
+              if (t < sp || dark(xx + 3, y + Math.round(sp * 0.4))) continue;
+              if (!s.brk.some(b => Math.abs(b.y - y) < sp * 0.5 && Math.abs(b.x0 - xx) < sp)) s.brk.push({ x0: xx, x1, y });
+              xx += Math.round(sp);
+            }
           }
           run0 = -1; gap = 0;
         }
       }
     }
     s.ts = timeSigAt(s, dark, sp);
-    delete s.rows;
+    delete s.rows; delete s.liga;
   }
   /* símbolos desenhados: Segno e Coda (comparando com modelos 16×16) */
   const syms = [];
@@ -415,7 +480,7 @@ export function scoreModel() {
   S.scoreVer = S.ver;
   S.score = null;
   const sys = [];
-  S.pages.forEach((p, pi) => (p.staves?.staves || []).forEach((st, si) => sys.push({ pi, si, st, W: p.staves.W, H: p.staves.H })));
+  S.pages.forEach((p, pi) => (p.staves?.staves || []).forEach((st, si) => st.junto || sys.push({ pi, si, st, W: p.staves.W, H: p.staves.H })));
   if (sys.length < 2) return null;
   let M = [];
   const sysBrk = sys.map(s => (s.st.brk || []).map(b => ({ x0: b.x0 / s.W, x1: b.x1 / s.W })));
@@ -427,7 +492,7 @@ export function scoreModel() {
     for (let i = 0; i + 1 < b.length; i++) {
       const a = b[i], z = b[i + 1];
       if (z.x0 - a.x1 < sp * 1.5) { carry ||= !!a.dr; continue; }
-      M.push({ id: s.pi + '.' + s.si + '.' + n++, pi: s.pi, sys: k, fx0: a.x1 / W, fx1: z.x0 / W, fy0: st.top / H, fy1: st.bot / H,
+      M.push({ id: s.pi + '.' + s.si + '.' + n++, pi: s.pi, sys: k, fx0: a.x1 / W, fx1: z.x0 / W, fy0: st.top / H, fy1: (st.bot2 || st.bot) / H, fyp: st.bot / H,
         auto: { repStart: !!a.dr || carry, repEnd: !!z.dl } });
       carry = false;
     }
@@ -435,6 +500,8 @@ export function scoreModel() {
   if (M.length < 4) return null;
   const ed = S.edits || {};
   /* juntar / dividir, como você pediu */
+  /* o "2/4" encostado no |: do começo parece os pontinhos de um :| : repetir só o primeiro pedaço não existe */
+  if (M[0].auto.repEnd && M[1].auto.repStart) M[0].auto.repEnd = false;
   const M2 = [];
   for (let i = 0; i < M.length; i++) {
     let m = M[i];
@@ -478,15 +545,21 @@ export function scoreModel() {
     }
     return best;
   };
+  /* "1" e "2" sem ponto só valem como casa logo no começo de um colchete comprido (senão é dedilhado, tercina, número de compasso) */
+  const noColchete = it => /^\s*[1-4]\s*$/.test(it.s) && !(S.items || []).some(o => o !== it && o.pi === it.pi && o.f === it.f && Math.abs(o.fy - it.fy) < 0.006 && o.x < it.x && it.x - o.x - o.w < it.h * 0.6)
+    /* número dentro de outra pauta (o 4 de "Bm7/4" na pauta de baixo do piano) é de um acorde */
+    && !(S.pages[it.pi].staves?.staves || []).some(st => it.fy * S.pages[it.pi].staves.H > st.top && it.fy * S.pages[it.pi].staves.H < st.bot) && sys.some(({ pi, st, W, H }) => pi === it.pi && (st.brk || []).some(b => {
+    const dx = it.fx * W - b.x0, dy = it.fy * H - b.y; return dx > -2 && dx < st.sp * 3.5 && dy > -st.sp && dy < st.sp * 3 && b.x1 - b.x0 > st.sp * 6;
+  }));
   for (const it of S.items || []) {
     let m;
-    if (VOLTA.test(it.s) && /[.,]/.test(it.s) && (m = near(it.pi, it.fx + 0.005, it.fy, true))) { m.auto.volta = it.s.replace(/[^\d]+/g, ',').replace(/^,|,$/g, ''); m.voltaFx = it.fx; }
+    if (VOLTA.test(it.s) && (/[.,]/.test(it.s) || noColchete(it)) && (m = near(it.pi, it.fx + 0.005, it.fy, true))) { m.auto.volta = it.s.replace(/[^\d]+/g, ',').replace(/^,|,$/g, ''); m.voltaFx = it.fx; }
     const t = it.s.match(TIMES);
     if (t && (m = near(it.pi, it.fx, it.fy, true))) m.auto.hint = +(t[1] || t[2]);
   }
   /* junta palavras e símbolos da mesma altura em "frases" (ex.: Ao 𝄋 c/ Repet e 𝄌) */
   const toks = [];
-  for (const it of S.items || []) if (/\p{L}/u.test(it.s)) toks.push({ pi: it.pi, x: it.fx, x1: it.fx + Math.max(0.01, it.s.length * 0.008), y: it.fy, s: it.s, h: 0.012 });
+  for (const it of S.items || []) if (/\p{L}/u.test(it.s)) toks.push({ pi: it.pi, x: it.fx, x1: it.fx + Math.max(0.01, it.w ? it.w / S.pages[it.pi].w : it.s.length * 0.008), y: it.fy, s: it.s, h: 0.012 });
   S.pages.forEach((p, pi) => (p.staves?.syms || []).forEach(sy => toks.push({ pi, x: sy.x0, x1: sy.x1, y: (sy.y0 + sy.y1) / 2, s: sy.type === 'segno' ? ' § ' : ' ⊕ ', sym: sy.type, h: sy.y1 - sy.y0 })));
   toks.sort((a, b) => a.pi - b.pi || a.y - b.y || a.x - b.x);
   const lines = [];
@@ -501,7 +574,8 @@ export function scoreModel() {
     const tx = l.t.map(t => t.s).join(' ').replace(/\s+/g, ' ').trim();
     const words = l.t.some(t => !t.sym);
     if (!words) { loose.push(...l.t); continue; }
-    const m = near(l.pi, l.x1, l.y, false); if (!m) continue;
+    /* piano: o "To Coda" em cima de um sistema costuma ficar mais perto da pauta de baixo do anterior */
+    const cima = /\bto\s+coda/i.test(tx) && near(l.pi, l.x1, l.y, true), m = cima && cima.fyp < cima.fy1 ? cima : near(l.pi, l.x1, l.y, false); if (!m) continue;
     const ds = /§/.test(tx) && /\b(ao|al|dal|d\.?\s?s\.?|volta|vai)\b/i.test(tx) || /\bD\.?\s?S\.?(\s|$)|dal\s+segno/i.test(tx);
     const dc = !ds && /\bD\.?\s?C\.?(\s|$)|da\s+capo|ao\s+in[ií]cio|do\s+in[ií]cio/i.test(tx);
     if (ds) m.auto.ds = true;
@@ -510,6 +584,7 @@ export function scoreModel() {
     if (!ds && !dc) {
       if (/^\s*(fine|fim)\s*$/i.test(tx)) m.auto.fine = true;
       else if (/⊕|coda/i.test(tx) && /\b(to|para|ao|vai|al)\b/i.test(tx)) m.auto.toCoda = true;
+      else if (/(^|\s)e\s+⊕/i.test(tx)) { /* 2ª linha da ordem "Ao 𝄋 2x / e ⊕": só cita a Coda, não marca o lugar dela */ }
       else if (/⊕|^\s*coda\s*$/i.test(tx)) loose.push({ pi: l.pi, x: l.x, x1: l.x1, y: l.y, sym: 'coda', h: l.h, txt: true });
       else if (/§/.test(tx)) loose.push(...l.t.filter(t => t.sym === 'segno'));
     }
@@ -522,7 +597,12 @@ export function scoreModel() {
     const atStart = cx < m.fx0 + (m.fx1 - m.fx0) * 0.25;
     return { m, i, atStart, sysStart: !M[i - 1] || M[i - 1].sys !== m.sys };
   };
-  for (const sy of loose.filter(t => t.sym === 'segno')) { const r = inM(sy); if (r) r.m.auto.segno = true; }
+  for (const sy of loose.filter(t => t.sym === 'segno')) {
+    const r = inM(sy); if (!r) continue;
+    /* desenhado em cima da barra, um pouco antes dela: vale para o compasso que começa ali */
+    const cx = (sy.x + sy.x1) / 2, next = M[r.i + 1], perto = next && next.sys === r.m.sys && next.fx0 - cx < (sy.x1 - sy.x) * 2.2 && next.fx0 - cx < cx - r.m.fx0;
+    (perto ? next : r.m).auto.segno = true;
+  }
   const codas = loose.filter(t => t.sym === 'coda').map(inM).filter(Boolean).sort((a, b) => a.i - b.i);
   codas.forEach((c, k) => {
     const dest = codas.length > 1 ? k === codas.length - 1 : c.sysStart && c.atStart;
