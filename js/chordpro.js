@@ -124,6 +124,9 @@ function lerGrade(ln, avisa) {
   return l;
 }
 
+/* todos os acordes da cifra, na ordem em que aparecem */
+export const acordesDoModelo = m => m.blocos.flatMap(b => b.tipo === 'linha' ? b.partes.map(p => p.ac) : b.tipo === 'grade' ? b.linhas.flatMap(l => l.comps.flatMap(c => c.acs)) : []).filter(Boolean);
+
 /* ---------- Mostrar ----------
    HTML da cifra: cada acorde fica em cima da sílaba dele, e a linha quebra entre as palavras em tela estreita sem
    separar o acorde da letra. */
@@ -143,6 +146,8 @@ export function htmlDaCifra(m) {
   }
   return out.join('\n');
 }
+/* data-ac é o que faz o diagrama abrir em cima do acorde (js/dicionario.js); o que não é acorde fica sem */
+const negrito = ac => '<b' + (ehAcorde(ac) ? ' data-ac="' + esc(ac) + '"' : '') + '>' + esc(ac) + '</b>';
 function htmlLinha(partes) {
   if (!partes.some(p => p.ac)) return '<p class="cxL">' + esc(partes.map(p => p.txt).join('')) + '</p>';
   const soAcorde = !partes.some(p => p.txt.trim());
@@ -153,7 +158,7 @@ function htmlLinha(partes) {
     const ped = p.txt.match(/\s+|\S+\s*/g) || [''];
     ped.forEach((t, i) => {
       abre();
-      h += '<span class="cxS"><b>' + (i ? '' : esc(p.ac)) + '</b><i>' + esc(t) + '</i></span>';
+      h += '<span class="cxS">' + negrito(i ? '' : p.ac) + '<i>' + esc(t) + '</i></span>';
       if (/\s$/.test(t)) fecha();
     });
   }
@@ -169,7 +174,7 @@ function juntarLinhas(ls) {
 function htmlGrade(l) {
   const cs = l.comps.map((c, i) => {
     const cl = ['cxC', c.ini === '|:' && 'cxAb', c.fim === ':|' && 'cxFe', c.ini === '||' && 'cxDu', c.fim === '||' && 'cxDf', c.fim === '|.' && 'cxFim'].filter(Boolean).join(' ');
-    return '<span class="' + cl + '">' + (c.volta ? '<em>' + esc(c.volta.replace(/,/g, '. ')) + '.</em>' : '') + (c.igual ? '<b class="cxIg" title="Repete o compasso anterior">%</b>' : c.acs.map(a => '<b>' + esc(a) + '</b>').join(' ')) + '</span>';
+    return '<span class="' + cl + '">' + (c.volta ? '<em>' + esc(c.volta.replace(/,/g, '. ')) + '.</em>' : '') + (c.igual ? '<b class="cxIg" title="Repete o compasso anterior">%</b>' : c.acs.map(negrito).join(' ')) + '</span>';
   }).join('');
   return '<div class="cxGL">' + (l.antes ? '<small>' + esc(l.antes) + '</small>' : '') + '<div class="cxCs">' + cs + '</div>' + (l.depois ? '<small class="cxDp">' + esc(l.depois) + '</small>' : '') + '</div>';
 }

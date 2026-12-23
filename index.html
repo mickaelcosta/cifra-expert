@@ -53,6 +53,7 @@
       </span>
       <button class="afBtn conta" id="contaBtn" type="button" hidden></button>
       <button class="afBtn" id="afBtn" type="button" aria-label="Afinador" title="Afinador pelo microfone (violão, cavaquinho, bandolim)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h2v8a3 3 0 0 0 6 0V2h2v8a5 5 0 0 1-4 4.9V22h-2v-7.1A5 5 0 0 1 7 10z"/></svg><span>Afinador</span></button>
+      <button class="afBtn" id="acBtn" type="button" aria-label="Dicionário de acordes" title="Dicionário de acordes (violão, 7 cordas, cavaquinho, bandolim)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h16v3H4zM4.2 5h1.6v17H4.2zM11.2 5h1.6v17h-1.6zM18.2 5h1.6v17h-1.6zM5 12.7h14v1.6H5zM5 20.4h14V22H5z"/><circle cx="12" cy="9" r="3.1"/><circle cx="19" cy="17.3" r="3.1"/></svg><span>Acordes</span></button>
       <span class="menu">
         <button class="pick" id="pickBtn" aria-haspopup="true" aria-expanded="false" aria-label="Abrir arquivo ou pasta" title="Abrir arquivo ou pasta"><span>Abrir arquivo ou pasta</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button>
         <div id="pickMenu" hidden>
@@ -394,6 +395,25 @@
     <small class="muted" id="afDica"></small>
   </div>
 </dialog>
+
+<!-- Dicionário de acordes (js/dicionario.js): o diálogo e a janelinha que abre em cima de um acorde da cifra -->
+<dialog class="gd acor" id="acor" aria-labelledby="acorT">
+  <div class="in" id="acRolar">
+    <div class="afTop"><h2 id="acorT">Dicionário de acordes</h2><button type="button" class="afX" id="acX" aria-label="Fechar o dicionário" title="Fechar">×</button></div>
+    <div class="acInst" id="acInst" role="group" aria-label="Instrumento"></div>
+    <form id="acForm" role="search"><input type="search" id="acBusca" placeholder="Buscar acorde: Am7, C7(9), D/F#" aria-label="Buscar acorde" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></form>
+    <div class="acNotas" id="acNotas" role="group" aria-label="Nota"></div>
+    <div class="acTipos" id="acTipos" role="group" aria-label="Tipo do acorde" hidden></div>
+    <div class="acRes" id="acRes"></div>
+  </div>
+</dialog>
+<div class="acPop" id="acPop" role="group" aria-label="Diagrama do acorde" hidden>
+  <div class="apTop"><b id="apNome" aria-live="polite"></b><button type="button" id="apX" aria-label="Fechar o diagrama" title="Fechar (Esc)">×</button></div>
+  <div class="apDes" id="apDes"></div>
+  <div class="apPos" id="apPos" role="group" aria-label="Posição no braço"><button type="button" id="apAnt" aria-label="Posição anterior" title="Posição anterior">‹</button><span id="apConta" aria-live="polite"></span><button type="button" id="apProx" aria-label="Próxima posição" title="Próxima posição">›</button></div>
+  <div class="apInfo"><div class="acNt" id="apNotas"></div><small id="apBaixo" hidden></small></div>
+  <div class="apPe"><select id="apInst" aria-label="Instrumento"></select><button type="button" id="apMais" title="Abrir este acorde no dicionário">Dicionário</button></div>
+</div>
 
 <!-- Google Drive: configuração -->
 <!-- Memória por cifra: confirmar antes de apagar -->

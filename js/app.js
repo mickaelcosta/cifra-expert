@@ -17,6 +17,8 @@ import { gTok, gExp, gFolder, setGFolder, driveSrc, driveOpen, driveStart, inici
 import { abrirTab, fecharTab, iniciarTab, T, tabTocando, tabPlayPause, tabZoom } from './tab.js';
 import { iniciarAfinador } from './afinador.js';
 import { iniciarCifraTexto, fecharTexto } from './cifra-texto.js';
+import { iniciarDicionario, fecharPop } from './dicionario.js';
+import { acharAcordesDaPagina, girarAcordes } from './acordes-na-pagina.js';
 import { iniciarNuvem, logado, arquivosMudaram } from './nuvem.js';
 
 
@@ -1057,7 +1059,10 @@ async function showDoc(doc, name, tok) {
   thumbsBuild();
   memUi();
   if (salvo.length) flash('Do jeito que você deixou: ' + salvo.join(' · ') + '.');
+  const s = S;
   await renderPages();
+  /* por último, para não atrasar a cifra na tela */
+  if (S === s) acharAcordesDaPagina(s, rot);
 }
 
 function scaleNow() {
@@ -1085,6 +1090,7 @@ async function renderPages() {
   if (!S) return;
   const my = ++S.rendering, s = S, dpr = Math.min(3, devicePixelRatio || 1);
   const sc = sizePages();
+  girarAcordes(s, rot);
   drawMarks();
   for (const p of s.pages) {
     const vp = p.page.getViewport({ scale: sc * dpr, rotation: rot });
@@ -1212,6 +1218,7 @@ new ResizeObserver(() => {
 
 iniciarTempo();
 iniciarAfinador();
+iniciarDicionario();
 /* ---------- Marcas de correção ----------
    Marca = "neste tempo (t, em ms) a música está aqui". Três tipos, conforme o modelo da cifra:
    { t, pf } posição na cifra; { t, li } linha do Roteiro da letra; { t, mi } id de compasso da partitura.
@@ -1298,6 +1305,7 @@ export function setMarking(v) {
   $('markBtn').setAttribute('aria-pressed', v); $('rotMark').setAttribute('aria-pressed', v);
   ritmoUi();
   S?.el.classList.toggle('marking', v);
+  if (v) fecharPop();
   if (editing) drawMarks();
   infoUi();
 }
@@ -1306,6 +1314,8 @@ export const setPopId = v => { popId = v; };
 function setEditing(v) {
   if (v && rot) { flash('Desgire a página para ver o roteiro.'); return; }
   editing = v;
+  S?.el.classList.toggle('roteirizando', v);
+  if (v) fecharPop();
   if (marking && v !== comLetra()) setMarking(false);
   if (!v) cancelarRepeticao();
   $('roteiro').setAttribute('aria-pressed', v);

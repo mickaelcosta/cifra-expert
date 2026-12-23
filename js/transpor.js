@@ -1,7 +1,7 @@
 // Transposição de tom: muda os acordes da cifra em texto (ChordPro) e escolhe # ou b pelo tom de destino.
 // Funções puras (sem DOM): dá para testar direto no Node (tests/unit).
 import { lerAcorde, escreverAcorde } from './acordes.js';
-import { lerChordPro, ehBarra } from './chordpro.js';
+import { lerChordPro, ehBarra, acordesDoModelo } from './chordpro.js';
 
 /* ---------- Notas na linha das quintas ----------
    … Gb Db Ab Eb Bb F C G D A E B F# C# G# D# A# …  com C = 0. Nesta linha o nome diz tudo: C# (7) e Db (-5) soam igual, mas
@@ -74,8 +74,7 @@ export function estimarTom(acordes) {
 export function tomDaCifra(txt) {
   const m = lerChordPro(txt);
   if (lerTom(m.tom)) return { tom: escreverAcorde(lerAcorde(m.tom)), calculado: false };
-  const acs = m.blocos.flatMap(b => b.tipo === 'linha' ? b.partes.map(p => p.ac) : b.tipo === 'grade' ? b.linhas.flatMap(l => l.comps.flatMap(c => c.acs)) : []);
-  return { tom: estimarTom(acs), calculado: true };
+  return { tom: estimarTom(acordesDoModelo(m)), calculado: true };
 }
 /* 'G', 2 → 'A' */
 export const tomMudado = (tom, n) => { const t = lerTom(tom); return t && mod(n, 12) ? nomeDoTom(mudarTom(t, n)) : tom; };

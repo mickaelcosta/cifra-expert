@@ -48,7 +48,10 @@ export async function lerCifra(s, andamento = () => {}) {
     if (itens.filter(t => t.pi === pi && t.f && dentro(t, meus)).length < 3) {
       andamento('Lendo os acordes da imagem, página ' + (pi + 1) + ' de ' + s.pages.length + '…');
       const img = tinta(await desenhar(p)), k = p.w / img.W;
-      const r = await lerAcordesDaImagem(img, meus.map(m => ({ sys: m.sys, x0: m.fx0 * img.W + 3, x1: m.fx1 * img.W - 3, y0: m.fy0 * img.H, y1: (m.fyp || m.fy1) * img.H })), pausa);
+      /* a mesma página é lida duas vezes (diagramas na página e cifra em texto): a segunda aproveita a primeira */
+      const chave = meus.map(m => m.fx0 + ',' + m.fy0 + ',' + m.fx1).join(' ');
+      if (p.lidos?.chave !== chave) p.lidos = { chave, r: await lerAcordesDaImagem(img, meus.map(m => ({ sys: m.sys, x0: m.fx0 * img.W + 3, x1: m.fx1 * img.W - 3, y0: m.fy0 * img.H, y1: (m.fyp || m.fy1) * img.H })), pausa) };
+      const r = p.lidos.r;
       if (S !== s) return null;
       /* quando os modelos explicam mal a tinta (uma melodia, por exemplo), não há acordes para ler ali */
       const lidos = r.jeito && r.jeito.v < 0.25 ? r : [];

@@ -11,7 +11,8 @@ import { ehAcorde, arrumarAcorde } from './acordes.js';
      compassos: M do scoreModel() (partitura.js), ou null quando não há pautas,
      imagem                               true = cifra escaneada, lida por leitor.js e pelo OCR,
      compasso, bpm, tom, nome             o que o app já sabe (fórmula lida, andamento, tom da pasta, nome do arquivo) }
-   Saída: { modelo, tipo: 'letra' | 'grade' | '', avisos: [texto] }; tipo '' = não achou acordes. */
+   Saída: { modelo, tipo: 'letra' | 'grade' | '', avisos: [texto], pontos }; tipo '' = não achou acordes.
+   pontos = [{ pi, x, x1, y, h, ac }]: onde cada acorde está escrito na página, na ordem de leitura. */
 export function converter(e) {
   /* PDF recortado: o que ficou fora do papel não aparece para quem lê */
   const itens = e.itens.filter(t => t.s && t.s.trim() && t.y > t.h * 0.5 && t.y - t.h < (e.paginas[t.pi]?.h ?? 1e9));
@@ -98,7 +99,7 @@ function letra(e) {
 
   /* os desenhos dos acordes no fim (nomes, números dos dedos) usam outra fonte: ficam de fora */
   if (usaFixa) rows = rows.map(r => ({ ...r, it: r.it.filter(t => t.fixa && Math.abs(t.h - corpo) < corpo * 0.2) })).filter(r => r.it.length);
-  if (!rows.length) return { modelo: m, tipo: '', avisos };
+  if (!rows.length) return { modelo: m, tipo: '', avisos, pontos: [] };
   const cw = usaFixa ? mediana(rows.flatMap(r => r.it).map(t => t.w / [...t.s].length)) : corpo * 0.5;
   const x0 = Math.min(...rows.flatMap(r => r.it).filter(t => t.x > 0).map(t => t.x));
   const passo = mediana(rows.slice(1).map((r, i) => r.pi === rows[i].pi ? r.y - rows[i].y : 0).filter(d => d > 0 && d < corpo * 2.6), corpo * 1.6);
@@ -169,9 +170,10 @@ function letra(e) {
   }
   while (m.blocos.at(-1)?.tipo === 'vazia') m.blocos.pop();
   /* foto de partitura em que as pautas não foram achadas: o OCR traz só letras soltas, que virariam acordes falsos */
-  if (e.itens.every(t => !t.f) && e.itens.filter(t => /\p{L}{3}/u.test(t.s)).length < 40) { m.blocos = []; return { modelo: m, tipo: '', avisos }; }
+  if (e.itens.every(t => !t.f) && e.itens.filter(t => /\p{L}{3}/u.test(t.s)).length < 40) { m.blocos = []; return { modelo: m, tipo: '', avisos, pontos: [] }; }
   const total = m.blocos.reduce((n, b) => n + (b.partes || []).filter(p => p.ac).length, 0);
-  return { modelo: m, tipo: total ? 'letra' : '', avisos };
+  const pontos = L.filter(a => a.k === 'ac').flatMap(a => a.ps.filter(p => p.ac && ehAcorde(p.ac)).map(p => ({ pi: a.r.pi, x: p.x, x1: p.x1, y: a.r.y, h: p.h, ac: p.ac })));
+  return { modelo: m, tipo: total ? 'letra' : '', avisos, pontos };
 }
 /* "(C)" vira texto "(" + acorde + ")" */
 function partirAcorde(p, s, rec) {
@@ -338,7 +340,7 @@ function grade(e) {
   const { acordes, ensaio } = separarEnsaio(acharAcordes(e.itens, musica));
   const usados = new Set([...acordes, ...ensaio].flatMap(a => a.meus.map(p => p.pi + ':' + p.y + ':' + p.x)));
   for (const a of acordes.sort((p, q) => p.x - q.x)) {
-    const s = sistema(a.pi, a.y - a.h * 0.3); if (!s) continue;
+    const s = a.sis = sistema(a.pi, a.y - a.h * 0.3); if (!s) continue;
     /* grade só de acordes: o acorde menor, em cima da pauta, é a troca da outra vez ou uma opção; fica como texto "(Dm)" */
     if (!temNotas && a.y < s.y0 + a.h * 0.2 && acordes.some(b => b !== a && b.pi === a.pi && b.y > s.y0 + a.h * 0.2 && b.y < s.y1 + b.h)) { compasso(s, a.x).antes.push('(' + a.txt + ')'); a.ok = true; continue; }
     /* piano: a cifra vai na pauta de baixo; outra em cima dela, entre as duas pautas, é a harmonia opcional */
@@ -451,5 +453,6 @@ function grade(e) {
   if (!rodapeRuim) for (const t of fimNotas) m.blocos.push({ tipo: 'secao', texto: t });
   const soltos = acordes.filter(a => !a.ok).length;
   if (soltos) avisos.push(soltos + (soltos === 1 ? ' acorde ficou' : ' acordes ficaram') + ' fora dos compassos');
-  return { modelo: m, tipo: total ? 'grade' : '', avisos, mapa: M };
+  const pontos = sis.flatMap(s => acordes.filter(a => a.ok && a.sis === s)).map(a => ({ pi: a.pi, x: a.x, x1: a.x1, y: a.y, h: a.h, ac: a.txt }));
+  return { modelo: m, tipo: total ? 'grade' : '', avisos, pontos, mapa: M };
 }
