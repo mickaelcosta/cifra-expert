@@ -33,6 +33,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `roteiro.spec.mjs` | compassos numerados, ordem com ritornelos e casas, ajuste à mão |
 | `roteiro-letra.spec.mjs` | Roteiro das cifras com letra: várias repetições (início, fim, vezes), guardadas ao reabrir, formato antigo convertido, Marcar dentro do Roteiro, a barra no modo estudo. A cifra é um PDF feito na hora (`pdfDeTexto` de `fixtures.mjs`) |
 | `cifra-texto.spec.mjs` | cifra em texto: converter cifra com letra, partitura e grade escaneada, corrigir e reabrir, avisos de digitação, mudar o tom, desfazer correções, baixar em ChordPro, PDF sem acordes e “Esquecer”. A grade escaneada é desenhada na hora por `grade-em-imagem.mjs` |
+| `dicionario.spec.mjs` | dicionário de acordes: acordes da cifra aberta, busca, nota e tipo, instrumento guardado; o diagrama na página do PDF e na cifra em texto ao passar o mouse, clicar e tocar (tablet e celular), trocar a posição, Esc, página girada e Marcar, que continua com o clique |
 | `estudo.spec.mjs` | modo estudo, atalhos de teclado do player e tela acesa enquanto a música toca |
 | `instalar.spec.mjs` | convite para instalar no celular/tablet: texto do iPhone e do Android, botão Instalar, “Agora não”, espera as boas-vindas |
 | `pwa.spec.mjs` | app instalável: manifesto e ícones, abrir e ler um PDF sem internet, versão nova aparece na hora (o único com o service worker ligado) |
@@ -50,6 +51,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `politicas.spec.mjs` | regras do YouTube e do Spotify: prazo dos dados guardados, marcas, links de volta, termos, player do Link Spotify, vídeo do YouTube preso na tela do celular e cores do app diferentes das do Spotify |
 | `unit/nomes.test.mjs` | pareamento por nome, busca sem acento, links e títulos do YouTube, tipos de arquivo da árvore (PDF/tab) e o par cifra ↔ tab (`parDe`) |
 | `unit/acordes.test.mjs`, `unit/chordpro.test.mjs` | reconhecer e arrumar acordes; ler, escrever e mostrar a cifra em texto (ida e volta sem perda, avisos, sem HTML do texto) |
+| `unit/diagramas.test.mjs` | dicionário de acordes: notas de cada tipo, formas conhecidas em cada instrumento e, para todas as notas e tipos, posições que cabem na mão, com o baixo certo e sem nota estranha |
 | `unit/transpor.test.mjs` | mudança de tom: nome do tom de destino, # ou b, acordes fora da escala, baixo, o que não pode mudar no texto e o tom calculado pelos acordes |
 | `unit/conversor.test.mjs`, `unit/leitor.test.mjs` | conversão de PDF para texto com cifras inventadas (letra, grade, escaneada, sinais desenhados, # e b do LilyPond) e a leitura de acordes numa imagem com as linhas da pauta por trás |
 | `unit/afinacao.test.mjs` | afinador: notas, cents, corda mais perto e a detecção da frequência em sons de corda sintéticos (todas as cordas, 44,1 e 48 kHz, menos de 2 cents de erro), silêncio e ruído, a suavização das leituras (ignora saltos de mais de 10 cents) e a mola da agulha |

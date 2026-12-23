@@ -31,7 +31,7 @@ O Cifra Expert roda no navegador e serve para estudar cifras e partituras com a 
 você abre o PDF da cifra (ou uma tab do Guitar Pro/MusicXML, que o app desenha e toca), o app acha a música (YouTube, Spotify ou um MP3 seu) e a cifra rola sozinha no
 ritmo da gravação. Por cima disso há loop A–B, velocidade reduzida, marcas de sincronia, Roteiro
 (ordem de execução com ritornelos e repetições), modo estudo, playlist do Spotify que abre a cifra de cada
-música, uma memória por cifra que reabre tudo do jeito que você deixou e um afinador pelo microfone.
+música, uma memória por cifra que reabre tudo do jeito que você deixou, um afinador pelo microfone e um dicionário de acordes.
 
 Não há servidor nem build: são arquivos estáticos (HTML, CSS e módulos ES) publicados no GitHub Pages
 em https://mickaelcosta.github.io/cifra-expert/. Tudo o que o usuário faz fica no próprio navegador
@@ -86,6 +86,9 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/tab.js` | tabs do Guitar Pro (3 a 8) e MusicXML: carrega o alphaTab, desenha tab e partitura no `#view`, barra `#tabbar` (tocar/parar, tempo, faixa, volume das trilhas e geral, trilhas silenciadas, zoom, som do arquivo ou "Com a música", velocidade, metrônomo, trecho repetido, marcas de sincronia, baixar), atalhos de teclado da tab, memória por cifra; estado próprio `T` |
 | `js/afinador.js` | afinador pelo microfone (`#afin`, botão `#afBtn` no cabeçalho): microfone, laço de leitura, agulha, cordas, preferências em `ce_afin` |
 | `js/afinacao.js` | funções puras do afinador: afinações dos instrumentos (`AFINACOES`), nome da nota e cents (`notaDe`), corda mais perto (`cordaPerto`), detecção da frequência (`detectar`, método de McLeod) |
+| `js/dicionario.js` | dicionário de acordes (ver [Dicionário de acordes](#dicionário-de-acordes-jsdicionariojs)): diálogo `#acor` (botão `#acBtn`), janelinha `#acPop` que abre em cima de um acorde da cifra, desenho do diagrama em SVG, instrumento em `ce_acordes` |
+| `js/acordes-na-pagina.js` | acha onde cada acorde está escrito na página do PDF (`S.acordes`) e põe por cima as áreas `.acs [data-ac]`, que abrem a janelinha |
+| `js/diagramas.js` | funções puras do dicionário: notas de um acorde (`notasDoAcorde`, `graus`), posições no braço de cada instrumento (`posicoes`) e os dedos (`dedilhar`) |
 | `js/nuvem.js` | conta e nuvem (Supabase, só com `fetch`): login com Google ou link por e-mail, sincronização da memória por cifra, de algumas preferências e das cifras enviadas (avulsas e pastas); botão `#contaBtn` e diálogo `#conta`. Funções puras exportadas para os testes: `vaiParaNuvem`, `aplicarLinhas`, `fila`, `config`, `loginEsperado` |
 | `js/memoria.js` | funções puras da memória por cifra (`lembrar`, `guardar`, `guardarMusica`, `musicaDaAba`, `esquecer`, `resumo`) |
 | `js/youtube.js` | aba YouTube: IFrame Player API, busca pela Data API (com cache), detecção de anúncio, volume |
@@ -112,14 +115,14 @@ registra o service worker (fica separado para a instalação e as atualizações
   importa deles. Funciona porque nada é usado no momento do import: cada módulo de aba exporta uma função
   `iniciar…()` com o código que roda ao carregar a página, e o `app.js` a chama no mesmo ponto em que esse
   código ficava antes (ordem de inicialização: `iniciarDrive` → `iniciarTab` → abas → `iniciarSpotifyLink` →
-  `iniciarSpotifyPremium` → `iniciarAudio` → `iniciarYouTube` → `iniciarTempo` → `iniciarAfinador` → `iniciarRoteiroLetra` → `iniciarCifraTexto`; `iniciarNuvem` fica no fim, junto do início da página, porque pode chamar `flash`
+  `iniciarSpotifyPremium` → `iniciarAudio` → `iniciarYouTube` → `iniciarTempo` → `iniciarAfinador` → `iniciarDicionario` → `iniciarRoteiroLetra` → `iniciarCifraTexto`; `iniciarNuvem` fica no fim, junto do início da página, porque pode chamar `flash`
   logo ao abrir). O `nuvem.js` não importa o `app.js`: recebe dele as funções das cifras enviadas em `iniciarNuvem({ … })`.
 - **Observar o localStorage.** `observarStore(fn)` (`util.js`) avisa toda escrita feita por `store.set`; é assim que a nuvem
   sabe o que mudou sem cada módulo chamar a nuvem.
 - **Escrita em variável de outro módulo.** Um `import` não pode ser reatribuído, então o dono exporta um
   setter: `setCurPath`, `setPlSkipFind`, `setFollow`, `setPopId` (app.js), `setPendingAuto`
   (spotify-premium.js), `setGFolder` (drive.js).
-- **Funções puras** (`nomes.js`, `memoria.js`, `afinacao.js`, `conversor.js`, `chordpro.js`, `acordes.js`, `transpor.js`, `leitor.js`, `desenhos.js`) não tocam no DOM e recebem o `store` como parâmetro
+- **Funções puras** (`nomes.js`, `memoria.js`, `afinacao.js`, `diagramas.js`, `conversor.js`, `chordpro.js`, `acordes.js`, `transpor.js`, `leitor.js`, `desenhos.js`) não tocam no DOM e recebem o `store` como parâmetro
   opcional, para os testes unitários passarem um armazenamento falso.
 
 ## Estado compartilhado
@@ -132,7 +135,8 @@ registra o service worker (fica separado para a instalação e as atualizações
 | --- | --- |
 | `doc`, `name`, `tok` | documento do pdf.js, nome do arquivo (chave de tudo que é guardado por cifra) e o número da abertura (`openTok`); trabalho assíncrono de uma cifra antiga compara `tok` e desiste |
 | `el`, `box`, `cursor`, `mbox`, `mbar` | elementos da cifra: área com rolagem, contêiner das páginas, linha-cursor (cifra com letra) e quadro do compasso atual (partitura) |
-| `pages[]` | `{ page, el, w, h, staves, canvas }` por página; `staves` vem de `findStaves()` |
+| `pages[]` | `{ page, el, w, h, staves, canvas }` por página; `staves` vem de `findStaves()`; `lidos` guarda a leitura da imagem (cifra escaneada), para não refazê-la |
+| `acordes` | onde cada acorde está escrito, por página (`acordes-na-pagina.js`): as áreas do dicionário saem daqui |
 | `rows[]`, `items[]`, `lyric[]` | linhas de texto do PDF (`{ pf, fx, text }`), palavras soltas e as linhas que parecem letra (`readRows()`) |
 | `lyr`, `lyrLines`, `lyrKey`, `lyrState` | letra sincronizada alinhada (`[{ t, pf }]`) e o estado da busca (`busca`, `ok`, `nao-casou`, `sem-letra`) |
 | `marks[]` | marcas de sincronia do usuário: `{ t, pf }` (cifra), `{ t, li }` (linha do Roteiro da letra) ou `{ t, mi }` (compasso) |
@@ -315,7 +319,7 @@ Projeto Supabase do app: `APP_SUPA_URL`/`APP_SUPA_KEY` no `nuvem.js` ("Cifra Exp
    Se o login não foi pedido neste navegador (`ce_entrando`, conferido por `loginEsperado`), o diálogo `#contaPede` mostra a
    conta e pergunta antes: um link com a sessão de outra pessoa mandaria as cifras deste aparelho para a conta dela.
 2. **O que sobe** (`vaiParaNuvem`): as chaves por cifra (`ce_cifra:`, `ce_marks:`, `ce_score:`, `ce_lscore:`, `ce_bpm:`,
-   `ce_sig:`, `ce_texto:`, `ce_tom:`; o OCR não) e as preferências `ce_ocultas`, `ce_afin`, `ce_premium`, `ce_zoom2`, `ce_rate`, `ce_scroll`.
+   `ce_sig:`, `ce_texto:`, `ce_tom:`; o OCR não) e as preferências `ce_ocultas`, `ce_afin`, `ce_acordes`, `ce_premium`, `ce_zoom2`, `ce_rate`, `ce_scroll`.
    Tokens, volumes e larguras são de cada aparelho. Cifras do Drive não sobem: a memória delas vai pelo
    nome do arquivo, então volta ao abrir a mesma cifra em outro aparelho. As enviadas (PDFs e tabs, avulsas e das pastas) sobem
    para o Storage (até 50 MB cada); o MP3 não sobe.
@@ -472,6 +476,27 @@ toque e ele cobriria botões), menos em `tests/instalar.spec.mjs`. O service wor
 7. Fechar (×, Esc ou toque no fundo) para as trilhas do microfone e fecha o `AudioContext`; com o app em segundo
    plano o microfone também é solto e volta sozinho ao voltar.
 
+### Dicionário de acordes (`js/dicionario.js`)
+
+1. **Diálogo** (`#acor`, botão "Acordes" no cabeçalho): mostra o diagrama de cada acorde da cifra aberta. Dá para buscar
+   ("am7" também vale) ou escolher nota e tipo; aí aparecem as notas do acorde e todas as posições. Com a cifra em texto
+   aberta valem os acordes dela, no tom escolhido; senão, os da página do PDF; se o PDF não tem nenhum, os do `ce_texto:`.
+2. **Na cifra**: todo elemento com `data-ac` abre a janelinha `#acPop`: os `<b>` da cifra em texto (`chordpro.js`) e as áreas
+   por cima do PDF. Mouse: passar por cima abre (180 ms) e sair fecha; clicar deixa aberta. Toque: um toque abre, no acorde
+   mais perto do dedo (até 18 px). Fecha com ×, Esc ou clique fora. No celular ela sobe da borda de baixo.
+   Em Marcar e no Roteiro as áreas ficam desligadas, porque ali o clique é do compasso ou da linha.
+3. **Onde estão os acordes do PDF** (`acordes-na-pagina.js`): depois de desenhar as páginas, `lerCifra()` e `converter()`
+   leem a cifra como em "Ver em texto", e `pontos` diz o lugar de cada acorde. Por isso vale também para cifra escaneada
+   (a leitura da imagem fica em `p.lidos`, para não ser feita duas vezes). As áreas são em % da página e seguem zoom e giro.
+   O PDF fica no tom original, então o diagrama dele também.
+4. **Posições** (`diagramas.js`): não há tabela de acordes. `procurar()` testa as casas que a mão alcança e `avaliar()` dá
+   pontos: menos dedos, sem pestana, perto do começo do braço e todas as notas valem mais. As formas que todo mundo usa no
+   violão (`ABERTAS`, `MOVEIS`) ganham vantagem. A melhor vem primeiro; as outras, na ordem do braço, no máximo 6.
+   - Pode faltar a quinta justa e, com mais notas que cordas, a tônica. A janelinha risca a nota que ficou de fora.
+   - Violões: a nota mais grave é o baixo do acorde. Cavaquinho e bandolim ignoram o baixo e a tela avisa.
+   - Leitura brasileira: C7+ = C7M, C° com sétima diminuta, C4 sem terça, C9 = nona acrescentada (com sétima é C7(9)).
+   - As afinações são as do afinador (`AFINACOES`).
+
 ### Monitoramento de erros (Sentry)
 
 `js/erros.js` manda para o Sentry (plano grátis) os erros que acontecem com quem usa o app publicado:
@@ -585,6 +610,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_cid`, `ce_gcid`, `ce_ytkey` | IDs/chave próprios do usuário ("Usar meu próprio…"); sem eles valem os do app |
 | `ce_gdir` | pasta do Google Drive escolhida (`{ id, name }`) |
 | `ce_afin` | afinador: `{ inst, la }` (instrumento escolhido e Lá de referência em Hz) |
+| `ce_acordes` | dicionário de acordes: `{ inst }` (instrumento escolhido; sem ele vale o do afinador) |
 | `ce_ocultas` | caminhos (`Pasta/Sub/arquivo.pdf`) das cifras do Drive tiradas da árvore, ver [Árvore de cifras](#árvore-de-cifras) |
 | `ce_conta` | sessão da conta na nuvem: `{ a: access, r: refresh, x: expira em, email, id }` |
 | `ce_nuvem_uid`, `ce_nuvem_at`, `ce_nuvem_up`, `ce_nuvem_fila`, `ce_nuvem_quando` | nuvem: de qual conta é o estado abaixo, cursor (hora do servidor da última linha puxada), cifras enviadas que a nuvem tem (`{ nome: at }`), chaves mudadas aqui ainda não enviadas, hora da última sincronização |
