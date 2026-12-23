@@ -99,7 +99,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/chordpro.js` | funções puras do formato ChordPro: o modelo da cifra em texto (descrito no começo do arquivo), ler, escrever e o HTML da tela |
 | `js/acordes.js` | funções puras: reconhecer um acorde, arrumar a grafia e separar nota, tipo e baixo (`lerAcorde`, a base para transpor) |
 | `js/leitor.js`, `js/leitor-modelos.js` | funções puras: lê os acordes das grades que são só imagem, comparando a tinta de cada compasso com modelos de letras |
-| `js/desenhos.js` | funções puras: #, b, ° e % que alguns PDFs de partitura desenham como figurinhas em vez de texto |
+| `js/desenhos.js` | funções puras: #, b, ° e % que alguns PDFs de partitura desenham como figurinhas em vez de texto, e o # e o b da fonte de música do LilyPond |
 | `js/letra.js` | letra sincronizada (LRCLIB) e alinhamento das linhas da letra com as linhas do PDF |
 | `js/tempo.js` | mapas tempo → posição (`timeMap`, `scoreMap`), BPM e fórmula de compasso (digitados, escritos, medidos ou do Deezer), botão "Toque" |
 | `js/roteiro-letra.js` | Roteiro das cifras com letra (sem compassos): linhas, pulos, a barra `#rotBar` (Marcar e repetições A, B, C…) e o mapa tempo → linha (`lineMap`) |
@@ -380,7 +380,9 @@ O botão "Ver em texto" (`#txtBtn`, na barra do PDF; no celular, dentro do ⋮) 
    - Página com pautas e sem texto do PDF dentro delas é escaneada: `leitor.js` lê os acordes da imagem, e o que o OCR leu
      dentro das pautas é descartado (ele se perde com as linhas). O OCR serve para "Canto", "Ao 𝄋"… e o nome do arquivo,
      para título e artista. Se os modelos explicam mal a tinta, a página não tem acordes legíveis e nada é inventado.
-   - Página com texto: `desenhos.js` completa os acordes com os sinais desenhados.
+   - Página com texto: `desenhos.js` completa os acordes com os sinais desenhados. Nos PDFs do LilyPond, o # e o b são achados pelo
+     nome do sinal na fonte (`fontExtraProperties` ao abrir o PDF), porque o código deles muda de um arquivo para outro. PDF do
+     LilyPond gerado com o Cairo (opção que não é a padrão) não traz os nomes: ali os acordes saem sem o # e o b.
 2. `converter()` escolhe o caminho: com compassos, a grade (`{start_of_grid}`, um item por compasso, com casas, ritornelos,
    Segno e Coda); sem compassos, a cifra com letra (`[C]` antes da sílaba que está embaixo do acorde no papel).
 3. O painel mostra o resultado (`htmlDaCifra`) e o que parece errado (`avisos`). "Editar" abre o texto em ChordPro; a tela

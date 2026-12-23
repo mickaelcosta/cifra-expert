@@ -70,6 +70,8 @@ test('partitura vira grade de compassos e baixa em ChordPro', async ({ page }) =
   const txt = await readFile(await arq.path(), 'utf8');
   expect(txt).toMatch(/\{start_of_grid\}\n[\s\S]*\|: /);
   expect(txt).toMatch(/\|1 .*:\|2 /);
+  /* o exemplo é do LilyPond: o bemol vem da fonte de música dele, com um código que só serve naquele PDF */
+  expect(txt).toMatch(/\| F7 \| Bb \|\n\| Bbm \|/);
 });
 
 test('grade escaneada: lê os acordes da imagem mesmo sem o OCR', async ({ page }) => {
