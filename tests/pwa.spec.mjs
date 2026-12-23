@@ -68,7 +68,7 @@ test.describe('app instalável (PWA)', () => {
     await page.reload();
     await expect(page.locator('#dropDemo')).toBeVisible();
     await page.locator('#pdfInput').setInputFiles({ name: 'Cifra offline.pdf', mimeType: 'application/pdf', buffer: await readFile(PDF) });
-    await expect(page.locator('#pdfName')).toHaveText('Cifra offline.pdf');
+    await expect(page.locator('#pdfName')).toHaveText('Cifra offline');
     await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
   });
 

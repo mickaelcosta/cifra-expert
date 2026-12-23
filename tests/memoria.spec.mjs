@@ -23,7 +23,7 @@ test.describe('memória por cifra', () => {
 
     /* outra cifra começa do padrão (velocidade 100%, sem giro) */
     await page.locator('#pdfInput').setInputFiles(await pdf('Outra cifra.pdf'));
-    await expect(page.locator('#pdfName')).toHaveText('Outra cifra.pdf');
+    await expect(page.locator('#pdfName')).toHaveText('Outra cifra');
     await expect(page.locator('#rate')).toHaveValue('100');
     expect(await mem(page, 'Outra cifra.pdf')).toEqual({});
 

@@ -9,7 +9,7 @@ for (const v of ['Abro a janela devagar', 'Vejo a rua clarear', 'Pego o meu viol
 
 async function abrir(page) {
   await page.locator('#pdfInput').setInputFiles({ name: NOME, mimeType: 'application/pdf', buffer: pdfDeTexto(LETRA) });
-  await expect(page.locator('#pdfName')).toHaveText(NOME);
+  await expect(page.locator('#pdfName')).toHaveText(NOME.replace(/\.pdf$/, ''));
   /* o Marcar sai do cabeçalho quando o app vê que é cifra com letra */
   await expect(page.locator('#markBtn')).toBeHidden();
   await expect(page.locator('#roteiro')).toBeVisible();

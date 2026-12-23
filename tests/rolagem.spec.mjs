@@ -35,6 +35,7 @@ test('a cifra rola com a música e o quadro segue o compasso', async ({ page }) 
 
 test('desligar a rolagem automática para de seguir a música', async ({ page }) => {
   const btn = page.locator('#scrollOn');
+  await page.locator('#zbar').hover(); /* com o mouse longe o menu do modo estudo se recolhe */
   await expect(btn).toHaveAttribute('aria-pressed', 'true');
   await btn.click();
   await expect(btn).toHaveAttribute('aria-pressed', 'false');
@@ -60,6 +61,7 @@ test('rolar a cifra com o dedo/mouse pausa a rolagem por uns instantes', async (
 
 test('BPM: automático da partitura, digitado, + e −, e fórmula de compasso', async ({ page }) => {
   const bpm = page.locator('#bpmIn'), info = page.locator('#syncInfo');
+  await page.locator('#zbar').hover(); /* com o mouse longe o menu do modo estudo se recolhe */
   await expect(bpm).toHaveAttribute('placeholder', '80');
   await expect(page.locator('#bpmUnit')).toHaveText('BPM auto');
   await expect(info).toContainText('Andamento 80 BPM (automático, partitura) em 2/4');
@@ -87,6 +89,7 @@ test('BPM: automático da partitura, digitado, + e −, e fórmula de compasso',
 
 test('"Toque" no ritmo descobre o BPM', async ({ page }) => {
   const tap = page.locator('#tapBtn');
+  await page.locator('#zbar').hover(); /* com o mouse longe o menu do modo estudo se recolhe */
   for (let i = 0; i < 4; i++) { await tap.click(); await page.waitForTimeout(500); }
   await expect.poll(async () => +await page.locator('#bpmIn').inputValue()).toBeGreaterThan(90);
   await expect.poll(async () => +await page.locator('#bpmIn').inputValue()).toBeLessThan(130);
@@ -94,6 +97,7 @@ test('"Toque" no ritmo descobre o BPM', async ({ page }) => {
 
 test('Marcar: clicar no compasso que está tocando salva uma marca', async ({ page }) => {
   await audio.irPara(page, 10);
+  await page.locator('#zbar').hover(); /* com o mouse longe o menu do modo estudo se recolhe */
   await page.locator('#markBtn').click();
   await expect(page.locator('#markBtn')).toHaveAttribute('aria-pressed', 'true');
   const box = await page.locator('.sheet .mbox').boundingBox();

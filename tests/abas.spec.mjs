@@ -51,7 +51,7 @@ for (const [origem, abrir] of Object.entries(ORIGENS)) {
     await page.goto('/');
     await expect(page.locator('#devState')).toHaveText('Player conectado à sua conta.');
     await abrir(page);
-    await expect(page.locator('#pdfName')).toHaveText(NOME);
+    await expect(page.locator('#pdfName')).toHaveText(NOME.replace(/\.pdf$/, ''));
     /* aberta no YouTube: a busca acha o vídeo */
     await expect(page.locator('#tabYt')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#yTitle')).toHaveText('Chorinho de Boas-Vindas');

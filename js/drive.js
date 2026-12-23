@@ -2,7 +2,7 @@
 import { $, store, esc } from './util.js';
 import { avisarErro } from './erros.js';
 import { isCifra, tipoDe } from './nomes.js';
-import { openPdf, curPath, setCurPath, side, treeSave, buildTree } from './app.js';
+import { openPdf, curPath, setCurPath, side, treeSave, buildTree, nomeTopo } from './app.js';
 
 /* ---------- Google Drive ---------- */
 /* ID público do app no Google (não é segredo): quem abre o site só faz login; quem quiser usa o seu em "Usar meu próprio…" */
@@ -107,13 +107,13 @@ async function driveLoad(folder) {
   }
 }
 export async function driveOpen(it) {
-  $('pdfName').textContent = 'Baixando ' + it.file.name + '…';
+  nomeTopo('Baixando ' + it.file.name + '…');
   try {
     await gToken();
     const blob = await gApi('files/' + encodeURIComponent(it.drive), { alt: 'media', supportsAllDrives: true }, true);
     it.file = new File([blob], it.file.name, { type: tipoDe(it.file.name) });
     if (it.path === curPath) openPdf(it.file);
-  } catch (err) { avisarErro('drive-baixar', err); $('pdfName').textContent = err.message; }
+  } catch (err) { avisarErro('drive-baixar', err); nomeTopo(err.message); }
 }
 
 /* janela de configuração */

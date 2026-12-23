@@ -33,13 +33,51 @@ for (const [nome, viewport] of [['em pé', { width: 390, height: 844 }], ['peque
       await expect(page.locator('#pdfbar')).toBeVisible();
       /* a ajuda mais comprida do app não pode cobrir a barra, nem com letra mais larga (a fonte muda de aparelho para aparelho) */
       await page.addStyleTag({ content: '*{letter-spacing:1px}' });
+      await page.locator('#syncMais').click();
       await expect(page.locator('#syncInfo')).toContainText('Confira a ordem em “Roteiro”');
+      await expect(page.locator('#syncInfo')).toBeVisible();
       expect(await ruins(page, '#pdfbar')).toEqual([]);
+      /* o que não cabe na barra fica no menu ⋮ */
+      await page.locator('#maisBtn').click();
+      expect(await ruins(page, '#maisPop')).toEqual([]);
       await page.locator('#memBtn').click();
       /* deitado a coluna rola; o que não pode é a janelinha sair pelos lados ou ficar cortada */
       await page.locator('#memForget').scrollIntoViewIfNeeded();
       await expect(page.locator('#memForget')).toBeInViewport({ ratio: 1 });
       expect(await ruins(page, '#memPop')).toEqual([]);
+    });
+
+    test('cabeçalho, botões e barra do PDF ocupam uma linha cada', async ({ page }) => {
+      await page.goto('/');
+      await abrirExemplo(page);
+      await page.locator('#zExit').click();
+      await esperarCompassos(page);
+      expect(await page.evaluate(() => document.getElementById('view').getBoundingClientRect().top - document.querySelector('.score').getBoundingClientRect().top)).toBeLessThan(155);
+      expect(await ruins(page, '.bar')).toEqual([]);
+      await page.locator('#ritmoBtn').click();
+      expect(await ruins(page, '#ritmoPop')).toEqual([]);
+    });
+
+    test('o ajuste do compasso cabe inteiro na tela', async ({ page }) => {
+      await page.goto('/');
+      await abrirExemplo(page);
+      await page.locator('#zExit').click();
+      await esperarCompassos(page);
+      await audio.pausar(page);
+      await page.locator('#roteiro').click();
+      /* o último compasso ficaria atrás da janela: a cifra rola até ele aparecer */
+      await page.locator('.mnum').last().dispatchEvent('click');
+      await expect(page.locator('.pop')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('.pop [data-a=close]')).toBeInViewport({ ratio: 1 });
+      const [m, j] = await page.evaluate(() => [document.querySelector('.mnum.sel').getBoundingClientRect().bottom, document.querySelector('.pop').getBoundingClientRect().top]);
+      expect(m).toBeLessThanOrEqual(j);
+      await page.locator('.pop [data-a=close]').click();
+      await expect(page.locator('.pop')).toHaveCount(0);
+    });
+
+    test('tela inicial: os botões de abrir cabem no quadro', async ({ page }) => {
+      await page.goto('/');
+      expect(await ruins(page, '#drop')).toEqual([]);
     });
 
     test('tab: todos os botões da barra dão para tocar', async ({ page }) => {

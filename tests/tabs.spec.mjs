@@ -14,7 +14,7 @@ test('"Abrir arquivo" abre uma tab do Guitar Pro: desenho, faixas, som e árvore
   await page.goto('/');
   await expect(page.locator('#pickBtn')).toHaveText('Abrir arquivo ou pasta');
   await abrirGp(page);
-  await expect(page.locator('#pdfName')).toHaveText('Tab de Teste.gp');
+  await expect(page.locator('#pdfName')).toHaveText('Tab de Teste');
   await desenhada(page);
   await expect(page.locator('#tabbar')).toBeVisible();
   await expect(page.locator('#pdfbar')).toBeHidden();
@@ -91,7 +91,7 @@ test('tab solta na tela entra na árvore; excluir a tab aberta volta à tela ini
   await expect(page.locator('#delConfirm')).toBeVisible();
   await expect(page.locator('#delName')).toHaveText('Solta.gp5x');
   await page.locator('#delOk').click();
-  await expect(page.locator('#drop')).toContainText('Solte aqui o PDF da cifra');
+  await expect(page.locator('#drop')).toContainText('Abra sua primeira cifra');
   await expect(page.locator('#tabbar')).toBeHidden();
   await expect(page.locator('#pdfName')).toHaveText('Nenhuma cifra aberta');
 });

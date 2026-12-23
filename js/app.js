@@ -53,7 +53,7 @@ export async function openPdf(file) {
   const tok = ++openTok;
   if (pdfUrl) URL.revokeObjectURL(pdfUrl);
   pdfUrl = URL.createObjectURL(file);
-  $('pdfName').textContent = file.name;
+  nomeTopo(file.name);
   loopReset();
   lastGuess = { title: '', artist: '' };
   cifraArq = file; abasDaCifra = new Set([curTab]);
@@ -123,11 +123,22 @@ setInterval(() => {
   if (k !== musKey) { musKey = k; musT = 0; }
   if (++musT === 5) guardarMusica(nome, m);
 }, 1000);
+/* nome da cifra no título do cabeçalho, sem a extensão. No celular ele toma o lugar de "Cifra Expert" (css: .name.nada) */
+export function nomeTopo(nome) {
+  $('pdfName').textContent = nome ? semExt(nome) : 'Nenhuma cifra aberta';
+  $('pdfName').title = nome;
+  $('pdfName').classList.toggle('nada', !nome);
+}
 const menuOpen = v => { $('pickMenu').hidden = !v; $('pickBtn').setAttribute('aria-expanded', v); };
 $('pickBtn').onclick = e => { e.stopPropagation(); menuOpen($('pickMenu').hidden); };
 document.addEventListener('click', () => menuOpen(false));
 $('pickFile').onclick = () => $('pdfInput').click();
 $('pickDir').onclick = () => $('dirInput').click();
+/* botões da tela inicial. Escuta no #view porque o conteúdo dele é refeito ao fechar uma cifra */
+const INICIO = { dropFile: 'pickFile', dropDir: 'pickDir', dropDrive: 'pickDrive', dropDemo: 'wDemo' };
+$('view').addEventListener('click', e => { const alvo = INICIO[e.target.closest('button')?.id]; if (alvo) $(alvo).click(); });
+/* quem já tem cifras na lista não está abrindo a primeira */
+function telaInicial() { const b = document.querySelector('#drop:not(.need)>b'); if (b) b.textContent = treeItems.length ? 'Abra uma cifra' : 'Abra sua primeira cifra'; }
 /* PDF avulso: abre e entra na árvore (pasta "Enviadas pelo app"), igual ao arrastar */
 async function avulso(f) {
   openPdf(f);
@@ -351,6 +362,7 @@ export function renderTree(manter) {
     }).join('') +
     n.f.sort((a, b) => byName(a.name, b.name)).map(x => { const i = treeItems.indexOf(x.it), nm = esc(semExt(x.name)), tb = isTab(x.it.file); return `<li class="fi"><button class="f${tb ? ' tab' : ''}${x.it.path === curPath ? ' on' : ''}" data-i="${i}" title="${esc(x.name)}">${tb ? ICO_TAB : ICO_PDF}${hiName(semExt(x.name), words)}</button><button class="fx" data-i="${i}" aria-label="Excluir ${nm}" title="Excluir da lista">${LIXO}</button></li>`; }).join('') +
     '</ul>';
+  telaInicial();
   $('tree').innerHTML = list.length ? html(root) : '<p class="empty">' + (treeItems.length ? `Nenhuma cifra com “${esc($('treeFilter').value.trim())}”.` : 'Nenhuma cifra nem tab nessa pasta.') + '</p>';
 }
 $('treeFilter').oninput = () => renderTree();
@@ -465,9 +477,8 @@ function fecharCifra() {
   if (yPlayingNow()) yToggle();
   fecharTab(); soltarPdf(); parUi('');
   ++openTok;
-  $('pdfName').textContent = 'Nenhuma cifra aberta';
-  $('view').innerHTML = VIEW0;
-  $('dropDemo').onclick = () => $('wDemo').click();
+  nomeTopo('');
+  $('view').innerHTML = VIEW0; telaInicial();
 }
 /* solta o PDF aberto (S) e esconde as barras dele, sem mexer na música nem na tela */
 function soltarPdf() {
@@ -482,7 +493,7 @@ function soltarPdf() {
 function abrirTabAqui(file) {
   soltarPdf();
   const tok = ++openTok;
-  $('pdfName').textContent = file.name;
+  nomeTopo(file.name);
   abrirTab(file, tok, t => t === openTok);
 }
 $('tree').addEventListener('contextmenu', e => {
@@ -656,7 +667,7 @@ export function plNeed(t) {
   if (telaPequena()) side(false);
   setPendingAuto(null);
   ++openTok; curPath = null;
-  $('pdfName').textContent = 'Sem cifra: ' + t.name;
+  nomeTopo('Sem cifra: ' + t.name);
   if (treeItems.length) renderTree();
   $('view').innerHTML = `<div class="drop need" id="drop"><b>Faça o upload da cifra dessa música</b><span class="song">${esc(plWant.name)}${plWant.artist ? ' · ' + esc(plWant.artist) : ''}</span><span>O PDF entra na sua lista de cifras (pasta “${UP_DIR}”) e, da próxima vez que essa música tocar, abre sozinho.</span><button class="upBtn" type="button" id="upBtn">Enviar a cifra (PDF)</button></div>`;
   $('upBtn').onclick = () => $('upInput').click();
@@ -989,7 +1000,6 @@ async function showDoc(doc, name, tok) {
     S.pages.push({ page, el: pe, w: vp.width, h: vp.height, staves: null });
   }
   $('pdfbar').hidden = false; $('toggles').hidden = false; $('status').hidden = false;
-  $('pdfTitle').textContent = semExt(name);
   $('pgN').textContent = S.pages.length;
   $('pgIn').value = 1;
   el.scrollTop = 0; infoMsgUntil = 0; follow = 0; lastPos = 0;
@@ -1175,7 +1185,7 @@ const comLetra = () => !isScore() && !!lineModel();
 const marcarNoRoteiro = () => !rot && comLetra() && S.pages.every(p => p.staves);
 export function drawMarks() {
   if (!S) return;
-  $('markBtn').hidden = marcarNoRoteiro();
+  $('markBtn').hidden = marcarNoRoteiro(); ritmoUi();
   /* "Marcar" ligado antes de a letra ser lida: continua ligado, agora dentro do Roteiro */
   if ($('markBtn').hidden && marking && !editing) { setEditing(true); return; }
   drawRoteiroBar(editing && !rot && comLetra() ? lineModel() : null);
@@ -1240,6 +1250,7 @@ export function setMarking(v) {
   /* na partitura, Marcar e Roteiro não ficam ligados juntos; na cifra com letra, Marcar é uma função do Roteiro */
   if (v && editing) { if (comLetra()) { cancelarRepeticao(); closePop(); } else setEditing(false); }
   $('markBtn').setAttribute('aria-pressed', v); $('rotMark').setAttribute('aria-pressed', v);
+  ritmoUi();
   S?.el.classList.toggle('marking', v);
   if (editing) drawMarks();
   infoUi();
@@ -1256,6 +1267,16 @@ function setEditing(v) {
   drawMarks(); infoUi();
 }
 export function closePop() { popId = null; const el = S?.box.querySelector('.pop'); if (el) try { el.remove(); } catch {} }
+/* celular: a janela do ajuste sobe da borda de baixo (css: .pop); a cifra rola para o compasso ou a linha não ficar atrás dela */
+export function aVistaDaJanela(pop, id) {
+  if (!telaPequena()) return;
+  /* deitado a coluna inteira rola: tira o cabeçalho da frente, senão não sobra altura para a cifra */
+  const col = document.querySelector('.score');
+  col.scrollTop += S.el.getBoundingClientRect().top - col.getBoundingClientRect().top;
+  const alvo = S.box.querySelector(`.mnum[data-id="${CSS.escape(id)}"]`); if (!alvo) return;
+  const sobra = alvo.getBoundingClientRect().bottom + 12 - pop.getBoundingClientRect().top;
+  if (sobra > 0) S.el.scrollTop += sobra;
+}
 export function openPop(id) {
   closePop();
   if (id[0] === 'L') return openLinePop(id);
@@ -1271,7 +1292,7 @@ export function openPop(id) {
   pop.innerHTML = ig ? `<b>Compasso ignorado</b>
     <small>Não entra na contagem nem na rolagem.</small>
     ${ignBox}
-    <div class="acts"><button type="button" data-a="close">Fechar</button></div>` : `<b>Compasso ${i + 1}</b>
+    <div class="acts"><button type="button" data-a="close">Pronto</button></div>` : `<b>Compasso ${i + 1}</b>
     ${ignBox}
     ${ck('repStart', 'Começa ritornelo 𝄆')}
     ${ck('repEnd', 'Termina ritornelo 𝄇')}
@@ -1284,11 +1305,11 @@ export function openPop(id) {
     ${ck('toCoda', 'Daqui pula para a Coda')}
     ${ck('coda', 'A Coda começa aqui')}
     ${ck('fine', 'Fine: a música termina aqui')}
-    <div class="acts"><button type="button" data-a="merge">Juntar com o próximo</button><button type="button" data-a="split">Dividir em dois</button><button type="button" data-a="reset">Voltar ao automático</button><button type="button" data-a="close">Fechar</button></div>`;
+    <div class="acts"><button type="button" data-a="merge">Juntar com o próximo</button><button type="button" data-a="split">Dividir em dois</button><button type="button" data-a="reset">Voltar ao automático</button><button type="button" data-a="close">Pronto</button></div>`;
   const w = 290, x = Math.min(Math.max(8, r.x), S.box.clientWidth - w - 8);
   pop.style.cssText = `left:${x}px;top:${r.y + r.h * 1.5}px;width:${w}px`;
   S.box.append(pop);
-  drawMarks();
+  drawMarks(); aVistaDaJanela(pop, id);
   const set = (k, v) => { (S.edits[id] ||= {})[k] = v; saveEdits(); openPop(id); };
   pop.addEventListener('change', ev => {
     const k = ev.target.dataset.k; if (!k) return;
@@ -1306,7 +1327,19 @@ export function openPop(id) {
   });
 }
 $('roteiro').onclick = () => setEditing(!editing);
-$('markBtn').onclick = () => setMarking(!marking);
+$('markBtn').onclick = () => { ritmoOpen(false); setMarking(!marking); };
+/* botão do andamento no cabeçalho: guarda Marcar, BPM, compasso e Toque. No modo estudo eles ficam soltos no menu (css: .zbar .rpop).
+   Com o Marcar ligado o botão vira "Marcando" e desliga o Marcar, para não ser preciso abrir a janelinha de novo. */
+const ritmoOpen = v => { $('ritmoPop').hidden = !v; $('ritmoBtn').setAttribute('aria-expanded', v); };
+export function ritmoUi() {
+  const semTempo = $('tempo').hidden, marca = marking && !$('markBtn').hidden, bpm = $('bpmIn').value || $('bpmIn').placeholder;
+  $('ritmo').hidden = semTempo && $('markBtn').hidden;
+  const t = marca ? 'Marcando' : semTempo || !+bpm ? 'Ajustar' : bpm + ' BPM';
+  if ($('ritmoBtn').textContent !== t) $('ritmoBtn').textContent = t;
+  $('ritmoBtn').classList.toggle('marca', marca);
+}
+$('ritmoBtn').onclick = () => { if ($('ritmoBtn').classList.contains('marca')) setMarking(false); else ritmoOpen($('ritmoPop').hidden); };
+document.addEventListener('click', e => { if (!e.target.closest('#ritmo')) ritmoOpen(false); });
 iniciarRoteiroLetra();
 $('marksClr').onclick = () => { if (S) { S.marks = []; saveMarks(); } };
 $('scrollOn').setAttribute('aria-pressed', scrollOn);
@@ -1389,7 +1422,6 @@ function zSet(on, byUser) {
   else if (zHome) { for (const [el, pai, prox] of zHome) pai.insertBefore(el, prox); zHome = null; }
   document.documentElement.classList.toggle('estudo', on);
   $('zbar').hidden = !on;
-  $('zBtn').setAttribute('aria-pressed', on);
   $('tabZ').setAttribute('aria-pressed', on);
   if (!on && byUser && (S || T)) zSkip = (S || T).name;
   if (on) { zMin(matchMedia('(max-width:820px)').matches); zSize(); zWake(); if (matchMedia('(max-width:820px)').matches) document.querySelector('.score').scrollIntoView({ block: 'start' }); }
@@ -1400,7 +1432,7 @@ function zSize() { if (zOn) document.documentElement.style.setProperty('--zh', $
 function zWake() { $('zbar').classList.remove('idle'); clearTimeout(zIdle); zIdle = setTimeout(() => $('zbar').classList.add('idle'), 3000); }
 new ResizeObserver(zSize).observe($('zbar'));
 $('zbar').addEventListener('pointermove', zWake);
-$('zBtn').onclick = $('tabZ').onclick = () => { zSkip = ''; zSet(!zOn, true); };
+$('tabZ').onclick = () => { zSkip = ''; zSet(!zOn, true); };
 $('zHead').onclick = () => { zSkip = ''; zSet(true, true); };
 $('zExit').onclick = () => zSet(false, true);
 $('zIn').onclick = () => T ? tabZoom(1) : $('zoomIn').click();
@@ -1534,11 +1566,15 @@ function memUi() {
 const memOpen = v => { if (v) memUi(); $('memPop').hidden = !v; $('memBtn').setAttribute('aria-expanded', v); };
 $('memBtn').onclick = e => { e.stopPropagation(); memOpen($('memPop').hidden); };
 $('memPop').onclick = e => e.stopPropagation();
+/* celular: menu ⋮ da barra do PDF. Fica aberto ao tocar em Girar (dá para girar de novo) e no relógio, que abre ali dentro */
+const maisOpen = v => { $('maisPop').hidden = !v; $('maisBtn').setAttribute('aria-expanded', v); if (!v) memOpen(false); };
+$('maisBtn').onclick = () => maisOpen($('maisPop').hidden);
+document.addEventListener('click', e => { if (!$('maisPop').hidden && !e.target.closest('#maisBtn,#rotBtn,.memWrap')) maisOpen(false); });
 document.addEventListener('click', () => { if (!$('memPop').hidden) memOpen(false); });
 /* "Esquecer" pergunta antes, para um toque sem querer não apagar marcas e Roteiro */
 $('memForget').onclick = () => {
   if (!S) return;
-  memOpen(false);
+  memOpen(false); maisOpen(false);
   const d = $('memConfirm');
   $('memConfirmName').textContent = semExt(S.name);
   $('memConfirmList').innerHTML = resumo(S.name).map(x => '<li>' + esc(x) + '</li>').join('');
@@ -1564,10 +1600,11 @@ export function flash(t) {
 }
 /* ajuda no canto: o × fecha. A ajuda fixa fica fechada (lembrado) até o "?"; as instruções de Roteiro/Marcar
    fecham até sair do modo; avisos curtos (flash) aparecem sempre. */
-let helpOff = store.get('ce_help') === 'off', modeX = '', infoKind = '';
+let helpOff = store.get('ce_help') === 'off', modeX = '', infoKind = '', ajudaTodo = false, ajudaDe = null;
 export function infoUi() {
   if (!S) return;
-  let t, k = 'help';
+  /* curto: resumo de uma linha; o texto inteiro (t) abre em "Como ajustar" */
+  let t, k = 'help', curto = '';
   const sc = isScore();
   if (marking) k = 'mark'; else if (editing && (sc || lineModel())) k = 'edit';
   if (modeX && modeX !== k) modeX = '';
@@ -1583,33 +1620,42 @@ export function infoUi() {
   else if (sc) {
     const nm = S.marks.filter(m => m.mi != null).length, reps = sc.order.length - new Set(sc.order).size;
     const tp = tempoNow(sc);
+    curto = `${sc.M.length} compassos, ` + (tp ? tp.bpm + ' BPM' : 'falta o BPM');
     t = `Partitura: ${sc.M.length} compassos, ${sc.order.length} tocados${reps ? ' com as repetições' : ''}. ` +
       (tp ? `Andamento ${tp.bpm} BPM${tp.auto ? ' (automático, ' + tp.auto + ')' : ''} em ${tp.sig}${tp.sigSrc && tp.sigSrc !== 'sua' ? ' (lido ' + (tp.sigSrc === 'duração' ? 'pela duração' : 'na partitura') + ')' : ''}: cada compasso dura ${(tp.D / 1000).toFixed(2).replace('.', ',')} s. ` : 'Digite o BPM da música para o quadro andar no tempo certo. ') +
       (nm ? `${nm} marca${nm > 1 ? 's' : ''} sua${nm > 1 ? 's' : ''}.` : 'Para acertar o andamento, ligue “Marcar” e clique no 1º compasso quando a música entrar.') +
       ' Confira a ordem em “Roteiro”.';
   } else if (lineOn()) {
     const ln = lineMap(cur().dur()), nm = S.marks.filter(m => m.li != null).length;
+    curto = `Seguindo o seu roteiro, ${ln.K} linhas`;
     t = `Seguindo o seu roteiro (${ln.K} linhas na ordem)` + (ln.lyr ? `, com a letra sincronizada (${ln.lyr} linhas).` : '. Sem letra sincronizada: use “Marcar”, dentro do Roteiro, para acertar o tempo.');
     if (nm) t += ` ${nm} marca${nm > 1 ? 's' : ''} sua${nm > 1 ? 's' : ''}.`;
   } else {
     const mp = timeMap(cur().dur()), nm = S.marks.filter(m => m.pf != null).length;
+    curto = mp.kind === 'letra' ? 'Seguindo a letra' : S.lyrState === 'busca' ? 'Procurando a letra…' : 'Rolando pela duração da música';
     t = mp.kind === 'letra' ? `Seguindo a letra (${S.lyr.length} linhas sincronizadas).` : 'Rolando no ritmo da duração da música. Se adiantar ou atrasar, use “Marcar”' + ($('markBtn').hidden ? ', dentro do Roteiro.' : '.');
     if (mp.kind !== 'letra' && S.lyrState === 'busca') t = 'Procurando a letra sincronizada… ' + t;
     if (mp.kind !== 'letra' && S.lyrState === 'nao-casou') t = 'A letra encontrada não bateu com esta cifra. ' + t;
     if (nm) t += ` ${nm} marca${nm > 1 ? 's' : ''} sua${nm > 1 ? 's' : ''}.`;
   }
-  if (!editing && !marking && now() >= infoMsgUntil && now() < holdUntil) t = 'Você rolou a cifra. A rolagem automática volta em instantes.';
+  if (!editing && !marking && now() >= infoMsgUntil && now() < holdUntil) { t = 'Você rolou a cifra. A rolagem automática volta em instantes.'; curto = ''; }
   const vis = now() < infoMsgUntil || (k === 'help' ? !helpOff : modeX !== k);
   if (!vis) t = '';
   $('helpBtn').hidden = vis;
   if ($('syncInfo').textContent !== t) $('syncInfo').textContent = t;
+  if (S !== ajudaDe) { ajudaDe = S; ajudaTodo = false; }
+  const c = vis && !ajudaTodo ? curto : '';
+  if ($('syncCurto').textContent !== c) $('syncCurto').textContent = c;
+  $('syncMais').hidden = !c;
+  $('status').classList.toggle('curta', !!c);
 }
+$('syncMais').onclick = () => { ajudaTodo = true; infoUi(); };
 $('statusX').onclick = () => {
-  infoMsgUntil = 0;
+  infoMsgUntil = 0; ajudaTodo = false;
   if (infoKind === 'help') { helpOff = true; store.set('ce_help', 'off'); } else modeX = infoKind;
   infoUi();
 };
-$('helpBtn').onclick = () => { helpOff = false; modeX = ''; store.set('ce_help', null); infoUi(); };
+$('helpBtn').onclick = () => { ajudaTodo = true; helpOff = false; modeX = ''; store.set('ce_help', null); infoUi(); };
 setInterval(() => { lyrCheck(); infoUi(); }, 1000);
 
 /* ---------- Laço da rolagem automática (a cada quadro de vídeo) ----------
@@ -1743,7 +1789,7 @@ function welcomeOpen() {
 function welcomeClose() { store.set('ce_welcome', '1'); if ($('welcome').open) $('welcome').close(); }
 $('welcome').addEventListener('close', () => store.set('ce_welcome', '1'));
 $('wDemo').onclick = demoOpen;
-$('dropDemo').onclick = $('pickDemo').onclick = () => { $('wDemo').click(); };
+$('pickDemo').onclick = () => { $('wDemo').click(); };
 $('pickHelp').onclick = welcomeOpen;
 $('wFile').onclick = () => { welcomeClose(); $('pdfInput').click(); };
 $('wDir').onclick = () => { welcomeClose(); $('dirInput').click(); };
