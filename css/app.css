@@ -820,6 +820,15 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
   .apPos{justify-content:flex-start}.apPos button{width:44px;height:44px}
   .apInfo .acNt{justify-content:flex-start}.apInfo small{text-align:left}
 }
+/* PC (mouse): uns 20% menor, a pedido, para cobrir menos a cifra; tablet e celular ficam no tamanho do dedo */
+@media (hover:hover) and (pointer:fine) and (min-width:521px) and (min-height:501px){
+  .acPop{width:190px;gap:5px;padding:8px 10px;border-radius:13px}
+  .apTop b{font-size:17px}.apTop button{width:26px;height:26px;font-size:19px}
+  .apDes .dg{max-width:131px}.apDes p{font-size:13px}
+  .apPos{gap:8px;font-size:12.5px}.apPos button{width:28px;height:28px;font-size:18px}
+  .acPop .acNt{font-size:13px;gap:4px 10px}.acPop .acNt b{font-size:13.5px}.apInfo small,.acPop .acNt small{font-size:11.5px;line-height:1.2}
+  .apPe{padding-top:6px;gap:4px}.apPe select{height:28px;font-size:12.5px;padding:0 4px}.apPe button{min-height:28px;font-size:12.5px;padding:0 2px}
+}
 @media(max-height:500px){.acPop{left:auto!important;right:12px;bottom:0;width:360px}.acPop.esq{left:12px!important;right:auto}}
 /* cabeçalho com um botão a mais: antes de quebrar em duas linhas, saem o nome do app (com cifra aberta) e os textos dos botões */
 @media(max-width:1290px){.afBtn.conta span{display:none}.bar:has(.name:not(.nada)) h1{display:none}.bar:has(.name:not(.nada)) .name{border:0;padding:0}}

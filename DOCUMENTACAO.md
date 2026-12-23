@@ -483,7 +483,8 @@ toque e ele cobriria botões), menos em `tests/instalar.spec.mjs`. O service wor
    aberta valem os acordes dela, no tom escolhido; senão, os da página do PDF; se o PDF não tem nenhum, os do `ce_texto:`.
 2. **Na cifra**: todo elemento com `data-ac` abre a janelinha `#acPop`: os `<b>` da cifra em texto (`chordpro.js`) e as áreas
    por cima do PDF. Mouse: passar por cima abre (180 ms) e sair fecha; clicar deixa aberta. Toque: um toque abre, no acorde
-   mais perto do dedo (até 18 px). Fecha com ×, Esc ou clique fora. No celular ela sobe da borda de baixo.
+   mais perto do dedo (até 18 px). Fecha com ×, Esc ou clique fora. No celular ela sobe da borda de baixo;
+   no PC (mouse) ela é uns 20% menor que no tablet, para cobrir menos a cifra.
    Em Marcar e no Roteiro as áreas ficam desligadas, porque ali o clique é do compasso ou da linha.
 3. **Onde estão os acordes do PDF** (`acordes-na-pagina.js`): depois de desenhar as páginas, `lerCifra()` e `converter()`
    leem a cifra como em "Ver em texto", e `pontos` diz o lugar de cada acorde. Por isso vale também para cifra escaneada
