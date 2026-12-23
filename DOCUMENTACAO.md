@@ -31,7 +31,7 @@ O Cifra Expert roda no navegador e serve para estudar cifras e partituras com a 
 você abre o PDF da cifra (ou uma tab do Guitar Pro/MusicXML, que o app desenha e toca), o app acha a música (YouTube, Spotify ou um MP3 seu) e a cifra rola sozinha no
 ritmo da gravação. Por cima disso há loop A–B, velocidade reduzida, marcas de sincronia, Roteiro
 (ordem de execução com ritornelos e repetições), modo estudo, playlist do Spotify que abre a cifra de cada
-música, uma memória por cifra que reabre tudo do jeito que você deixou, um afinador pelo microfone, um dicionário de acordes, o campo harmônico do tom, com a cifra em graus, e um metrônomo com contagem de entrada.
+música, uma memória por cifra que reabre tudo do jeito que você deixou, um afinador pelo microfone, anotações desenhadas e escritas por cima da cifra, um dicionário de acordes, o campo harmônico do tom, com a cifra em graus, e um metrônomo com contagem de entrada.
 
 Não há servidor nem build: são arquivos estáticos (HTML, CSS e módulos ES) publicados no GitHub Pages
 em https://mickaelcosta.github.io/cifra-expert/. Tudo o que o usuário faz fica no próprio navegador
@@ -109,6 +109,8 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/desenhos.js` | funções puras: #, b, ° e % que alguns PDFs de partitura desenham como figurinhas em vez de texto, e o # e o b da fonte de música do LilyPond |
 | `js/letra.js` | letra sincronizada (LRCLIB) e alinhamento das linhas da letra com as linhas do PDF |
 | `js/tempo.js` | mapas tempo → posição (`timeMap`, `scoreMap`), BPM e fórmula de compasso (digitados, escritos, medidos ou do Deezer), botão "Toque" |
+| `js/anotacoes.js` | anotações por cima do PDF (ver [Anotações na cifra](#anotações-na-cifra-jsanotacoesjs)): barra `#anotBar` (botões `#anotBtn` e `#zAnot`), gestos do mouse, do dedo e da caneta, campo de texto, desfazer |
+| `js/tracos.js` | funções puras das anotações: o formato guardado (ler, escrever, `trocar`, `juntar` as de dois aparelhos), simplificar o traço, borracha, página girada, quebra do texto |
 | `js/metronomo.js` | metrônomo e contagem de entrada das cifras em PDF (ver [Metrônomo e contagem de entrada](#metrônomo-e-contagem-de-entrada-jsmetronomojs)); as tabs usam o metrônomo do alphaTab |
 | `js/batidas.js` | funções puras do metrônomo: cliques e tempo forte de cada fórmula (`cliquesDe`, `forca`) e de onde a música sai para cair no "1" (`entrada`) |
 | `js/roteiro-letra.js` | Roteiro das cifras com letra (sem compassos): linhas, pulos, a barra `#rotBar` (Marcar e repetições A, B, C…) e o mapa tempo → linha (`lineMap`) |
@@ -120,14 +122,14 @@ registra o service worker (fica separado para a instalação e as atualizações
   importa deles. Funciona porque nada é usado no momento do import: cada módulo de aba exporta uma função
   `iniciar…()` com o código que roda ao carregar a página, e o `app.js` a chama no mesmo ponto em que esse
   código ficava antes (ordem de inicialização: `iniciarDrive` → `iniciarTab` → abas → `iniciarSpotifyLink` →
-  `iniciarSpotifyPremium` → `iniciarAudio` → `iniciarYouTube` → `iniciarTempo` → `iniciarMetronomo` → `iniciarAfinador` → `iniciarDicionario` → `iniciarCampo` → `iniciarRoteiroLetra` → `iniciarCifraTexto`; `iniciarNuvem` fica no fim, junto do início da página, porque pode chamar `flash`
+  `iniciarSpotifyPremium` → `iniciarAudio` → `iniciarYouTube` → `iniciarTempo` → `iniciarMetronomo` → `iniciarAfinador` → `iniciarDicionario` → `iniciarCampo` → `iniciarRoteiroLetra` → `iniciarCifraTexto` → `iniciarAnotacoes`; `iniciarNuvem` fica no fim, junto do início da página, porque pode chamar `flash`
   logo ao abrir). O `nuvem.js` não importa o `app.js`: recebe dele as funções das cifras enviadas em `iniciarNuvem({ … })`.
 - **Observar o localStorage.** `observarStore(fn)` (`util.js`) avisa toda escrita feita por `store.set`; é assim que a nuvem
   sabe o que mudou sem cada módulo chamar a nuvem.
 - **Escrita em variável de outro módulo.** Um `import` não pode ser reatribuído, então o dono exporta um
   setter: `setCurPath`, `setPlSkipFind`, `setFollow`, `setPopId` (app.js), `setPendingAuto`
   (spotify-premium.js), `setGFolder` (drive.js).
-- **Funções puras** (`nomes.js`, `memoria.js`, `afinacao.js`, `diagramas.js`, `campo.js`, `batidas.js`, `conversor.js`, `guia-texto.js`, `chordpro.js`, `acordes.js`, `transpor.js`, `leitor.js`, `desenhos.js`) não tocam no DOM e recebem o `store` como parâmetro
+- **Funções puras** (`nomes.js`, `memoria.js`, `afinacao.js`, `diagramas.js`, `campo.js`, `batidas.js`, `conversor.js`, `guia-texto.js`, `chordpro.js`, `acordes.js`, `transpor.js`, `leitor.js`, `desenhos.js`, `tracos.js`) não tocam no DOM e recebem o `store` como parâmetro
   opcional, para os testes unitários passarem um armazenamento falso.
 
 ## Estado compartilhado
@@ -335,7 +337,7 @@ Projeto Supabase do app: `APP_SUPA_URL`/`APP_SUPA_KEY` no `nuvem.js` ("Cifra Exp
    recusa acentos no caminho). A hora `atualizado` vem do servidor (trigger).
 4. **Sincronizar** (`sincronizar()`): ao abrir, ao voltar para o app, a cada minuto com ele aberto, ao voltar a internet
    e 2 s depois de cada mudança. Puxa o que mudou desde `ce_nuvem_at`, escreve no aparelho (a nuvem vence, menos o que
-   está na fila `ce_nuvem_fila`, que ainda vai subir), baixa/apaga as cifras enviadas e sobe a fila.
+   está na fila `ce_nuvem_fila`, que ainda vai subir; as [anotações](#anotações-na-cifra-jsanotacoesjs) na fila são juntadas com as da nuvem), baixa/apaga as cifras enviadas e sobe a fila.
    Os arquivos vão de quatro em quatro (`emParalelo`), com "Guardando cifras: 12 de 130…" no diálogo da conta. Cada um sai da
    fila assim que sobe, e o cursor só avança depois de todos baixarem: interrompida no meio, a sincronização continua de
    onde parou. Um arquivo recusado não segura os outros.
@@ -445,6 +447,27 @@ O botão **TEXTO** (`#txtBtn`, na barra do PDF; no celular, dentro do ⋮) cobre
 
 Os modelos de `leitor-modelos.js` são das letras das grades impressas mais comuns (Times negrito e sinais de música); outra
 letra é lida com menos certeza.
+
+### Anotações na cifra (`js/anotacoes.js`)
+
+O botão ANOTAR (`#anotBtn`, na barra do PDF; `#zAnot`, o lápis do menu do modo estudo) liga o modo e abre a barra `#anotBar`:
+caneta, marca-texto, texto, borracha, quatro cores, tamanho da letra, ↓ e ↑ (batidas da levada, difíceis de digitar), desfazer,
+refazer, limpar e Pronto. As anotações aparecem sempre, também no modo estudo; só mudam com o modo ligado.
+
+- **Desenho.** Cada página tem um `<svg class="anots">` com o `viewBox` nas medidas do PDF, então o zoom não muda nada. O giro é
+  uma matriz no `<g>`. As posições guardadas são as da página sem giro; o texto lembra o giro em que foi escrito (`g`) para
+  ficar em pé para quem lê assim. `desenharAnotacoes` é chamada em todo `renderPages`.
+- **Gestos.** Mouse e caneta desenham. No toque, um dedo desenha e dois rolam a cifra (rolagem feita à mão, porque o `touch-action:
+  none` desliga a do navegador). Depois que uma caneta encosta, os dedos só rolam até sair do modo: é a mão apoiada que riscaria.
+  Com o Texto, tocar no vazio escreve, tocar num texto abre para mudar e arrastar move.
+- **Um modo de cada vez.** Marcar, Roteiro e TEXTO encerram o modo, e ele encerra os três. Enquanto se anota a cifra não rola com a música.
+- **Guardar.** Cada traço é guardado ao soltar, em `ce_anot:<nome>`; o texto, ao terminar (tocar fora, Esc, trocar de ferramenta ou de
+  cifra, sair do app). Sem espaço no navegador, o app avisa.
+- **Outro aparelho.** O que chega da conta com a cifra aberta aparece na hora (`observarStore`). Anotações feitas em dois aparelhos sem
+  um saber do outro são juntadas (`juntar`): a lista `x` guarda os ids apagados, senão eles voltariam. O que o Desfazer
+  traz de volta ganha outro id pelo mesmo motivo.
+- **Limites.** As anotações não saem em “Baixar o PDF” nem em “Imprimir” (vão para o arquivo original), não aparecem na cifra em texto nem nas
+  tabs, e ficam ligadas ao nome do arquivo: outro PDF com o mesmo nome mostra as mesmas.
 
 ### Modo estudo
 
@@ -688,6 +711,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_bpm:`, `ce_sig:` | BPM e fórmula de compasso digitados |
 | `ce_texto:` | cifra em texto com as correções da pessoa (ChordPro); só existe quando difere do que o conversor faz sozinho |
 | `ce_tom:` | quantos semitons a cifra em texto subiu (`2`) ou desceu (`-1`); no tom original não existe |
+| `ce_anot:` | anotações por cima da cifra: `{ v: [anotações], x: [ids apagados] }`; o formato de cada uma está no começo de `js/tracos.js` |
 | `ce_ocr:` | texto lido por OCR (não é apagado por "Esquecer": é só um atalho) |
 
 Em `musicas`, `yt`, `prem` e `link` guardam só o `id`/`uri` (e `meta` quando o título e o artista saíram da própria cifra):

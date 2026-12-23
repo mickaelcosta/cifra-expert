@@ -124,6 +124,34 @@ test.describe('com a nuvem', () => {
     await b.context().close();
   });
 
+  test('anotações: aparecem no outro aparelho com a cifra aberta, e as feitas nos dois ao mesmo tempo ficam', async ({ browser }) => {
+    const sb = supabaseFalso(), nome = 'Espelho.pdf', K = 'ce_anot:' + nome;
+    const a = await outroAparelho(browser, sb), b = await outroAparelho(browser, sb);
+    for (const p of [a, b]) { await p.goto('/'); await enviar(p, nome); await expect(p.locator('.sheet .pg canvas').first()).toBeVisible(); await p.locator('#anotBtn').click(); }
+    const riscar = async (p, fy) => {
+      const r = await p.locator('.pg').first().boundingBox();
+      await p.mouse.move(r.x + 100, r.y + r.height * fy); await p.mouse.down(); await p.mouse.move(r.x + 220, r.y + r.height * fy, { steps: 4 }); await p.mouse.up();
+    };
+    const sinc = p => p.evaluate(() => document.getElementById('contaSync').click());
+    const naNuvem = () => JSON.parse(sb.dados.get(K)?.valor || '{"v":[]}').v.length;
+    await riscar(a, 0.1);
+    await expect.poll(naNuvem, { timeout: 10_000 }).toBe(1);
+    await sinc(b);
+    await expect(b.locator('.anots .an-c')).toHaveCount(1); /* sem reabrir a cifra */
+    /* os dois mexem sem um saber do outro: b apaga o traço que veio de a, a faz outro, b faz um terceiro */
+    await a.context().setOffline(true);
+    await riscar(a, 0.2);
+    await b.locator('#anLimpa').click(); await riscar(b, 0.3);
+    await expect.poll(() => sb.dados.get(K).valor, { timeout: 10_000 }).toContain('"x":["');
+    await expect.poll(naNuvem).toBe(1);
+    await a.context().setOffline(false);
+    await expect.poll(naNuvem, { timeout: 15_000 }).toBe(2);
+    await expect(a.locator('.anots .an-c')).toHaveCount(2);
+    await sinc(b);
+    await expect(b.locator('.anots .an-c')).toHaveCount(2);
+    await a.context().close(); await b.context().close();
+  });
+
   test('entrar por e-mail manda o link para voltar a este endereço', async ({ page }) => {
     const sb = supabaseFalso();
     await page.route(u => u.href.startsWith(SUPA), sb.rota);

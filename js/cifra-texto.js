@@ -6,6 +6,7 @@ import { avisarErro } from './erros.js';
 import { tomDaPasta, semExt } from './nomes.js';
 import { lembrar, guardar } from './memoria.js';
 import { grauDoAcorde } from './campo.js';
+import { pararAnotar } from './anotacoes.js';
 import { S, curPath, flash, memUi, now, setFollow, rolagemAMao } from './app.js';
 import { findStaves, scoreModel } from './partitura.js';
 import { converter } from './conversor.js';
@@ -209,6 +210,7 @@ function editar(v) {
 }
 export async function abrirTexto() {
   if (!S || P) return;
+  pararAnotar();
   const s = S, el = document.createElement('div');
   el.className = 'cxPainel'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Cifra em texto');
   el.innerHTML = `<div class="cxBar"><button type="button" data-a="fechar" aria-label="Voltar ao PDF" title="Volta para o PDF da cifra">PDF</button><button type="button" data-a="editar" aria-pressed="false" disabled>Editar</button>

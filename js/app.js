@@ -20,6 +20,7 @@ import { iniciarAfinador } from './afinador.js';
 import { iniciarCifraTexto, fecharTexto, textoAberto, seguirTexto, pararTexto } from './cifra-texto.js';
 import { iniciarDicionario, fecharPop } from './dicionario.js';
 import { iniciarCampo } from './campo-harmonico.js';
+import { iniciarAnotacoes, desenharAnotacoes, pararAnotar, anotando } from './anotacoes.js';
 import { acharAcordesDaPagina, girarAcordes } from './acordes-na-pagina.js';
 import { iniciarNuvem, logado, arquivosMudaram } from './nuvem.js';
 
@@ -515,7 +516,7 @@ function fecharCifra() {
 }
 /* solta o PDF aberto (S) e esconde as barras dele, sem mexer na música nem na tela */
 function soltarPdf() {
-  fecharTexto();
+  fecharTexto(); pararAnotar();
   zSet(false); setMarking(false); setEditing(false); loopReset();
   S = null; docP = null; cifraArq = null; musKey = '';
   if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
@@ -1026,7 +1027,7 @@ export let marking = false;
 const PT = 96 / 72, STEPS = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400];
 async function showDoc(doc, name, tok) {
   const v = $('view');
-  fecharTexto();
+  fecharTexto(); pararAnotar();
   v.innerHTML = '';
   const el = document.createElement('div'); el.className = 'sheet'; el.tabIndex = 0;
   el.setAttribute('aria-label', 'Cifra: ' + name);
@@ -1096,7 +1097,7 @@ async function renderPages() {
   if (!S) return;
   const my = ++S.rendering, s = S, dpr = Math.min(3, devicePixelRatio || 1);
   const sc = sizePages();
-  girarAcordes(s, rot);
+  girarAcordes(s, rot); desenharAnotacoes(s, rot);
   drawMarks();
   for (const p of s.pages) {
     const vp = p.page.getViewport({ scale: sc * dpr, rotation: rot });
@@ -1308,7 +1309,7 @@ export function drawMarks() {
 }
 export function setMarking(v) {
   /* a marca é feita no tempo da música, e com o metrônomo ela está parada */
-  if (v) sairDoMetronomo();
+  if (v) { sairDoMetronomo(); pararAnotar(); }
   marking = v;
   /* na partitura, Marcar e Roteiro não ficam ligados juntos; na cifra com letra, Marcar é uma função do Roteiro */
   if (v && editing) { if (comLetra()) { cancelarRepeticao(); closePop(); } else setEditing(false); }
@@ -1321,8 +1322,9 @@ export function setMarking(v) {
 }
 export let editing = false, popId = null;
 export const setPopId = v => { popId = v; };
-function setEditing(v) {
+export function setEditing(v) {
   if (v && rot) { flash('Desgire a página para ver o roteiro.'); return; }
+  if (v) pararAnotar();
   editing = v;
   S?.el.classList.toggle('roteirizando', v);
   if (v) fecharPop();
@@ -1408,6 +1410,7 @@ $('ritmoBtn').onclick = () => { if ($('ritmoBtn').classList.contains('marca')) s
 document.addEventListener('click', e => { if (!e.target.closest('#ritmo')) ritmoOpen(false); });
 iniciarRoteiroLetra();
 iniciarCifraTexto();
+iniciarAnotacoes();
 $('marksClr').onclick = () => { if (S) { S.marks = []; saveMarks(); } };
 $('scrollOn').setAttribute('aria-pressed', scrollOn);
 $('scrollOn').onclick = () => { scrollOn = !scrollOn; store.set('ce_scroll', scrollOn ? '1' : '0'); $('scrollOn').setAttribute('aria-pressed', scrollOn); holdUntil = 0; follow = now() + 1500; infoUi(); };
@@ -1488,6 +1491,7 @@ function zSet(on, byUser) {
   /* os botões da barra vão para o menu flutuante enquanto o modo está ligado: os da cifra (PDF) ou os da tab */
   if (on) { zHome = (T ? [$('tabMid'), $('tabCtl')] : [$('toggles')]).map(el => [el, el.parentNode, el.nextSibling]); for (const [el] of zHome) $('zTg').append(el); }
   else if (zHome) { for (const [el, pai, prox] of zHome) pai.insertBefore(el, prox); zHome = null; }
+  $('zAnot').hidden = !!T; /* anotar é só no PDF */
   document.documentElement.classList.toggle('estudo', on);
   $('zbar').hidden = !on;
   $('tabZ').setAttribute('aria-pressed', on);
@@ -1542,7 +1546,7 @@ setInterval(async () => {
     pedindoTela = false;
   } else if (!quer && telaAcesa) { const l = telaAcesa; telaAcesa = null; l.release().catch(() => {}); }
 }, 1000);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (popId) { closePop(); drawMarks(); } else if (escolhendo()) cancelarRepeticao(); else if (marking) setMarking(false); else if (editing) setEditing(false); else if (zOn && !keyTyping(e.target)) zSet(false, true); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (popId) { closePop(); drawMarks(); } else if (anotando()) pararAnotar(); else if (escolhendo()) cancelarRepeticao(); else if (marking) setMarking(false); else if (editing) setEditing(false); else if (zOn && !keyTyping(e.target)) zSet(false, true); } });
 
 /* holdUntil: até quando a rolagem automática espera porque o usuário rolou a cifra à mão.
    follow: até quando a rolagem continua seguindo mesmo com a música parada (depois de um salto, de uma marca…).
@@ -1600,7 +1604,7 @@ function irComMetronomo(e) {
 function bindSheet(el) {
   rolagemAMao(el);
   el.addEventListener('click', e => {
-    if (e.target.closest('.pop')) return;
+    if (anotando() || e.target.closest('.pop')) return;
     const mk = e.target.closest('.mk');
     if (mk) { S.marks.splice(+mk.dataset.i, 1); saveMarks(); return; }
     const mn = e.target.closest('.mnum');
@@ -1682,7 +1686,7 @@ $('memConfirm').addEventListener('close', async () => {
   const d = $('memConfirm');
   if (d.returnValue !== 'ok' || !S || S.name !== d.dataset.name) return;
   const name = S.name;
-  fecharTexto(); /* antes de esquecer: ao fechar, o painel guarda o que estava sendo escrito */
+  fecharTexto(); pararAnotar(); /* antes de esquecer: ao fechar, eles guardam o que estava sendo escrito */
   esquecer(name); loopReset(); musKey = '';
   const doc = await docP, tok = ++openTok;
   await showDoc(doc, name, tok);
@@ -1800,8 +1804,8 @@ function frame() {
   lastPos = pos;
   const tx = texto && seguirTexto(onde, dur ? pos / dur : 0, scrollOn);
   if (texto && !tx) return;
-  /* editando o Roteiro a cifra fica parada; com o Marcar ligado ela acompanha a música */
-  if (!scrollOn || (editing && !marking) || t < holdUntil || (!playing && t > follow)) return;
+  /* editando o Roteiro ou anotando a cifra fica parada (não dá para escrever em cima dela andando); com o Marcar ligado ela acompanha a música */
+  if (!scrollOn || (editing && !marking) || anotando() || t < holdUntil || (!playing && t > follow)) return;
   const el = tx ? tx.el : S.el, target = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, (tx ? tx.y : S.box.offsetTop + y) - el.clientHeight * 0.3));
   const d = target - el.scrollTop;
   if (Math.abs(d) < 0.5) return;
