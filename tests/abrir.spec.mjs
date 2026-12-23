@@ -10,7 +10,7 @@ test('primeiro acesso: boas-vindas abre a cifra de exemplo com o áudio', async 
   await expect(wl).toBeVisible();
   await page.locator('#wDemo').click();
   await expect(wl).toBeHidden();
-  await expect(page.locator('#pdfName')).toHaveText('Chorinho de Boas-Vindas.pdf');
+  await expect(page.locator('#pdfName')).toHaveText('Chorinho de Boas-Vindas');
   await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
   await expect(page.locator('#tabFile')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#fTitle')).toHaveText('Chorinho de Boas-Vindas');
@@ -42,8 +42,7 @@ test.describe('quem já usa o app', () => {
     await page.goto('/');
     await expect(page.locator('#welcome')).toBeHidden();
     await page.locator('#pdfInput').setInputFiles(await arq('Carinhoso - Pixinguinha.pdf', PDF, 'application/pdf'));
-    await expect(page.locator('#pdfName')).toHaveText('Carinhoso - Pixinguinha.pdf');
-    await expect(page.locator('#pdfTitle')).toHaveText('Carinhoso - Pixinguinha');
+    await expect(page.locator('#pdfName')).toHaveText('Carinhoso - Pixinguinha');
     await expect(page.locator('#pdfbar')).toBeVisible();
     await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
     await expect(page.locator('#pgN')).toHaveText(/^\d+$/);
@@ -64,7 +63,7 @@ test.describe('quem já usa o app', () => {
     await page.locator('#pickBtn').click();
     await expect(page.locator('#pickMenu')).toBeVisible();
     await page.locator('#pickDemo').click();
-    await expect(page.locator('#pdfName')).toHaveText('Chorinho de Boas-Vindas.pdf');
+    await expect(page.locator('#pdfName')).toHaveText('Chorinho de Boas-Vindas');
   });
 
   test('pasta de cifras: lista, busca sem acento e abre a cifra com o áudio do mesmo nome', async ({ page }) => {
@@ -99,7 +98,7 @@ test.describe('quem já usa o app', () => {
 
     /* abrir a cifra traz o MP3 do mesmo nome para a aba Áudio */
     await tree.filter({ hasText: 'Chorinho' }).click();
-    await expect(page.locator('#pdfName')).toHaveText('Chorinho de Boas-Vindas.pdf');
+    await expect(page.locator('#pdfName')).toHaveText('Chorinho de Boas-Vindas');
     await expect(page.locator('#fTitle')).toHaveText('Chorinho de Boas-Vindas');
   });
 });

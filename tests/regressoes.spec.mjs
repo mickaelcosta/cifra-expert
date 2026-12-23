@@ -20,7 +20,7 @@ test.describe('sem Premium', () => {
     await musicas(page, 'Musica Um.mp3');
     await page.locator('#aList button').click();
     await page.locator('#upInput').setInputFiles({ name: 'scan.pdf', mimeType: 'application/pdf', buffer: pdf });
-    await expect(page.locator('#pdfName')).toHaveText('Musica Um.pdf');
+    await expect(page.locator('#pdfName')).toHaveText('Musica Um');
     await expect(page.locator('.pg canvas').first()).toBeVisible();
   });
 
@@ -99,7 +99,7 @@ test.describe('sem Premium', () => {
     await abrir(page, 'A.pdf');
     await expect(page.locator('#zoomPct')).toHaveValue('200%');
     await abrir(page, 'C.pdf');
-    await expect(page.locator('#pdfTitle')).toHaveText('C');
+    await expect(page.locator('#pdfName')).toHaveText('C');
     await expect(page.locator('#zoomPct')).not.toHaveValue('200%');
   });
 
@@ -130,7 +130,7 @@ test.describe('sem Premium', () => {
     await audio.tocar(page);
     await page.waitForTimeout(3000);
     await expect(page.locator('#fTitle')).toHaveText('Espelho');
-    await expect(page.locator('#pdfName')).toHaveText('Espelho.pdf');
+    await expect(page.locator('#pdfName')).toHaveText('Espelho');
   });
 
   test('Roteiro da letra com todas as linhas ignoradas não quebra a rolagem', async ({ page }) => {
@@ -174,7 +174,7 @@ test.describe('sem Premium', () => {
       document.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
     }, pdf.toString('base64'));
     await expect(page.locator('#dirName')).toHaveText('Cifras · 3 cifras');
-    await expect(page.locator('#pdfName')).toHaveText('Um.pdf');
+    await expect(page.locator('#pdfName')).toHaveText('Um');
     await expect(page.locator('#tree button.f.on')).toHaveText('Um');
   });
 

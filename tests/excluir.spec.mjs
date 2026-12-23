@@ -6,7 +6,7 @@ test.use({ storage: VOLTOU });
 
 async function enviar(page, nome) {
   await page.locator('#pdfInput').setInputFiles({ name: nome, mimeType: 'application/pdf', buffer: await readFile(PDF) });
-  await expect(page.locator('#pdfName')).toHaveText(nome);
+  await expect(page.locator('#pdfName')).toHaveText(nome.replace(/\.pdf$/, ''));
 }
 
 test('cifra enviada pelo app: Cancelar não apaga; Excluir apaga de vez, com a memória dela', async ({ page }) => {
@@ -40,7 +40,7 @@ test('cifra enviada pelo app: Cancelar não apaga; Excluir apaga de vez, com a m
   await expect(page.locator('#tree button.f')).toHaveText(['Espelho - João Nogueira']);
 });
 
-test('excluir a cifra aberta fecha ela e volta para "Solte aqui o PDF da cifra"', async ({ page }) => {
+test('excluir a cifra aberta fecha ela e volta para a tela inicial', async ({ page }) => {
   await page.goto('/');
   await enviar(page, 'Carinhoso - Pixinguinha.pdf');
   await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
@@ -48,12 +48,12 @@ test('excluir a cifra aberta fecha ela e volta para "Solte aqui o PDF da cifra"'
   await page.locator('#tree button.f', { hasText: 'Carinhoso' }).click({ button: 'right' });
   await page.locator('#delOk').click();
   await expect(page.locator('.sheet')).toHaveCount(0);
-  await expect(page.locator('#drop')).toContainText('Solte aqui o PDF da cifra');
+  await expect(page.locator('#drop')).toContainText('Abra sua primeira cifra');
   await expect(page.locator('#pdfName')).toHaveText('Nenhuma cifra aberta');
   await expect(page.locator('#pdfbar')).toBeHidden();
   /* a tela inicial continua funcionando: a cifra de exemplo abre */
   await page.locator('#dropDemo').click();
-  await expect(page.locator('#pdfName')).toHaveText('Chorinho de Boas-Vindas.pdf');
+  await expect(page.locator('#pdfName')).toHaveText('Chorinho de Boas-Vindas');
   await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
 });
 
@@ -73,7 +73,7 @@ test('excluir a cifra aberta enquanto a música toca para a música', async ({ p
   await page.getByRole('button', { name: 'Sair do modo estudo' }).click();
   await page.locator('#tree button.f', { hasText: 'Chorinho' }).click({ button: 'right' });
   await page.locator('#delOk').click();
-  await expect(page.locator('#drop')).toContainText('Solte aqui o PDF da cifra');
+  await expect(page.locator('#drop')).toContainText('Abra sua primeira cifra');
   await expect.poll(() => page.evaluate(() => document.getElementById('audio').paused)).toBe(true);
 });
 
@@ -84,7 +84,7 @@ test('excluir outra cifra deixa a aberta na tela', async ({ page }) => {
   await page.locator('#tree button.f', { hasText: 'Espelho' }).click({ button: 'right' });
   await page.locator('#delOk').click();
   await expect(page.locator('#tree button.f')).toHaveText(['Carinhoso - Pixinguinha']);
-  await expect(page.locator('#pdfName')).toHaveText('Carinhoso - Pixinguinha.pdf');
+  await expect(page.locator('#pdfName')).toHaveText('Carinhoso - Pixinguinha');
   await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
 });
 

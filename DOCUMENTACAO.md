@@ -197,7 +197,7 @@ cur().meta()     // { title, artist } da música
   subirem de novo para a nuvem); nunca apaga as que saíram da pasta. Os MP3 dela também ficam no store `up`, só para o
   pareamento pelo nome, e não vão para a nuvem. Se não couber no navegador, a pasta fica aberta só até recarregar, com aviso.
   `juntarEnviadas()` monta a parte das enviadas em `treeItems` a partir de `upItems`.
-- **PDF ou tab avulsa** (solta em "Solte aqui o PDF da cifra", aberta por "Abrir arquivo" ou enviada pelo convite da
+- **PDF ou tab avulsa** (solta na tela, aberta por "Abrir arquivo" ou enviada pelo convite da
   playlist) passa por `guardarNaArvore(file)`: entra em "Enviadas pelo app", fica guardado no store `up` e
   continua na árvore depois de recarregar ou fechar o app, junto de qualquer pasta aberta. Um PDF com o
   mesmo nome substitui o anterior (não duplica). A pasta da cifra aberta (`curPath`) já aparece aberta.
@@ -326,6 +326,21 @@ Projeto Supabase do app: `APP_SUPA_URL`/`APP_SUPA_KEY` no `nuvem.js` ("Cifra Exp
 
 Avisos sem cifra aberta: `flash()` mostra no `#aviso` (mesmo canto do `#status`, que só existe com uma cifra aberta).
 
+### Cabeçalho, tela inicial e ajuda
+
+- **Título**: `nomeTopo()` mostra em `#pdfName` o nome da cifra sem a extensão (o nome do arquivo fica no `title`).
+  A chave da memória por cifra continua sendo o nome do arquivo, com a extensão.
+- **Botão do andamento** (`#ritmoBtn`): mostra o BPM em uso e abre `#ritmoPop`, com Marcar, BPM, compasso e Toque.
+  Com o Marcar ligado ele vira "Marcando" e um toque desliga. No modo estudo os mesmos controles ficam soltos no menu.
+- **No celular** cada barra ocupa uma linha: o "+" abre arquivos e o ⋮ (`#maisBtn`) guarda o que não cabe na barra do PDF
+  (ajustar, girar, baixar, imprimir, memória). No computador o `#maisPop` é a própria barra (`display:contents`).
+- **Tela inicial** (`#drop`): botões para arquivo, pasta, Google Drive e exemplo, ouvidos em `#view` porque a tela é
+  refeita ao fechar uma cifra (`telaInicial()`). Soltar arquivos continua valendo.
+- **Ajuda do canto** (`infoUi()`): uma linha (`#syncCurto`); "Como ajustar" abre o texto inteiro (`#syncInfo`). As
+  instruções de Marcar e do Roteiro, e os avisos de `flash()`, aparecem sempre inteiros.
+- **Ajuste do compasso e da linha** (`.pop`): no celular sobe do pé da tela, na largura toda, e `aVistaDaJanela()` rola
+  a cifra até o compasso escolhido aparecer acima dela.
+
 ### Roteiro da cifra com letra
 
 Vale para PDF com letra e sem compassos (`comLetra()` em `app.js`). O botão **Roteiro** numera as linhas e abre a barra
@@ -350,12 +365,14 @@ Com todas as linhas ignoradas não há ordem para seguir: `lineOn()` devolve `nu
 `zSet(true)` põe a classe `estudo` no `<html>`: esconde cabeçalho, barra do PDF e árvore e mostra o menu
 flutuante `#zbar` (para onde os botões `#toggles` são movidos enquanto o modo está ligado). Entra sozinho
 quando a música começa a tocar; sair à mão (botão ou Esc) impede a entrada automática nessa cifra (`zSkip`).
+Com mouse, 3 s sem mexer nele (`.idle`) recolhem o menu a tocar, funções e Sair; passar o mouse por cima abre de novo.
+No toque ele só se recolhe pelo botão de funções (`#zMore`).
 
 No celular, com o YouTube tocando, `yPrender()` (youtube.js) põe a classe `ytPreso` no `<html>`: o vídeo fica preso no
 topo (deitado, no canto direito) e a cifra encolhe para não ficar por baixo dele. No modo estudo ele continua preso na pausa.
 Parado e fora do modo estudo, o vídeo do celular e do tablet em pé rola junto com a página, para não cobrir a busca.
 As barras `.pdfbar` quebram em mais de uma linha quando não cabem; `celular.spec.mjs` confere que nenhum botão fica fora da tela.
-No celular a ajuda (`#syncInfo`) mostra só 2 ou 3 linhas, para não cobrir as barras; em pé, o resto rola com o dedo.
+No celular a ajuda aberta (`#syncInfo`) tem altura máxima e rola com o dedo, para não cobrir as barras.
 
 ### App instalável (PWA)
 

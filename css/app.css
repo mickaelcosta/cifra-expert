@@ -23,8 +23,11 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .score{display:flex;flex-direction:column;border-right:1px solid var(--line)}
 .bar{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:var(--paper)}
 .bar h1{font-size:22px;font-weight:800;margin:0;letter-spacing:-.01em;margin-right:auto}
-.bar .name{color:var(--mute);font-size:14px;max-width:40ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .name{font-size:17px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* sem cifra aberta o texto fica só para o leitor de tela: a tela inicial já diz o que fazer */
+.bar .name.nada{opacity:0}
 .pick{background:var(--ink);color:var(--bg)}
+.pick svg{display:none;width:24px;height:24px;fill:currentColor}
 .body{flex:1;display:flex;min-height:0}
 .view{flex:1;position:relative}
 .menuBtn{width:44px;height:44px;padding:0;background:transparent;color:var(--ink);border:1px solid var(--line);display:grid;place-content:center}
@@ -81,7 +84,17 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .menu div button:hover{background:var(--bg)}
 .view iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 .drop{position:absolute;inset:16px;border:2px dashed var(--line);border-radius:16px;display:grid;place-content:center;text-align:center;gap:10px;color:var(--mute);padding:24px}
-.drop b{font-size:28px;color:var(--ink);font-weight:800;line-height:1.1}
+/* tela inicial: os três jeitos de abrir uma cifra, em botões */
+.drop:not(.need){grid-template-columns:min(360px,100%);place-content:safe center;overflow:auto}
+.drop:not(.need) button{min-height:50px;background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+.drop:not(.need) .p{margin-top:6px;background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.drop:not(.need) .demoBtn{background:transparent;border-color:transparent;text-decoration:underline}
+.drop small{font-size:13px}
+/* telas baixas: sem isto o último botão ficava fora do quadro */
+@media(max-height:700px){.drop:not(.need){inset:8px;padding:12px;gap:8px}.drop:not(.need) button{min-height:44px;margin:0}}
+/* tela de toque não tem de onde arrastar */
+@media(hover:none){.drop small{display:none}}
+.drop b{font-size:26px;color:var(--ink);font-weight:800;line-height:1.1}
 .drop.need{border-color:var(--acl);pointer-events:auto}
 .drop .song{font-size:18px;color:var(--ink);font-weight:700}
 .drop .upBtn{justify-self:center;margin-top:6px;padding:12px 22px;border-radius:999px;border:0;background:var(--acc);color:#000;font-weight:800;font-size:16px;cursor:pointer}
@@ -225,8 +238,21 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .tg .bpm .u{font-size:12px;color:var(--mute);padding:0 6px 0 2px}
 .tg select{height:36px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink);padding:0 8px;font:inherit;font-size:14px}
 .tg #tapBtn{min-width:76px;justify-content:center}
-.bar h1{margin-right:0!important}
-.bar .name{flex:1 1 60px;max-width:none!important;text-align:right}
+/* andamento: um botão com o BPM abre Marcar, BPM, compasso e Toque; no modo estudo eles ficam soltos no menu */
+.ritmo{position:relative}
+.ritmo[hidden],.rpop[hidden]{display:none}
+.rpop{position:absolute;left:0;top:calc(100% + 6px);z-index:8;display:flex;flex-wrap:wrap;gap:8px;width:max-content;max-width:min(420px,calc(100vw - 24px));background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 8px 24px #0003}
+.rpop .tempo{flex-wrap:wrap}
+.tg #ritmoBtn::before{content:none}
+.tg #ritmoBtn::after{content:"";border:4px solid transparent;border-top-color:currentColor;border-bottom:0;opacity:.6}
+.tg #ritmoBtn.marca{background:var(--acc);border-color:var(--acc);color:#000}
+.tg #ritmoBtn.marca::after{content:"×";border:0;opacity:1;font-size:18px;line-height:1}
+.tg .bpm .u{white-space:nowrap}
+.zbar .ritmo,.zbar .rpop{display:contents}
+.zbar #ritmoBtn{display:none}
+.bar h1{font-size:18px;margin-right:0}
+.bar .name{flex:1 1 60px;border-left:1px solid var(--line);padding-left:12px}
+.bar .name.nada{border-color:transparent}
 .tg button{min-height:36px;padding:0 14px;font-size:14px;background:transparent;color:var(--ink);border:1px solid var(--line);display:flex;align-items:center;gap:8px}
 .tg button::before{content:"";width:26px;height:14px;border-radius:7px;background:var(--line);box-shadow:inset 0 0 0 2px var(--line);transition:background .15s;flex:none;background-image:radial-gradient(circle at 7px 7px,#fff 5px,transparent 5.5px)}
 .tg button[aria-pressed=true]{border-color:var(--acl)}
@@ -243,6 +269,9 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .pdfbar input{min-height:28px;height:28px;border:0;border-radius:4px;background:#191b1c;color:#fff;text-align:center;font-size:14px;padding:0 4px}
 #pgIn{width:38px}
 #zoomPct{width:58px}
+/* .mais: em tela larga os botões ficam soltos na barra; no celular entram no menu ⋮ (regras no fim do bloco do celular) */
+.pdfbar .mais,.pdfbar .mpop{display:contents}
+.pdfbar #maisBtn,.mpop .ib span{display:none}
 .pdfbar .of{padding:0 4px 0 2px;white-space:nowrap}
 .pdfbar .sep{width:1px;height:20px;background:#ffffff40;margin:0 6px}
 /* barra da tab (Guitar Pro/MusicXML, js/tab.js): usa o estilo da barra do PDF */
@@ -261,12 +290,12 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .tabbar .tctl [hidden],.pdfbar .parBtn[hidden]{display:none}
 .tabbar .tmsg{flex-basis:100%;color:#d6d6d6;font-size:13px;padding:0 6px 2px}
 .tabbar .tmsg[hidden]{display:none}
-/* no menu do modo estudo os controles da tab usam as cores do menu (translúcido, claro ou escuro) */
+/* no menu do modo estudo os controles da tab usam as cores do menu (claro ou escuro) */
 .zbar .tctl,.zbar #tabMid{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .zbar #tabMid .ib{width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;background:transparent;color:inherit;display:grid;place-content:center}
 .zbar #tabMid svg,.zbar #tabMid .icon{width:20px;height:20px;fill:currentColor}
 .zbar #tabMid .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
-.zbar select{height:30px;border:0;border-radius:4px;background:#191b1c;color:#fff;font-size:14px;padding:0 6px}
+.zbar select{height:36px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font-size:14px;padding:0 8px}
 .zbar .tctl button{min-height:30px;padding:0 12px;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line)}
 .zbar .tctl button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#000}
 .zbar .tctl [hidden]{display:none}
@@ -314,6 +343,11 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .status button{min-height:30px;padding:0 10px;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line);flex:none}
 .status #marksClr[hidden]{display:none}
 .status:has(#syncInfo:empty){display:none}
+/* ajuda resumida: uma linha e "Como ajustar", que abre o texto inteiro */
+.status.curta{border-radius:999px;padding:4px 6px 4px 14px}
+.status.curta #syncInfo,.status #syncMais[hidden],#syncCurto:empty{display:none}
+#syncCurto{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.status #syncMais{border:0;padding:0 4px;text-decoration:underline}
 .status #statusX{width:30px;padding:0;font-size:18px;line-height:1;border-color:transparent;color:var(--mute)}
 .status #statusX:hover{border-color:var(--line);color:var(--ink)}
 .helpBtn{position:absolute;left:12px;bottom:12px;z-index:4;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;font-size:16px;font-weight:700;background:color-mix(in srgb,var(--paper) 90%,transparent);color:var(--ink);border:1px solid var(--line);box-shadow:0 2px 8px #0003;opacity:.75}
@@ -418,19 +452,63 @@ body.dragging iframe{pointer-events:none}
 }
 /* celular em pé: os botões das barras correm em duas linhas (o nome da cifra já está no cabeçalho) */
 @media(max-width:520px){
-  .pdfbar .mid{display:contents}
-  .pdfbar:not(.tabbar) .fn,.pdfbar .sep{display:none}
-  .pdfbar{justify-content:space-between}
-  .tabbar{justify-content:flex-start}
-  /* a ajuda comprida cobria a barra num celular pequeno: mostra 3 linhas e o resto rola com o dedo */
-  #syncInfo{max-height:3.9em;overflow-y:auto}
+  .tabbar .mid{display:contents}
+  .tabbar .sep{display:none}
+  /* instruções compridas (Marcar, Roteiro) não cobrem a barra num celular pequeno: o resto rola com o dedo */
+  #syncInfo{max-height:10.4em;overflow-y:auto}
 }
-/* celular deitado: as barras tomam quase toda a altura, então a coluna da cifra rola inteira e a ajuda ocupa no máximo 2 linhas */
+/* celular em pé ou deitado: cabeçalho, botões e barra do PDF ocupam uma linha cada; o resto fica no menu ⋮ */
+@media(max-width:520px),(max-height:500px){
+  .bar{padding:8px 12px;gap:8px;position:relative}
+  /* a janelinha do andamento usa a largura da tela, e não a posição do botão: senão saía pela direita */
+  .bar .ritmo{position:static}
+  .bar .rpop{left:12px;right:12px;width:auto;max-width:none;top:calc(100% - 4px)}
+  .bar:has(.name:not(.nada)) h1{display:none}
+  .bar .name{border:0;padding:0}
+  .bar .name.nada{flex-basis:0}
+  .bar .menuBtn,.bar .afBtn{width:40px;height:40px;min-height:40px;padding:0;justify-content:center;border-color:transparent}
+  .bar .afBtn span{display:none}
+  .bar .afBtn.conta.erro{border-color:#c0392b}
+  .pick{width:40px;padding:0;display:grid;place-content:center}
+  .pick span{display:none}.pick svg{display:block}
+  .bar>.tg{flex-wrap:nowrap}
+  .bar>.tg>button,.bar #ritmoBtn{padding:0 11px;white-space:nowrap}
+  .bar .tg #zHead{width:38px;padding:0;justify-content:center;flex:none}
+  .bar #zHead span{display:none}
+  .pdfbar:not(.tabbar){flex-wrap:nowrap;min-height:44px;padding:3px 10px}
+  .pdfbar:not(.tabbar) .fn,.pdfbar:not(.tabbar) .sep{display:none}
+  .pdfbar:not(.tabbar) .mid{flex:1;justify-content:center}
+  .pdfbar .mais{display:block;position:relative;flex:none}
+  .pdfbar #maisBtn{display:grid}
+  .pdfbar .mpop{position:absolute;right:0;top:calc(100% + 6px);z-index:8;display:grid;width:min(280px,86vw);padding:6px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px #0003}
+  .pdfbar .mpop[hidden]{display:none}
+  .mpop .ib,.pdfbar .mpop .parBtn{width:100%;height:44px;min-height:44px;padding:0 10px;border:0;border-radius:8px;display:flex;align-items:center;justify-content:flex-start;gap:12px;font-size:15px;font-weight:400}
+  .mpop .ib span{display:inline}
+  .pdfbar .mpop [hidden]{display:none}
+  /* o que o app lembra abre dentro do próprio menu */
+  .mpop .memWrap #memPop{position:static;width:auto;border:0;border-radius:0;box-shadow:none}
+  .mpop #memBtn.has::after{position:static;margin-left:auto}
+  /* ajuste do compasso ou da linha: sobe da borda de baixo da tela; preso ao compasso, passava do fim dela */
+  .pop{position:fixed;left:0!important;right:0;top:auto!important;bottom:0;width:auto!important;z-index:40;max-height:85vh;max-height:85svh;overflow:auto;grid-template-columns:1fr 1fr;gap:2px 12px;padding:14px 16px calc(16px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;box-shadow:0 -10px 40px #0006}
+  .pop>b,.pop>small,.pop .acts{grid-column:1/-1}
+  .pop>b{font-size:18px}
+  .pop label{min-height:40px;line-height:1.2}
+  .pop input[type=checkbox]{width:20px;height:20px;flex:none}
+  .pop label.in small{display:none}
+  .pop .acts{display:grid;grid-template-columns:1fr 1fr}
+  .pop .acts button{min-height:42px}
+  .pop .acts [data-a=close]{background:var(--ink);color:var(--bg)}
+}
+@media(min-height:501px){.pop .acts button:last-child:nth-child(odd){grid-column:1/-1}}
+@media(max-height:500px){.pop,.pop .acts{grid-template-columns:repeat(4,1fr)}}
+/* celular estreito (360 px): as quatro peças da linha de botões ainda cabem */
+@media(max-width:380px){.bar .tg{gap:5px}.bar>.tg>button,.bar #ritmoBtn{padding:0 7px;font-size:13px;gap:5px}}
+/* celular deitado: as barras tomam quase toda a altura, então a coluna da cifra rola inteira e a ajuda aberta rola em vez de crescer */
 @media(max-height:500px){
   html:not(.estudo) .score{overflow-y:auto}
   html:not(.estudo) .body{flex:none;height:85vh;height:85svh}
   .status{position:sticky;margin:0 12px;padding:3px 6px 3px 10px;font-size:12px}
-  #syncInfo{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+  #syncInfo{max-height:7.8em;overflow-y:auto}
 }
 /* boas-vindas (primeiro acesso) */
 .wl{width:min(620px,96vw)}
@@ -453,17 +531,17 @@ body.dragging iframe{pointer-events:none}
 .wl .src3 li.on{color:var(--ink)}
 .wl .src3 li.on b{color:inherit}
 .wl .src3 b{display:inline;margin:0;color:var(--ink)}
-.drop .demoBtn{justify-self:center;background:transparent;color:var(--ink);border:1px solid var(--line);font-size:14px;pointer-events:auto}
 @media(max-width:520px){.wl .in{padding:16px 14px}.wl h2{font-size:21px}.wl .steps>li{grid-template-columns:28px 1fr;padding:10px}.wl .steps>li>i{width:28px;height:28px}}
-/* modo estudo: a cifra ocupa toda a coluna, com um menu flutuante e translúcido */
+/* modo estudo: a cifra ocupa toda a coluna, com um menu flutuante */
 .tg #zHead{margin-left:auto;border-color:var(--acl);color:var(--ink)}
 .tg #zHead::before{content:none}
 .tg #zHead svg{width:18px;height:18px;fill:currentColor}
 .tg #zHead:hover{background:color-mix(in srgb,var(--acl) 14%,transparent)}
 .zbar #zHead{display:none}
-.zbar{position:absolute;bottom:14px;right:14px;z-index:5;max-width:calc(100% - 28px);display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;padding:6px;border-radius:18px;background:color-mix(in srgb,var(--paper) 72%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid color-mix(in srgb,var(--line) 80%,transparent);box-shadow:0 6px 24px #0003;transition:opacity .25s}
+.zbar{position:absolute;bottom:14px;right:14px;z-index:5;max-width:calc(100% - 28px);display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;padding:6px;border-radius:18px;background:var(--paper);border:1px solid var(--line);box-shadow:0 6px 24px #0003}
 .zbar[hidden]{display:none}
-@media(hover:hover){.zbar.idle:not(:hover):not(:focus-within){opacity:.35}}
+/* com o mouse longe, recolhe em tocar, funções e sair, sem cobrir a música; passar o mouse abre de novo */
+@media(hover:hover){.zbar.idle:not(:hover):not(:focus-within) :is(#zTg,.zz){display:none}}
 .zbar .zt{display:contents}
 .zbar .tg{flex-basis:auto;order:0;justify-content:flex-end}
 .zbar .zi{width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;background:transparent;color:var(--ink);border:1px solid var(--line);display:grid;place-content:center;flex:none}
@@ -475,6 +553,17 @@ body.dragging iframe{pointer-events:none}
 .zbar #zMore[aria-expanded=true]{background:var(--line)}
 .zbar .zx{min-height:38px;padding:0 14px 0 10px;font-size:14px;display:flex;align-items:center;gap:6px;background:var(--ink);color:var(--bg)}
 .zbar .zx svg{width:18px;height:18px;fill:currentColor}
+/* celular: o menu aberto ocupa a largura toda, com os botões alinhados em três colunas */
+@media(max-width:520px),(max-height:500px){
+  .zbar:not(.min,[hidden]){left:12px;right:12px;bottom:12px;max-width:none;display:grid;grid-template-columns:auto auto 1fr auto;gap:10px 6px;padding:12px}
+  .zbar:not(.min,[hidden]) .zt{display:grid;gap:8px;grid-column:1/-1;order:-1}
+  .zbar:not(.min,[hidden]) .tg{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
+  .zbar:not(.min,[hidden]) .tg>button,.zbar:not(.min,[hidden]) #markBtn{justify-content:center;padding:0 6px;gap:6px}
+  .zbar:not(.min,[hidden]) .tempo{grid-column:1/-1;order:1;display:grid;grid-template-columns:minmax(0,1fr) 104px 80px}
+  .zbar .bpm{justify-content:space-between}
+  .zbar .bpm input{width:36px}
+  .zbar:not(.min,[hidden]) #zExit{justify-self:end}
+}
 html.estudo .score>.bar,html.estudo .pdfbar,html.estudo .side,html.estudo .thumbs,html.estudo #splitSide{display:none}
 html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 @media(max-width:820px){html.estudo .score{height:100vh;height:100svh}}

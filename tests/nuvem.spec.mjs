@@ -47,7 +47,7 @@ function supabaseFalso() {
 
 async function enviar(page, nome) {
   await page.locator('#pdfInput').setInputFiles({ name: nome, mimeType: 'application/pdf', buffer: await readFile(PDF) });
-  await expect(page.locator('#pdfName')).toHaveText(nome);
+  await expect(page.locator('#pdfName')).toHaveText(nome.replace(/\.pdf$/, ''));
 }
 /* outro aparelho: outro contexto do navegador (localStorage e IndexedDB próprios), já com a conta conectada */
 async function outroAparelho(browser, sb, extra = {}) {
@@ -206,7 +206,7 @@ test.describe('com a nuvem', () => {
     await b.locator('#sideBtn').click();
     await b.locator('#tree summary', { hasText: /^G$/ }).click();
     await cifras(b).filter({ hasText: 'Espelho' }).click();
-    await expect(b.locator('#pdfName')).toHaveText('Espelho.pdf');
+    await expect(b.locator('#pdfName')).toHaveText('Espelho');
     await expect(b.locator('.sheet .pg canvas').first()).toBeVisible();
 
     await b.locator('#tree button.fx[data-pasta="Cavaquinho"]').click();

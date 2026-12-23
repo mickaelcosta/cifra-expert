@@ -18,7 +18,7 @@ async function soltar(page, nome) {
 test('PDF solto na tela aparece na árvore e continua lá depois de recarregar', async ({ page }) => {
   await page.goto('/');
   await soltar(page, 'Carinhoso - Pixinguinha.pdf');
-  await expect(page.locator('#pdfName')).toHaveText('Carinhoso - Pixinguinha.pdf');
+  await expect(page.locator('#pdfName')).toHaveText('Carinhoso - Pixinguinha');
   await expect(page.locator('#side')).toBeVisible();
   const item = page.locator('#tree button.f', { hasText: 'Carinhoso - Pixinguinha' });
   await expect(item).toBeVisible();
@@ -30,7 +30,7 @@ test('PDF solto na tela aparece na árvore e continua lá depois de recarregar',
   await page.locator('#tree summary', { hasText: 'Enviadas pelo app' }).click();
   await expect(page.locator('#tree button.f', { hasText: 'Carinhoso - Pixinguinha' })).toBeVisible();
   await page.locator('#tree button.f', { hasText: 'Carinhoso - Pixinguinha' }).click();
-  await expect(page.locator('#pdfName')).toHaveText('Carinhoso - Pixinguinha.pdf');
+  await expect(page.locator('#pdfName')).toHaveText('Carinhoso - Pixinguinha');
   await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
 });
 

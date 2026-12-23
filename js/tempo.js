@@ -1,7 +1,7 @@
 // Mapa tempo → posição na cifra e andamento (BPM, fórmula de compasso, "Toque").
 import { $, store } from './util.js';
 import { fUrl, audioTempo, netTempo, metaKey } from './audio.js';
-import { S, curTab, now, cur, setFollow, infoUi } from './app.js';
+import { S, curTab, now, cur, setFollow, infoUi, ritmoUi } from './app.js';
 import { scoreModel } from './partitura.js';
 
 /* ---------- Mapa tempo → posição na cifra ---------- */
@@ -75,7 +75,7 @@ export function tempoNow(sc, dur = cur().dur()) {
 export function tempoUi() {
   const sc = S && isScore();
   $('tempo').hidden = !sc;
-  if (!sc) return;
+  if (!sc) { ritmoUi(); return; }
   if (document.activeElement !== $('bpmIn')) $('bpmIn').value = S.bpm || '';
   const tp = tempoNow(sc), a = !S.bpm && tp?.auto;
   $('bpmIn').placeholder = a ? String(tp.bpm) : 'BPM';
@@ -84,6 +84,7 @@ export function tempoUi() {
   const sa = sc.sigAuto || (tp?.sigSrc === 'duração' ? tp.sig : '');
   $('sigIn').options[0].textContent = 'Auto' + (sa ? ' (' + sa + ')' : ' (4/4)');
   $('sigIn').value = S.sig || '';
+  ritmoUi();
 }
 function setBpm(v) {
   if (!S) return;

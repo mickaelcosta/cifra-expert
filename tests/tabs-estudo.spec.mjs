@@ -114,10 +114,10 @@ test('cifra e tab com o mesmo nome: "Ver a tab" e "Ver a cifra" trocam entre as 
   await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
   await page.locator('#pdfPar').click();
   await desenhada(page);
-  await expect(page.locator('#pdfName')).toHaveText('Carinhoso - Pixinguinha.gp');
+  await expect(page.locator('#pdfName')).toHaveText('Carinhoso - Pixinguinha');
   await expect(page.locator('#tree button.f.tab')).toHaveClass(/\bon\b/);
   await page.locator('#tabPar').click();
-  await expect(page.locator('#pdfName')).toHaveText('Carinhoso - Pixinguinha.pdf');
+  await expect(page.locator('#pdfName')).toHaveText('Carinhoso - Pixinguinha');
   await expect(page.locator('#pdfbar')).toBeVisible();
   await expect(page.locator('#tabbar')).toBeHidden();
 });

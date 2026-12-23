@@ -29,27 +29,32 @@
     <div class="bar">
       <button class="menuBtn" id="sideBtn" aria-label="Mostrar/ocultar barra lateral" title="Mostrar/ocultar barra lateral" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" style="width:22px;height:22px"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button>
       <h1>Cifra Expert</h1>
-      <span class="name" id="pdfName">Nenhuma cifra aberta</span>
+      <span class="name nada" id="pdfName">Nenhuma cifra aberta</span>
       <span class="tg" id="toggles" hidden>
-        <button id="scrollOn" aria-pressed="true" title="Liga ou desliga a rolagem no ritmo da música">Rolagem automática</button>
-        <button id="markBtn" aria-pressed="false" title="Com a música tocando, clique na linha ou no compasso que está tocando agora. Use quando a rolagem estiver adiantada ou atrasada.">Marcar</button>
-        <span class="tempo" id="tempo" hidden>
-          <span class="bpm" role="group" aria-label="Andamento">
-            <button type="button" id="bpmDown" aria-label="Diminuir 1 BPM">−</button>
-            <input type="number" id="bpmIn" min="20" max="400" step="1" placeholder="BPM" aria-label="BPM (batidas por minuto)" title="Andamento da música em batidas por minuto. Define a velocidade do quadro azul.">
-            <button type="button" id="bpmUp" aria-label="Aumentar 1 BPM">+</button>
-            <span class="u" id="bpmUnit">BPM</span>
+        <button id="scrollOn" aria-pressed="true" aria-label="Rolagem automática" title="Liga ou desliga a rolagem automática, no ritmo da música">Rolagem</button>
+        <span class="ritmo" id="ritmo">
+          <button type="button" id="ritmoBtn" aria-haspopup="true" aria-expanded="false" aria-controls="ritmoPop" title="Andamento, compasso e Marcar: acertam o ritmo da rolagem">Ajustar</button>
+          <span class="rpop" id="ritmoPop" hidden>
+            <button id="markBtn" aria-pressed="false" title="Com a música tocando, clique na linha ou no compasso que está tocando agora. Use quando a rolagem estiver adiantada ou atrasada.">Marcar</button>
+            <span class="tempo" id="tempo" hidden>
+              <span class="bpm" role="group" aria-label="Andamento">
+                <button type="button" id="bpmDown" aria-label="Diminuir 1 BPM">−</button>
+                <input type="number" id="bpmIn" min="20" max="400" step="1" placeholder="BPM" aria-label="BPM (batidas por minuto)" title="Andamento da música em batidas por minuto. Define a velocidade do quadro azul.">
+                <button type="button" id="bpmUp" aria-label="Aumentar 1 BPM">+</button>
+                <span class="u" id="bpmUnit">BPM</span>
+              </span>
+              <select id="sigIn" aria-label="Fórmula de compasso" title="Quantos tempos tem cada compasso"><option value="">Auto</option><option>2/4</option><option>3/4</option><option>4/4</option><option>2/2</option><option>3/8</option><option>6/8</option><option>9/8</option><option>12/8</option><option>5/4</option><option>7/8</option></select>
+              <button type="button" id="tapBtn" title="Toque no ritmo da música (4 vezes ou mais) para descobrir o BPM">Toque</button>
+            </span>
           </span>
-          <select id="sigIn" aria-label="Fórmula de compasso" title="Quantos tempos tem cada compasso"><option value="">Auto</option><option>2/4</option><option>3/4</option><option>4/4</option><option>2/2</option><option>3/8</option><option>6/8</option><option>9/8</option><option>12/8</option><option>5/4</option><option>7/8</option></select>
-          <button type="button" id="tapBtn" title="Toque no ritmo da música (4 vezes ou mais) para descobrir o BPM">Toque</button>
         </span>
         <button id="roteiro" aria-pressed="false" hidden title="Ordem em que a música é tocada. Na partitura: ritornelos, casas, D.S., Coda. Na cifra com letra: repetições, pulos e Marcar.">Roteiro</button>
-        <button id="zHead" type="button" title="Só a cifra na tela, com as funções num menu flutuante (abre sozinho quando a música começa)"><svg viewBox="0 0 24 24"><path d="M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5z"/></svg>Modo estudo</button>
+        <button id="zHead" type="button" aria-label="Modo estudo" title="Só a cifra na tela, com as funções num menu flutuante (abre sozinho quando a música começa)"><svg viewBox="0 0 24 24"><path d="M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5z"/></svg><span>Modo estudo</span></button>
       </span>
       <button class="afBtn conta" id="contaBtn" type="button" hidden></button>
       <button class="afBtn" id="afBtn" type="button" aria-label="Afinador" title="Afinador pelo microfone (violão, cavaquinho, bandolim)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h2v8a3 3 0 0 0 6 0V2h2v8a5 5 0 0 1-4 4.9V22h-2v-7.1A5 5 0 0 1 7 10z"/></svg><span>Afinador</span></button>
       <span class="menu">
-        <button class="pick" id="pickBtn" aria-haspopup="true" aria-expanded="false">Abrir arquivo ou pasta</button>
+        <button class="pick" id="pickBtn" aria-haspopup="true" aria-expanded="false" aria-label="Abrir arquivo ou pasta" title="Abrir arquivo ou pasta"><span>Abrir arquivo ou pasta</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button>
         <div id="pickMenu" hidden>
           <button id="pickFile">Arquivo (PDF ou tab)…</button>
           <button id="pickDir">Pasta de cifras…</button>
@@ -64,7 +69,7 @@
     </div>
     <div class="pdfbar" id="pdfbar" hidden>
       <button class="ib" id="thumbBtn" aria-pressed="false" aria-label="Miniaturas das páginas" title="Miniaturas das páginas"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button>
-      <span class="fn" id="pdfTitle"></span>
+      <span class="fn"></span>
       <div class="mid">
         <input type="text" id="pgIn" inputmode="numeric" aria-label="Página atual" value="1"><span class="of">/ <span id="pgN">1</span></span>
         <i class="sep"></i>
@@ -72,16 +77,19 @@
         <input type="text" id="zoomPct" aria-label="Zoom" value="100%">
         <button class="ib" id="zoomIn" aria-label="Aumentar zoom" title="Aumentar zoom"><svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button>
         <i class="sep"></i>
-        <button class="ib" id="fitBtn" aria-label="Ajustar à página" title="Ajustar à página"><svg viewBox="0 0 24 24"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4zm5 2 3 3h-2v6h2l-3 3-3-3h2V9H9z"/></svg></button>
-        <button class="ib" id="rotBtn" aria-label="Girar no sentido anti-horário" title="Girar no sentido anti-horário"><svg viewBox="0 0 24 24"><path d="M7.11 8.53 5.7 7.11C4.8 8.27 4.24 9.61 4.07 11h2.02c.14-.87.49-1.72 1.02-2.47zM6.09 13H4.07c.17 1.39.72 2.73 1.62 3.89l1.41-1.42c-.52-.75-.87-1.59-1.01-2.47zm1.01 5.32c1.16.9 2.51 1.44 3.9 1.61V17.9c-.87-.15-1.71-.49-2.46-1.03zM13 4.07V1L8.45 5.55 13 10V6.09c2.84.48 5 2.94 5 5.91s-2.16 5.43-5 5.91v2.02c3.95-.49 7-3.85 7-7.93s-3.05-7.44-7-7.93z"/></svg></button>
       </div>
-      <button class="ib" id="zBtn" aria-pressed="false" aria-label="Modo estudo: só a cifra na tela" title="Modo estudo: só a cifra na tela (abre sozinho quando a música começa)"><svg viewBox="0 0 24 24"><path d="M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5z"/></svg></button>
+      <!-- telas largas: botões soltos na barra; celular: dentro do menu ⋮ (css: .mais) -->
+      <span class="mais"><button class="ib" id="maisBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="maisPop" aria-label="Mais opções da cifra" title="Mais opções da cifra"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+      <span class="mpop" id="maisPop" hidden>
       <button class="parBtn" id="pdfPar" type="button" hidden title="Abre a tab (Guitar Pro/MusicXML) desta música">Ver a tab</button>
-      <button class="ib" id="dlBtn" aria-label="Baixar o PDF" title="Baixar o PDF"><svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5zM19 9h-4V3H9v6H5l7 7z"/></svg></button>
-      <button class="ib" id="printBtn" aria-label="Imprimir" title="Imprimir"><svg viewBox="0 0 24 24"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12z"/></svg></button>
-      <span class="menu memWrap"><button class="ib" id="memBtn" aria-haspopup="true" aria-expanded="false" aria-label="O que o app lembra desta cifra" title="O que o app lembra desta cifra"><svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8z"/></svg></button>
+      <button class="ib" id="fitBtn" aria-label="Ajustar à página" title="Ajustar à página"><svg viewBox="0 0 24 24"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4zm5 2 3 3h-2v6h2l-3 3-3-3h2V9H9z"/></svg><span>Ajustar à página</span></button>
+      <button class="ib" id="rotBtn" aria-label="Girar no sentido anti-horário" title="Girar no sentido anti-horário"><svg viewBox="0 0 24 24"><path d="M7.11 8.53 5.7 7.11C4.8 8.27 4.24 9.61 4.07 11h2.02c.14-.87.49-1.72 1.02-2.47zM6.09 13H4.07c.17 1.39.72 2.73 1.62 3.89l1.41-1.42c-.52-.75-.87-1.59-1.01-2.47zm1.01 5.32c1.16.9 2.51 1.44 3.9 1.61V17.9c-.87-.15-1.71-.49-2.46-1.03zM13 4.07V1L8.45 5.55 13 10V6.09c2.84.48 5 2.94 5 5.91s-2.16 5.43-5 5.91v2.02c3.95-.49 7-3.85 7-7.93s-3.05-7.44-7-7.93z"/></svg><span>Girar</span></button>
+      <button class="ib" id="dlBtn" aria-label="Baixar o PDF" title="Baixar o PDF"><svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5zM19 9h-4V3H9v6H5l7 7z"/></svg><span>Baixar o PDF</span></button>
+      <button class="ib" id="printBtn" aria-label="Imprimir" title="Imprimir"><svg viewBox="0 0 24 24"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12z"/></svg><span>Imprimir</span></button>
+      <span class="menu memWrap"><button class="ib" id="memBtn" aria-haspopup="true" aria-expanded="false" aria-label="O que o app lembra desta cifra" title="O que o app lembra desta cifra"><svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8z"/></svg><span>O que o app lembra</span></button>
         <div id="memPop" hidden role="dialog" aria-label="Memória desta cifra"><b>Guardado para esta cifra</b><ul id="memList"></ul><small id="memNote">Música, velocidade, zoom, giro, trecho A–B, marcas, Roteiro e BPM voltam sozinhos quando você abre esta cifra de novo.</small><button id="memForget">Esquecer tudo desta cifra</button></div>
       </span>
+      </span></span>
     </div>
     <div class="rotbar" id="rotBar" hidden role="group" aria-label="Roteiro da cifra">
       <button type="button" id="rotMark" aria-pressed="false" title="Com a música tocando, clique na linha que está tocando agora. Use quando a rolagem estiver adiantada ou atrasada.">Marcar</button>
@@ -131,19 +139,23 @@
     <aside class="thumbs" id="thumbs" hidden aria-label="Miniaturas das páginas"></aside>
     <div class="view" id="view">
       <div class="drop" id="drop">
-        <b>Solte aqui o PDF da cifra</b>
-        <span>ou clique em “Abrir arquivo ou pasta”. Também abre tabs do Guitar Pro e MusicXML. Pode soltar uma pasta inteira, ou o áudio da música. Os arquivos ficam só no seu navegador.</span>
+        <b>Abra sua primeira cifra</b>
+        <span>PDF, Guitar Pro ou MusicXML. Os arquivos ficam só no seu navegador.</span>
+        <button class="p" type="button" id="dropFile">Escolher arquivo</button>
+        <button type="button" id="dropDir">Abrir uma pasta de cifras</button>
+        <button type="button" id="dropDrive">Abrir do Google Drive</button>
         <button class="demoBtn" type="button" id="dropDemo">Experimentar a cifra de exemplo</button>
+        <small>Ou arraste para cá a cifra, uma pasta inteira ou o áudio da música.</small>
       </div>
     </div>
     </div>
-    <div class="status aviso" id="aviso" role="status" hidden></div><div class="status" id="status" hidden><span id="syncInfo" aria-live="polite"></span><button id="marksClr" hidden>Apagar marcas</button><button id="statusX" aria-label="Fechar a ajuda" title="Fechar">×</button></div><button id="helpBtn" class="helpBtn" hidden aria-label="Mostrar a ajuda" title="Mostrar a ajuda">?</button>
+    <div class="status aviso" id="aviso" role="status" hidden></div><div class="status" id="status" hidden><span id="syncCurto"></span><span id="syncInfo" aria-live="polite"></span><button id="syncMais" type="button" hidden>Como ajustar</button><button id="marksClr" hidden>Apagar marcas</button><button id="statusX" aria-label="Fechar a ajuda" title="Fechar">×</button></div><button id="helpBtn" class="helpBtn" hidden aria-label="Mostrar a ajuda" title="Mostrar a ajuda">?</button>
     <div class="zbar" id="zbar" hidden role="toolbar" aria-label="Modo estudo">
       <button class="zi" id="zPlay" type="button" aria-label="Tocar" title="Tocar / pausar"></button>
       <span class="zt" id="zTg"></span>
       <button class="zi" id="zMore" type="button" aria-expanded="true" aria-controls="zTg" aria-label="Mostrar ou esconder as funções" title="Mostrar ou esconder as funções"><svg viewBox="0 0 24 24"><path d="M3 17v2h6v-2zM3 5v2h10V5zm10 16v-2h8v-2h-8v-2h-2v6zM7 9v2H3v2h4v2h2V9zm14 4v-2H11v2zm-6-4h2V7h4V5h-4V3h-2z"/></svg></button>
       <span class="zz"><button class="zi" id="zOut" type="button" aria-label="Diminuir zoom" title="Diminuir zoom"><svg viewBox="0 0 24 24"><path d="M5 11h14v2H5z"/></svg></button><button class="zi" id="zIn" type="button" aria-label="Aumentar zoom" title="Aumentar zoom"><svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button></span>
-      <button class="zx" id="zExit" type="button" title="Voltar à tela normal (Esc)"><svg viewBox="0 0 24 24"><path d="M8 3v5H3v2h7V3zm6 0v7h7V8h-5V3zM3 14v2h5v5h2v-7zm11 0v7h2v-5h5v-2z"/></svg>Sair do modo estudo</button>
+      <button class="zx" id="zExit" type="button" aria-label="Sair do modo estudo" title="Voltar à tela normal (Esc)"><svg viewBox="0 0 24 24"><path d="M8 3v5H3v2h7V3zm6 0v7h7V8h-5V3zM3 14v2h5v5h2v-7zm11 0v7h2v-5h5v-2z"/></svg>Sair</button>
     </div>
   </section>
 

@@ -1,6 +1,6 @@
 // Roteiro das cifras com letra (sem compassos): linhas, repetições (A, B, C…), pulos, barra #rotBar e tempo → linha.
 import { $, store, esc } from './util.js';
-import { S, pxOf, drawMarks, popId, setPopId, closePop, openPop, infoUi, saveMarks, flash, marking, setMarking } from './app.js';
+import { S, pxOf, drawMarks, popId, setPopId, closePop, openPop, aVistaDaJanela, infoUi, saveMarks, flash, marking, setMarking } from './app.js';
 import { lerp, isScore } from './tempo.js';
 import { alignLyrics } from './letra.js';
 import { MAX_VEZES, letraDe, emOrdem, migrar, ordemTocada } from './repeticoes.js';
@@ -240,11 +240,11 @@ export function openLinePop(id) {
     ${lm.reps.filter(x => x.a <= i && x.b >= i).map(x => `<small>Repetição ${x.nome}: linhas ${x.a + 1} a ${x.b + 1}, ${x.n} vezes</small>`).join('')}
     <label class="in">Depois desta linha, pular para a linha <input type="number" data-k="jump" min="1" max="${lm.U.length}" value="${u.jump || ''}" placeholder="—"></label>
     ${ck('fine', 'Fim da música aqui (depois do pulo)')}
-    <div class="acts"><button type="button" data-a="rep">Começar uma repetição aqui</button><button type="button" data-a="reset">Voltar ao normal</button><button type="button" data-a="close">Fechar</button></div>`;
+    <div class="acts"><button type="button" data-a="rep">Começar uma repetição aqui</button><button type="button" data-a="reset">Voltar ao normal</button><button type="button" data-a="close">Pronto</button></div>`;
   const w = 300, x = Math.min(Math.max(8, r.x + 30), S.box.clientWidth - w - 8);
   pop.style.cssText = `left:${x}px;top:${r.y + r.h + 4}px;width:${w}px`;
   S.box.append(pop);
-  drawMarks();
+  drawMarks(); aVistaDaJanela(pop, id);
   /* cada quadro trata uma mudança só (ao ser refeito, o campo perde o foco e dispararia de novo) */
   const set = (k, v) => { if (pop._done) return; pop._done = true; const o = (S.ledits[id] ||= {}); if (v === false || v === 0 || v === '') delete o[k]; else o[k] = v; salvar(); openPop(id); };
   pop.addEventListener('change', ev => {

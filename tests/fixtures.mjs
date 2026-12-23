@@ -107,7 +107,7 @@ export const VOLTOU = { ce_welcome: '1' };
 /* abre a cifra de exemplo (PDF + MP3) pelo botão da tela inicial e espera as páginas aparecerem */
 export async function abrirExemplo(page) {
   await page.locator('#dropDemo').click();
-  await expect(page.locator('#pdfName')).toHaveText('Chorinho de Boas-Vindas.pdf');
+  await expect(page.locator('#pdfName')).toHaveText('Chorinho de Boas-Vindas');
   await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
 }
 
@@ -115,6 +115,9 @@ export async function abrirExemplo(page) {
 export async function esperarCompassos(page) {
   await expect(page.locator('#roteiro')).toBeVisible({ timeout: 30_000 });
 }
+
+/* Marcar, BPM, compasso e Toque ficam dentro do botão do andamento no cabeçalho */
+export const abrirRitmo = page => page.locator('#ritmoBtn').click();
 
 /* o teste não consegue escolher uma pasta de verdade: manda os arquivos com o caminho relativo, como o input de pasta faz.
    arquivos: [[caminho, URL do arquivo no disco, tipo]] */

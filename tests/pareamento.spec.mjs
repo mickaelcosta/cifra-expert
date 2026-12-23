@@ -57,7 +57,7 @@ test.describe('Áudio (MP3)', () => {
     await expect(itens.nth(1)).toContainText('sem cifra');
 
     await itens.nth(0).click();
-    await expect(page.locator('#pdfName')).toHaveText('Chorinho de Boas-Vindas.pdf');
+    await expect(page.locator('#pdfName')).toHaveText('Chorinho de Boas-Vindas');
     await expect(page.locator('#fTitle')).toHaveText('01 - Chorinho de Boas-Vindas');
     await expect.poll(() => page.evaluate(() => !document.getElementById('audio').paused)).toBe(true);
 
@@ -71,7 +71,7 @@ test.describe('Áudio (MP3)', () => {
     await enviarPasta(page, 'fDir', [['Musicas/Chorinho de Boas-Vindas.mp3', MP3, 'audio/mpeg']]);
     await enviarPasta(page, 'dirInput', CIFRAS);
     await page.locator('#tree button.f', { hasText: 'Chorinho' }).click();
-    await expect(page.locator('#pdfName')).toHaveText('Chorinho de Boas-Vindas.pdf');
+    await expect(page.locator('#pdfName')).toHaveText('Chorinho de Boas-Vindas');
     await expect(page.locator('#fTitle')).toHaveText('Chorinho de Boas-Vindas');
     await expect(page.locator('#aList button.on')).toHaveCount(1);
   });
