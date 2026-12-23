@@ -10,7 +10,7 @@ import { converter } from './conversor.js';
 import { escreverChordPro, lerChordPro, htmlDaCifra } from './chordpro.js';
 import { transpor, tomDaCifra, tomMudado } from './transpor.js';
 import { lerAcordesDaImagem } from './leitor.js';
-import { figurinhas, sinaisDesenhados } from './desenhos.js';
+import { figurinhas, sinaisDesenhados, sinaisDaFonte, temSinalNomeado, trocarSinais } from './desenhos.js';
 
 const CHAVE = 'ce_texto:', CHAVE_TOM = 'ce_tom:';
 const espera = ms => new Promise(r => setTimeout(r, ms));
@@ -56,7 +56,13 @@ export async function lerCifra(s, andamento = () => {}) {
       itens = itens.flatMap(t => t.pi !== pi ? [t] : t.f ? [{ ...t, texto: true }] : dentro(t, meus) ? [] : [{ ...t, texto: true }])
         .concat(lidos.map(g => ({ pi, x: g.x * k, y: g.y * k, h: g.h * k, w: (g.x1 - g.x) * k, s: g.igual ? '%' : g.s, f: 'lido', igual: g.igual })));
     } else {
-      const figs = figurinhas(await p.page.getOperatorList(), pdfjsLib.OPS, p.page.getViewport({ scale: 1 }).transform);
+      const ops = await p.page.getOperatorList(), base = p.page.getViewport({ scale: 1 }).transform, fontes = p.page.commonObjs;
+      const fonteDe = f => fontes.has(f) ? fontes.get(f) : null;
+      if (itens.some(t => t.pi === pi && t.f && temSinalNomeado(fonteDe(t.f)))) {
+        const sinais = sinaisDaFonte(ops, pdfjsLib.OPS, base, fonteDe).map(t => ({ pi, ...t }));
+        itens = itens.filter(t => t.pi !== pi).concat(trocarSinais(itens.filter(t => t.pi === pi), sinais));
+      }
+      const figs = figurinhas(ops, pdfjsLib.OPS, base);
       if (figs.length) itens = itens.concat(sinaisDesenhados(figs, itens.filter(t => t.pi === pi), tinta(await desenhar(p)), p.w).map(t => ({ pi, ...t })));
     }
     if (S !== s) return null;

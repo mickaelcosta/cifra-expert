@@ -51,7 +51,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `unit/nomes.test.mjs` | pareamento por nome, busca sem acento, links e títulos do YouTube, tipos de arquivo da árvore (PDF/tab) e o par cifra ↔ tab (`parDe`) |
 | `unit/acordes.test.mjs`, `unit/chordpro.test.mjs` | reconhecer e arrumar acordes; ler, escrever e mostrar a cifra em texto (ida e volta sem perda, avisos, sem HTML do texto) |
 | `unit/transpor.test.mjs` | mudança de tom: nome do tom de destino, # ou b, acordes fora da escala, baixo, o que não pode mudar no texto e o tom calculado pelos acordes |
-| `unit/conversor.test.mjs`, `unit/leitor.test.mjs` | conversão de PDF para texto com cifras inventadas (letra, grade, escaneada, sinais desenhados) e a leitura de acordes numa imagem com as linhas da pauta por trás |
+| `unit/conversor.test.mjs`, `unit/leitor.test.mjs` | conversão de PDF para texto com cifras inventadas (letra, grade, escaneada, sinais desenhados, # e b do LilyPond) e a leitura de acordes numa imagem com as linhas da pauta por trás |
 | `unit/afinacao.test.mjs` | afinador: notas, cents, corda mais perto e a detecção da frequência em sons de corda sintéticos (todas as cordas, 44,1 e 48 kHz, menos de 2 cents de erro), silêncio e ruído, a suavização das leituras (ignora saltos de mais de 10 cents) e a mola da agulha |
 | `unit/repeticoes.test.mjs` | repetições do Roteiro da letra: ordem tocada (separadas, encaixadas, cruzadas, com pulo e fim) e a passagem do formato antigo |
 | `unit/memoria.test.mjs` | memória por cifra: guardar, esquecer, resumo do que está guardado |

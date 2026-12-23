@@ -71,7 +71,8 @@ export async function openPdf(file) {
   else if (ai && curTab === 'file') aPlay(ai, false);
   /* isEvalSupported: false é segurança: no pdf.js antes do 4.2.67 um PDF malicioso roda código na página (CVE-2024-4367)
      e poderia ler as sessões da nuvem, do Spotify e do Drive */
-  docP = file.arrayBuffer().then(async buf => (await pdfjs()).getDocument({ data: buf, isEvalSupported: false }).promise);
+  /* fontExtraProperties: traz o nome de cada sinal da fonte, que o desenhos.js usa para ler o # e o b do LilyPond */
+  docP = file.arrayBuffer().then(async buf => (await pdfjs()).getDocument({ data: buf, isEvalSupported: false, fontExtraProperties: true }).promise);
   if (back) guess(file).then(g => { if (tok === openTok) lastGuess = g; });
   else if (!fromMusic && !(ai && curTab === 'file')) autoFind(file);
   let doc;
