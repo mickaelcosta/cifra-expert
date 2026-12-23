@@ -109,7 +109,9 @@ test.describe('celular', () => {
   test('o campo e a cifra em graus cabem na largura da tela', async ({ page }) => {
     await abrirLetra(page);
     await page.locator('#chBtn').tap();
-    for (const t of ['F#', 'G#m']) {
+    /* a letra do aparelho pode ser mais larga que a daqui: no GitHub é, e o cartão estourava */
+    for (const [t, letra] of [['F#', ''], ['G#m', ''], ['F#', 'Verdana, DejaVu Sans'], ['G#m', 'Verdana, DejaVu Sans']]) {
+      await page.evaluate(l => { document.body.style.fontFamily = l; document.getElementById('campo').style.fontFamily = l; document.getElementById('campo').style.letterSpacing = l ? '.04em' : ''; }, letra);
       await page.locator('#chTom').selectOption(t);
       expect(await page.evaluate(() => [...document.querySelectorAll('#chRolar, .chCampo button')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent))).toEqual([]);
     }

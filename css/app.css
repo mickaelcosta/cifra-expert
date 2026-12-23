@@ -846,15 +846,16 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 .chTopo p button{min-height:0;padding:4px 0;background:none;color:var(--acl);font-size:14px;text-decoration:underline}
 .chCampo{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .chCampo button{display:grid;align-content:start;justify-items:center;gap:2px;min-height:78px;min-width:0;padding:8px 2px;border-radius:12px;background:transparent;color:var(--ink);border:1px solid var(--line);line-height:1.2}
+.chCampo i,.chCampo b{text-align:center;overflow-wrap:anywhere;max-width:100%}
 .chCampo i{font-style:normal;font-size:14px;font-weight:700;color:var(--mute)}
-.chCampo b{font-size:17px;font-weight:800;overflow-wrap:anywhere}
+.chCampo b{font-size:17px;font-weight:800}
 .chCampo small{font-size:12px;font-weight:500;color:var(--mute)}
 .chCampo .usa{border-color:var(--acl);background:color-mix(in srgb,var(--acl) 14%,transparent)}
 .chCampo .usa i{color:var(--acl)}
 .chCampo .fora{border-style:dashed}
 .chCampo button:hover{border-color:var(--ink)}
 /* na lista da cifra o grau é o que interessa: ele vai grande e o acorde pequeno */
-.chLista i{font-size:18px;font-weight:800;overflow-wrap:anywhere;text-align:center}
+.chLista i{font-size:18px;font-weight:800}
 .chLista b{font-size:14px;font-weight:600}
 .chTit{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .chVer{min-height:40px}

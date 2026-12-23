@@ -12,7 +12,9 @@ let tipo = 'tetrade', livre = 'C'; /* `livre` = o tom escolhido sem cifra aberta
 
 const opcoes = v => v.map(t => `<option>${esc(t)}</option>`).join('');
 const vezes = n => n === 1 ? '1 vez' : n + ' vezes';
-const cartao = (x, classe, nota) => `<button type="button" class="${classe}" data-ir="${esc(x.nome)}" title="Ver como se toca ${esc(x.nome)}"><i>${esc(x.grau)}</i><b>${esc(x.nome)}</b><small>${esc(nota)}</small></button>`;
+/* se não couber numa linha (celular estreito, outra letra), quebra antes do parêntese: bIII7M / (#5) */
+const quebravel = t => esc(t).replace(/\(/g, '<wbr>(');
+const cartao = (x, classe, nota) => `<button type="button" class="${classe}" data-ir="${esc(x.nome)}" title="Ver como se toca ${esc(x.nome)}"><i>${quebravel(x.grau)}</i><b>${quebravel(x.nome)}</b><small>${esc(nota)}</small></button>`;
 
 function pintar() {
   const c = cifraNoTom(), tom = c ? c.tom || livre : livre, tem = !!c?.acordes.length;
