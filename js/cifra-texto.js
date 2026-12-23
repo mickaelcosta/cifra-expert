@@ -6,11 +6,12 @@ import { avisarErro } from './erros.js';
 import { tomDaPasta, semExt } from './nomes.js';
 import { lembrar, guardar } from './memoria.js';
 import { grauDoAcorde } from './campo.js';
-import { S, curPath, flash, memUi } from './app.js';
+import { S, curPath, flash, memUi, now, setFollow, rolagemAMao } from './app.js';
 import { findStaves, scoreModel } from './partitura.js';
 import { converter } from './conversor.js';
 import { escreverChordPro, lerChordPro, htmlDaCifra, acordesDoModelo } from './chordpro.js';
 import { transpor, tomDaCifra, tomMudado } from './transpor.js';
+import { montarGuia, lugarDoPf } from './guia-texto.js';
 import { lerAcordesDaImagem } from './leitor.js';
 import { figurinhas, sinaisDesenhados, sinaisDaFonte, temSinalNomeado, trocarSinais } from './desenhos.js';
 
@@ -80,7 +81,12 @@ export async function lerCifra(s, andamento = () => {}) {
 let P = null; /* { s, el, base: texto convertido, avisos, editando } enquanto o painel está aberto */
 export const textoAberto = () => !!P;
 export function fecharTexto() { if (!P) return; guardarJa(); P.el.remove(); P = null; botao(); }
-const botao = () => { $('txtBtn').setAttribute('aria-pressed', !!P); $('txtBtn').textContent = P ? 'Ver o PDF' : 'Ver em texto'; };
+/* o botão diz para onde vai, não onde está: por isso não tem aria-pressed nem cor de ligado ("PDF" aceso pareceria o contrário) */
+const botao = () => {
+  $('txtBtn').querySelector('span').textContent = P ? 'PDF' : 'TEXTO';
+  $('txtBtn').setAttribute('aria-label', P ? 'Ver o PDF' : 'Ver em texto');
+  $('txtBtn').title = P ? 'Volta para o PDF da cifra' : 'Mostra a cifra convertida em texto, que dá para corrigir e mudar de tom';
+};
 
 const MODELO = n => '{title: ' + n + '}\n\n{comment: Intro}\n[C]Escreva a letra com os [G7]acordes entre colchetes\n';
 let tGuarda = 0;
@@ -113,7 +119,7 @@ function tomUi() {
   const { tom, calculado, escolhido } = tomDe(P.s.name, P.area.value), n = semitons(), novo = tomMudado(tom, n);
   P.tom.hidden = !tom;
   for (const b of P.tom.querySelectorAll('button')) b.disabled = P.editando || b === P.tomNome && !n;
-  P.tomNome.innerHTML = 'Tom <b></b>' + (n ? ' <i></i>' : '');
+  P.tomNome.innerHTML = '<span>Tom </span><b></b>' + (n ? ' <i></i>' : '');
   P.tomNome.querySelector('b').textContent = novo;
   if (n) P.tomNome.querySelector('i').textContent = (n > 0 ? '+' : '−') + Math.abs(n);
   P.tomNome.setAttribute('aria-label', 'Tom ' + novo + (n ? ', ' + contar(n) + (n > 0 ? ' acima' : ' abaixo') + ' do original. Voltar ao tom original, ' + tom : ', original'));
@@ -161,9 +167,36 @@ function pintar() {
   const tom = tomNaTela();
   if (m.tom) m.tom = tom;
   P.folha.innerHTML = htmlDaCifra(m, graus && tom ? a => grauDoAcorde(a, tom) : undefined);
+  P.guia = P.on = null; /* os elementos são outros: a rolagem refaz a ligação com o PDF */
   P.av.hidden = !av.length;
   P.av.textContent = av.slice(0, 4).join(' · ') + (av.length > 4 ? ' · e mais ' + (av.length - 4) : '');
 }
+/* ---------- Rolagem com a música ----------
+   O frame() (app.js) chama a cada quadro com o lugar em que a música está no PDF: o compasso (id, e f = quanto dele já
+   tocou) ou a altura (pf). Aqui ele vira a altura no texto, e o compasso ou a linha fica em destaque. `parte` = fração da
+   música, para o texto sem ligação com o PDF (escrito à mão). Devolve { el, y } ou null (convertendo ou editando: quem está
+   escrevendo não pode perder o lugar). */
+function acender(el, f = 0) {
+  if (P.on !== el) { P.on?.classList.remove('cxOn'); el?.classList.add('cxOn'); P.on = el; }
+  el?.style.setProperty('--p', Math.max(0, Math.min(1, f)) * 100 + '%');
+}
+export function seguirTexto({ id, f, pf }, parte, destaque) {
+  if (!P?.pronto || P.editando) { if (P) acender(null); return null; }
+  const g = P.guia ||= { els: [...P.folha.querySelectorAll('h3,.cxTab,.cxL,.cxC')], ...montarGuia(P.modelo || { blocos: [] }, lerChordPro(P.area.value), P.ids) };
+  if (!g.els.length) return null;
+  const base = P.folha.scrollTop - P.folha.getBoundingClientRect().top, topo = el => el.getBoundingClientRect().top + base, fim = () => g.els.at(-1).getBoundingClientRect().bottom + base;
+  let y, on = null;
+  if (id != null && g.els[g.porId.get(id)]) { on = g.els[g.porId.get(id)]; y = topo(on); }
+  else if (pf != null && g.pontos.length) {
+    const l = lugarDoPf(g.pontos, pf, S.pages.length), a = l.i < 0 ? 0 : topo(g.els[l.i]), b = l.j < 0 ? fim() : topo(g.els[l.j]);
+    y = a + (b - a) * l.f;
+    /* o nome do trecho ("Refrão") não é tocado: sem destaque */
+    if (l.i >= 0 && !g.els[l.i].matches('h3')) on = g.els[l.i];
+  } else { const a = topo(g.els[0]); y = a + (fim() - a) * parte; }
+  acender(destaque ? on : null, f);
+  return { el: P.folha, y };
+}
+export const pararTexto = () => { if (P) acender(null); };
 function editar(v) {
   P.editando = v;
   P.el.classList.toggle('edit', v);
@@ -178,7 +211,7 @@ export async function abrirTexto() {
   if (!S || P) return;
   const s = S, el = document.createElement('div');
   el.className = 'cxPainel'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Cifra em texto');
-  el.innerHTML = `<div class="cxBar"><button type="button" data-a="fechar">Voltar ao PDF</button><button type="button" data-a="editar" aria-pressed="false" disabled>Editar</button>
+  el.innerHTML = `<div class="cxBar"><button type="button" data-a="fechar" aria-label="Voltar ao PDF" title="Volta para o PDF da cifra">PDF</button><button type="button" data-a="editar" aria-pressed="false" disabled>Editar</button>
       <span class="cxTom" role="group" aria-label="Tom da cifra" hidden><button type="button" data-a="desce" aria-label="Descer meio tom" title="Descer meio tom">−</button><button type="button" data-a="original"></button><button type="button" data-a="sobe" aria-label="Subir meio tom" title="Subir meio tom">+</button></span>
       <button type="button" data-a="graus" aria-pressed="${graus}" title="Mostra a cifra em graus (I, IIm7, V7) no lugar dos acordes">Graus</button>
       <button type="button" data-a="baixar" title="Arquivo de texto no formato ChordPro, aceito por outros apps de cifra" disabled>Baixar</button><button type="button" data-a="volta" title="Joga fora as suas correções e converte o PDF de novo" hidden>Desfazer correções</button><small role="status"></small></div>
@@ -187,7 +220,7 @@ export async function abrirTexto() {
       <small>Acorde entre colchetes, antes da sílaba: <code>[G7]letra</code>. Nos compassos: <code>| C | G7 |</code>, <code>%</code> repete o anterior, <code>|:</code> e <code>:|</code> são o ritornelo.</small></div>
       <div class="cxFolha" tabindex="0" aria-label="Cifra"><p class="cxEsp">Convertendo a cifra…</p></div></div>`;
   const q = x => el.querySelector(x), eu = P = { s, el, base: '', avisos: [], editando: false, area: q('textarea'), lado: q('.cxLado'), folha: q('.cxFolha'), info: q('[role=status]'), av: q('.cxAv'), edit: q('[data-a=editar]'), volta: q('[data-a=volta]'), tom: q('.cxTom'), graus: q('[data-a=graus]'), tomNome: q('[data-a=original]') };
-  $('view').append(el); botao();
+  $('view').append(el); botao(); rolagemAMao(P.folha);
   let certeza = 0;
   el.onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
@@ -214,6 +247,7 @@ export async function abrirTexto() {
     if (!c || P !== eu) return;
     const r = converter(c.entrada);
     P.vazia = !r.tipo; P.imagem = c.imagem; P.avisos = r.avisos;
+    if (r.tipo) { P.modelo = r.modelo; P.ids = (c.entrada.compassos || []).map(m => m.id); }
     P.base = r.tipo ? escreverChordPro(r.modelo) : MODELO(r.modelo.titulo || semExt(s.name));
   } catch (e) {
     avisarErro('cifra-texto', e);
@@ -226,6 +260,8 @@ export async function abrirTexto() {
   if (P.vazia && meu == null) P.folha.innerHTML = '<p class="cxEsp">Não encontrei acordes escritos neste PDF. Toque em “Editar” para escrever a cifra.</p>';
   else pintar();
   estado();
+  /* com a música pausada no meio, o texto já abre no lugar em que ela está */
+  setFollow(now() + 1500);
 }
 function baixar(nome, txt, tom) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
@@ -233,6 +269,7 @@ function baixar(nome, txt, tom) {
   flash('Cifra baixada em texto (ChordPro).');
 }
 export function iniciarCifraTexto() {
+  botao();
   $('txtBtn').onclick = () => { if (P) fecharTexto(); else abrirTexto(); };
   addEventListener('pagehide', guardarJa);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') guardarJa(); });

@@ -16,7 +16,7 @@ import { readRows, findStaves, orderText } from './partitura.js';
 import { gTok, gExp, gFolder, setGFolder, driveSrc, driveOpen, driveStart, iniciarDrive } from './drive.js';
 import { abrirTab, fecharTab, iniciarTab, T, tabTocando, tabPlayPause, tabZoom } from './tab.js';
 import { iniciarAfinador } from './afinador.js';
-import { iniciarCifraTexto, fecharTexto } from './cifra-texto.js';
+import { iniciarCifraTexto, fecharTexto, textoAberto, seguirTexto, pararTexto } from './cifra-texto.js';
 import { iniciarDicionario, fecharPop } from './dicionario.js';
 import { iniciarCampo } from './campo-harmonico.js';
 import { acharAcordesDaPagina, girarAcordes } from './acordes-na-pagina.js';
@@ -1483,7 +1483,7 @@ function zSet(on, byUser) {
   $('zbar').hidden = !on;
   $('tabZ').setAttribute('aria-pressed', on);
   if (!on && byUser && (S || T)) zSkip = (S || T).name;
-  if (on) { zMin(matchMedia('(max-width:820px)').matches); zSize(); zWake(); if (matchMedia('(max-width:820px)').matches) document.querySelector('.score').scrollIntoView({ block: 'start' }); }
+  if (on) { /* celular deitado: aberto, o menu cobriria metade da cifra */ zMin(matchMedia('(max-width:820px),(max-height:500px)').matches); zSize(); zWake(); if (matchMedia('(max-width:820px)').matches) document.querySelector('.score').scrollIntoView({ block: 'start' }); }
 }
 function zMin(v) { $('zbar').classList.toggle('min', v); $('zMore').setAttribute('aria-expanded', !v); zSize(); }
 $('zMore').onclick = () => zMin(!$('zbar').classList.contains('min'));
@@ -1553,14 +1553,18 @@ function measureAt(e) {
   }
   return bd < 0.05 ? best : null;
 }
-/* eventos da cifra: rolar à mão pausa a rolagem automática; clique apaga uma marca, abre o ajuste de um compasso
-   do Roteiro ou, com "Marcar" ligado, cria uma marca no que está tocando agora */
-function bindSheet(el) {
+/* rolar à mão (o PDF ou a cifra em texto) pausa a rolagem automática */
+export function rolagemAMao(el) {
   const hold = () => { if (cur().playing()) holdUntil = now() + 3000; };
   el.addEventListener('wheel', hold, { passive: true });
   el.addEventListener('touchmove', hold, { passive: true });
   el.addEventListener('keydown', e => { if (/^(Arrow|Page|Home|End| )/.test(e.key)) hold(); });
   el.addEventListener('pointerdown', e => { if (e.target === el) hold(); });
+}
+/* eventos da cifra: clique apaga uma marca, abre o ajuste de um compasso
+   do Roteiro ou, com "Marcar" ligado, cria uma marca no que está tocando agora */
+function bindSheet(el) {
+  rolagemAMao(el);
   el.addEventListener('click', e => {
     if (e.target.closest('.pop')) return;
     const mk = e.target.closest('.mk');
@@ -1721,6 +1725,7 @@ setInterval(() => { lyrCheck(); infoUi(); }, 1000);
 /* ---------- Laço da rolagem automática (a cada quadro de vídeo) ----------
    Pega o tempo da música (cur().pos()) e o converte em posição na cifra com um de três modelos:
    partitura → scoreMap (compasso), cifra com Roteiro da letra → lineMap (linha), outras → timeMap (pf).
+   Com a cifra em texto aberta, seguirTexto (cifra-texto.js) acha o mesmo lugar no texto, e é ele que rola.
    Depois rola suavemente para deixar essa posição a 30% do topo da tela. */
 let lastScoreSig = '';
 function frame() {
@@ -1730,9 +1735,11 @@ function frame() {
   if (sc && sc !== S.lastSc) { S.lastSc = sc; drawMarks(); }
   /* cifra com letra: o botão Roteiro aparece assim que as linhas do PDF são lidas */
   if (!sc) { const lm = lineModel(); if (!!lm !== !$('roteiro').hidden || $('markBtn').hidden !== marcarNoRoteiro() || (lm && editing && lm !== S.lastLm)) { S.lastLm = lm; drawMarks(); } }
-  if (!dur || rot) { S.cursor.hidden = true; S.mbox.hidden = true; return; }
+  /* o giro é só do PDF: o texto continua rolando */
+  const texto = textoAberto();
+  if (!dur || (rot && !texto)) { S.cursor.hidden = true; S.mbox.hidden = true; pararTexto(); return; }
   const pos = s.pos(), playing = s.playing(), t = now();
-  let y;
+  let y, onde;
   if (sc) {
     const sm = scoreMap(dur), k = sm.kAt(pos), n = Math.max(0, Math.min(sm.K - 1, Math.floor(k))), m = sc.M[sc.order[n]], r = mRect(m);
     S.cursor.hidden = true;
@@ -1740,23 +1747,25 @@ function frame() {
     const sig = m.id + '|' + Math.round(r.x) + '|' + Math.round(r.y) + '|' + Math.round(r.w);
     if (sig !== lastScoreSig) { lastScoreSig = sig; S.mbox.style.cssText = `left:${r.x}px;top:${r.y - r.h * 0.6}px;width:${r.w}px;height:${r.h * 1.9}px`; }
     S.mbar.style.left = Math.max(0, Math.min(1, k - n)) * 100 + '%';
-    y = r.y - r.h * 1.2;
+    y = r.y - r.h * 1.2; onde = { id: m.id, f: k - n };
   } else {
     let pf;
     if (lineOn()) {
       const ln = lineMap(dur), k = ln.kAt(pos), n = Math.floor(k), u = ln.lm.U[ln.lm.order[n]];
       pf = u.pf0 + (k - n) * (u.pf1 - u.pf0);
     } else pf = lerp(timeMap(dur).pts, pos, 't', 'pf');
-    y = pxOf(pf);
+    y = pxOf(pf); onde = { pf };
     S.mbox.hidden = true;
     S.cursor.hidden = !scrollOn;
     S.cursor.style.top = y + 'px';
   }
   if (Math.abs(pos - lastPos) > 1500) follow = t + 1500;
   lastPos = pos;
+  const tx = texto && seguirTexto(onde, pos / dur, scrollOn);
+  if (texto && !tx) return;
   /* editando o Roteiro a cifra fica parada; com o Marcar ligado ela acompanha a música */
   if (!scrollOn || (editing && !marking) || t < holdUntil || (!playing && t > follow)) return;
-  const el = S.el, target = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, S.box.offsetTop + y - el.clientHeight * 0.3));
+  const el = tx ? tx.el : S.el, target = Math.max(0, Math.min(el.scrollHeight - el.clientHeight, (tx ? tx.y : S.box.offsetTop + y) - el.clientHeight * 0.3));
   const d = target - el.scrollTop;
   if (Math.abs(d) < 0.5) return;
   el.scrollTop += Math.abs(d) > el.clientHeight * 1.5 ? d : d * 0.12;

@@ -101,6 +101,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/partitura.js` | leitura do PDF: linhas de texto, OCR de páginas escaneadas (Tesseract), pautas e barras de compasso lidas da imagem, fórmula de compasso e andamento escritos, modelo da partitura com ritornelos/casas/D.C./D.S./Coda/Fine |
 | `js/cifra-texto.js` | cifra em texto (ver [Cifra em texto](#cifra-em-texto-jscifra-textojs)): junta o que foi lido do PDF, chama o conversor e mostra o painel `.cxPainel` (ver, editar, mudar o tom, ver em graus, baixar, desfazer correções); botão `#txtBtn` |
 | `js/conversor.js` | funções puras: textos com posição + compassos → cifra em texto (`converter`), para cifra com letra e para partitura/grade |
+| `js/guia-texto.js` | funções puras: ligam cada compasso ou altura do PDF ao item da cifra em texto (rolagem com a música) |
 | `js/chordpro.js` | funções puras do formato ChordPro: o modelo da cifra em texto (descrito no começo do arquivo), ler, escrever e o HTML da tela |
 | `js/acordes.js` | funções puras: reconhecer um acorde, arrumar a grafia e separar nota, tipo e baixo (`lerAcorde`, a base para transpor) |
 | `js/transpor.js` | funções puras: muda o tom da cifra em texto (`transpor`), escolhe # ou b pelo tom de destino e descobre o tom quando ele não está escrito (`tomDaCifra`, `estimarTom`) |
@@ -124,7 +125,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 - **Escrita em variável de outro módulo.** Um `import` não pode ser reatribuído, então o dono exporta um
   setter: `setCurPath`, `setPlSkipFind`, `setFollow`, `setPopId` (app.js), `setPendingAuto`
   (spotify-premium.js), `setGFolder` (drive.js).
-- **Funções puras** (`nomes.js`, `memoria.js`, `afinacao.js`, `diagramas.js`, `campo.js`, `conversor.js`, `chordpro.js`, `acordes.js`, `transpor.js`, `leitor.js`, `desenhos.js`) não tocam no DOM e recebem o `store` como parâmetro
+- **Funções puras** (`nomes.js`, `memoria.js`, `afinacao.js`, `diagramas.js`, `campo.js`, `conversor.js`, `guia-texto.js`, `chordpro.js`, `acordes.js`, `transpor.js`, `leitor.js`, `desenhos.js`) não tocam no DOM e recebem o `store` como parâmetro
   opcional, para os testes unitários passarem um armazenamento falso.
 
 ## Estado compartilhado
@@ -381,7 +382,8 @@ Com todas as linhas ignoradas não há ordem para seguir: `lineOn()` devolve `nu
 
 ### Cifra em texto (`js/cifra-texto.js`)
 
-O botão "Ver em texto" (`#txtBtn`, na barra do PDF; no celular, dentro do ⋮) cobre o PDF com a cifra convertida. O PDF nunca muda.
+O botão **TEXTO** (`#txtBtn`, na barra do PDF; no celular, dentro do ⋮) cobre o PDF com a cifra convertida, e passa a se chamar
+**PDF**, que volta. O PDF nunca muda. Quando esse botão não está à vista (celular, modo estudo), o painel mostra o seu próprio **PDF**.
 
 1. `lerCifra(S)` espera o texto (`S.read`) e as pautas, e monta a entrada do conversor: `S.items`, os compassos de `scoreModel()`
    (com os ajustes do Roteiro), Segno e Coda desenhados, tom da pasta, BPM e fórmula de compasso.
@@ -408,9 +410,17 @@ O botão "Ver em texto" (`#txtBtn`, na barra do PDF; no celular, dentro do ⋮) 
    - Não mudam: letra, nomes dos trechos, tablatura (o painel avisa) e acordes soltos no meio de `{comment: …}`.
 6. **Graus**: o botão troca os acordes por graus (`rotulo` de `htmlDaCifra`). O `data-ac` continua sendo o acorde, então o
    diagrama abre igual. Vale para todas as cifras até fechar o app; "Baixar" e "Editar" continuam com os acordes.
+7. **Rolagem com a música**: com o painel aberto, `frame()` (app.js) calcula o lugar no PDF como sempre e `seguirTexto()` acha o
+   mesmo lugar no texto, que rola e destaca (`.cxOn`) o compasso ou a linha. Valem as marcas, o Roteiro, o BPM e a letra
+   sincronizada; Marcar e Roteiro continuam sendo feitos no PDF.
+   - O conversor anota em cada bloco e compasso de onde ele veio (`pf`, `id`). O ChordPro não guarda isso, então
+     `montarGuia()` (`guia-texto.js`) casa o que foi convertido com o que está na tela; linhas corrigidas, incluídas ou apagadas
+     não tiram as outras do lugar. A ligação é refeita quando a cifra é redesenhada.
+   - Texto escrito à mão, de um PDF sem acordes: rola pela fração da música, sem destaque.
+   - Editando, o texto não rola.
 
 Os modelos de `leitor-modelos.js` são das letras das grades impressas mais comuns (Times negrito e sinais de música); outra
-letra é lida com menos certeza. A rolagem automática segue o PDF, não o texto.
+letra é lida com menos certeza.
 
 ### Modo estudo
 
@@ -493,7 +503,7 @@ toque e ele cobriria botões), menos em `tests/instalar.spec.mjs`. O service wor
    no PC (mouse) ela é uns 20% menor que no tablet, para cobrir menos a cifra.
    Em Marcar e no Roteiro as áreas ficam desligadas, porque ali o clique é do compasso ou da linha.
 3. **Onde estão os acordes do PDF** (`acordes-na-pagina.js`): depois de desenhar as páginas, `lerCifra()` e `converter()`
-   leem a cifra como em "Ver em texto", e `pontos` diz o lugar de cada acorde. Por isso vale também para cifra escaneada
+   leem a cifra como em TEXTO, e `pontos` diz o lugar de cada acorde. Por isso vale também para cifra escaneada
    (a leitura da imagem fica em `p.lidos`, para não ser feita duas vezes). As áreas são em % da página e seguem zoom e giro.
    O PDF fica no tom original, então o diagrama dele também.
 4. **Posições** (`diagramas.js`): não há tabela de acordes. `procurar()` testa as casas que a mão alcança e `avaliar()` dá
@@ -509,7 +519,7 @@ toque e ele cobriria botões), menos em `tests/instalar.spec.mjs`. O service wor
 1. **Diálogo** (`#campo`, botão "Campo" no cabeçalho): os 7 acordes do tom, com sétima ou em tríades. Tom menor mostra o
    natural e o harmônico (é dele que vem o V7). Tocar num acorde abre o dicionário por cima.
 2. **Com cifra aberta** (`cifraNoTom()`, em `cifra-texto.js`): o tom é o dela, os acordes que ela usa ficam em destaque com a
-   contagem, e embaixo vem a lista dos acordes dela com o grau. Valem as correções (`ce_texto:`); com o painel "Ver em texto"
+   contagem, e embaixo vem a lista dos acordes dela com o grau. Valem as correções (`ce_texto:`); com o painel da cifra em texto
    aberto, o tom é o que está na tela. Sem cifra, serve para consultar qualquer tom.
 3. **Escolher o tom** corrige o escrito ou calculado (`tom` em `ce_cifra:<nome>`, sempre no tom original do PDF, mesmo com a
    cifra transposta). "Voltar ao automático" apaga.
@@ -587,7 +597,8 @@ três modelos, nesta prioridade:
 
 A partitura mostra o quadro do compasso (`mbox`) com uma barrinha de progresso; as outras, a
 linha-cursor. A rolagem pausa por 3–4 s quando o usuário rola à mão (`holdUntil`) e continua seguindo por
-1,5 s depois de um salto ou de uma pausa (`follow`).
+1,5 s depois de um salto ou de uma pausa (`follow`). Com a cifra em texto aberta, quem rola é ela (ver
+[Cifra em texto](#cifra-em-texto-jscifra-textojs)).
 
 **BPM** (`tempoNow` em `tempo.js`), nesta ordem: o do usuário (digitado ou "Toque"), o escrito na
 partitura, o medido no MP3, o da base pública do Deezer; meio ou dobro são corrigidos pela duração.

@@ -58,6 +58,27 @@ for (const [nome, viewport] of [['em pé', { width: 390, height: 844 }], ['peque
       expect(await ruins(page, '#ritmoPop')).toEqual([]);
     });
 
+    test('cifra em texto: botões à mão e o compasso que toca à vista, com e sem o modo estudo', async ({ page }) => {
+      await page.goto('/');
+      await abrirExemplo(page);
+      await page.locator('#zExit').click();
+      await esperarCompassos(page);
+      await page.locator('#maisBtn').click();
+      await expect(page.locator('#txtBtn')).toHaveText('TEXTO');
+      await page.locator('#txtBtn').click();
+      await expect(page.locator('.cxPainel [data-a=editar]')).toBeEnabled({ timeout: 30_000 });
+      await audio.irPara(page, 80);
+      await expect(page.locator('.cxOn')).toBeInViewport({ ratio: 1 });
+      expect(await ruins(page, '.cxBar')).toEqual([]);
+      /* sobra lugar para a cifra: os botões e o aviso ficam em duas fileiras */
+      expect((await page.locator('.cxBar').boundingBox()).height).toBeLessThan(95);
+      await page.locator('#zHead').click();
+      await expect(page.locator('.cxOn')).toBeInViewport({ ratio: 1 });
+      expect(await ruins(page, '.cxBar')).toEqual([]);
+      await page.locator('.cxPainel [data-a=fechar]').click();
+      await expect(page.locator('.cxPainel')).toHaveCount(0);
+    });
+
     test('o ajuste do compasso cabe inteiro na tela', async ({ page }) => {
       await page.goto('/');
       await abrirExemplo(page);

@@ -12,6 +12,8 @@ import { ehAcorde, arrumarAcorde } from './acordes.js';
      imagem                               true = cifra escaneada, lida por leitor.js e pelo OCR,
      compasso, bpm, tom, nome             o que o app já sabe (fórmula lida, andamento, tom da pasta, nome do arquivo) }
    Saída: { modelo, tipo: 'letra' | 'grade' | '', avisos: [texto], pontos }; tipo '' = não achou acordes.
+   Cada bloco (letra) e cada compasso (grade) do modelo leva `pf`, a altura dele no PDF (página + fração), e o compasso leva
+   também o `id` do scoreModel(): é o que a rolagem com a música usa (guia-texto.js). O texto ChordPro não guarda isso.
    pontos = [{ pi, x, x1, y, h, ac }]: onde cada acorde está escrito na página, na ordem de leitura. */
 export function converter(e) {
   /* PDF recortado: o que ficou fora do papel não aparece para quem lê */
@@ -63,6 +65,8 @@ const textoDe = r => { let t = '', fim = -1e9; for (const p of palavras(r.it)) {
 
 function letra(e) {
   const m = vazio(), avisos = [];
+  /* topo da linha, igual ao pf das linhas de readRows (partitura.js) */
+  const pf = r => r.pi + Math.max(0, (r.y - r.h) / (e.paginas[r.pi]?.h || 1e9));
   /* fonte de largura fixa (Cifra Club): todos os textos dela têm a mesma largura por letra */
   const porFonte = new Map();
   for (const t of e.itens) if (t.s.length > 0) { if (!porFonte.has(t.f)) porFonte.set(t.f, []); porFonte.get(t.f).push([t.w / [...t.s].length / t.h, t.s]); }
@@ -93,7 +97,7 @@ function letra(e) {
     else if ((c = /^composi[çc][ãa]o(?:\s+de)?\s*:?\s*(.+)/i.exec(t))) m.composicao = c[1];
     else if (Math.round(r.h) === hs[0] && r.h > corpo * 1.15) m.titulo = (m.titulo ? m.titulo + ' ' : '') + t;
     else if (Math.round(r.h) === hs[1] && r.h > corpo * 1.15) m.artista = (m.artista ? m.artista + ' ' : '') + t;
-    else if (t && !/^\d+$/.test(t)) m.blocos.push({ tipo: 'secao', texto: t });
+    else if (t && !/^\d+$/.test(t)) m.blocos.push({ tipo: 'secao', texto: t, pf: pf(r) });
   }
   if (!m.artista) { const p = /^(.+?)\s+[-–]\s+(.+)$/.exec(m.titulo); if (p) { m.titulo = p[1]; m.artista = p[2]; } }
 
@@ -155,18 +159,18 @@ function letra(e) {
   for (let i = 0; i < L.length; i++) {
     const a = L[i], ant = L[i - 1];
     if (ant && a.r.pi === ant.r.pi && a.r.y - ant.r.y > passo * 1.45) vz();
-    if (a.k === 'info') { if (!/afina[çc][ãa]o:\s*E\s+A\s+D\s+G\s+B\s+E\s*$/i.test(a.t)) m.blocos.push({ tipo: 'secao', texto: a.t }); continue; }
-    if (a.sec) { if (a.k === 'secao') vz(); m.blocos.push({ tipo: 'secao', texto: a.sec }); }
+    if (a.k === 'info') { if (!/afina[çc][ãa]o:\s*E\s+A\s+D\s+G\s+B\s+E\s*$/i.test(a.t)) m.blocos.push({ tipo: 'secao', texto: a.t, pf: pf(a.r) }); continue; }
+    if (a.sec) { if (a.k === 'secao') vz(); m.blocos.push({ tipo: 'secao', texto: a.sec, pf: pf(a.r) }); }
     if (a.k === 'secao') continue;
     if (a.k === 'tab') {
-      const b = m.blocos.at(-1)?.tipo === 'tab' ? m.blocos.at(-1) : (m.blocos.push({ tipo: 'tab', linhas: [] }), m.blocos.at(-1));
+      const b = m.blocos.at(-1)?.tipo === 'tab' ? m.blocos.at(-1) : (m.blocos.push({ tipo: 'tab', linhas: [], pf: pf(a.r) }), m.blocos.at(-1));
       b.linhas.push(emColunas(a.ps, col, cw).texto.trimEnd()); continue;
     }
-    if (a.k === 'letra') { m.blocos.push({ tipo: 'linha', partes: [{ ac: '', txt: emColunas(a.ps, col, cw).texto.trimEnd() }] }); continue; }
+    if (a.k === 'letra') { m.blocos.push({ tipo: 'linha', partes: [{ ac: '', txt: emColunas(a.ps, col, cw).texto.trimEnd() }], pf: pf(a.r) }); continue; }
     /* linha de acordes: junta com a letra logo embaixo (a primeira da outra página, se o papel acabou no meio) */
     const b = L[i + 1], junto = b && b.k === 'letra' && !b.sec && !a.sec && (b.r.pi !== a.r.pi || b.r.y - a.r.y < passo * 1.45);
-    if (junto) { m.blocos.push({ tipo: 'linha', partes: casar(a.ps, emColunas(b.ps, col, cw), cw) }); i++; }
-    else m.blocos.push({ tipo: 'linha', partes: soAcordes(a.ps, cw) });
+    if (junto) { m.blocos.push({ tipo: 'linha', partes: casar(a.ps, emColunas(b.ps, col, cw), cw), pf: pf(a.r) }); i++; }
+    else m.blocos.push({ tipo: 'linha', partes: soAcordes(a.ps, cw), pf: pf(a.r) });
   }
   while (m.blocos.at(-1)?.tipo === 'vazia') m.blocos.pop();
   /* foto de partitura em que as pautas não foram achadas: o OCR traz só letras soltas, que virariam acordes falsos */
@@ -439,7 +443,8 @@ function grade(e) {
     for (const c of cs) {
       const antes = [c.segno && '𝄋', c.coda && '⊕ Coda', ...c.antes.filter(t => !(c.coda && /^coda$/i.test(t)))].filter(Boolean).join(' ');
       if (!l || antes) linhasG.push(l = { antes, depois: '', comps: [] });
-      const k = { ini: c.repStart ? '|:' : '|', volta: c.volta || '', acs: c.acs, igual: c.igual && !c.acs.length, fim: c.repEnd ? ':|' : '|' };
+      const k = { ini: c.repStart ? '|:' : '|', volta: c.volta || '', acs: c.acs, igual: c.igual && !c.acs.length, fim: c.repEnd ? ':|' : '|',
+        id: c.id, pf: c.pi + c.fy0 + (c.fy1 - c.fy0) * cs.indexOf(c) / cs.length };
       l.comps.push(k); ant = k;
       const dp = [...c.depois]; if (c.toCoda && !c.ds && !c.dc && !dp.concat(c.antes, antes).some(t => /coda|⊕/i.test(t))) dp.push('⊕');
       if (c.times > 2 && !dp.concat(c.antes).some(t => /\dx/i.test(t))) dp.push(c.times + 'x');

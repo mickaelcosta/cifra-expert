@@ -309,6 +309,8 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .tabbar .tctl button,.pdfbar .parBtn{min-height:30px;height:30px;padding:0 12px;font-size:13px;background:transparent;color:inherit;border:1px solid #ffffff40}
 .tabbar .tctl button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#000}
 .tabbar .tctl [hidden],.pdfbar .parBtn[hidden]{display:none}
+/* ícone só no menu ⋮ do celular */
+.pdfbar .parBtn svg{display:none;width:20px;height:20px;fill:currentColor;flex:none}
 .tabbar .tmsg{flex-basis:100%;color:#d6d6d6;font-size:13px;padding:0 6px 2px}
 .tabbar .tmsg[hidden]{display:none}
 /* no menu do modo estudo os controles da tab usam as cores do menu (claro ou escuro) */
@@ -513,6 +515,9 @@ body.dragging iframe{pointer-events:none}
   .pdfbar .mpop[hidden]{display:none}
   .mpop .ib,.pdfbar .mpop .parBtn{width:100%;height:44px;min-height:44px;padding:0 10px;border:0;border-radius:8px;display:flex;align-items:center;justify-content:flex-start;gap:12px;font-size:15px;font-weight:400}
   .mpop .ib span{display:inline}
+  /* os itens do menu começam na mesma coluna, com ou sem ícone */
+  .pdfbar .mpop .parBtn svg{display:block}
+  .pdfbar .mpop .parBtn:not(:has(svg)){padding-left:42px}
   .pdfbar .mpop [hidden]{display:none}
   /* o que o app lembra abre dentro do próprio menu */
   .mpop .memWrap #memPop{position:static;width:auto;border:0;border-radius:0;box-shadow:none}
@@ -556,8 +561,7 @@ body.dragging iframe{pointer-events:none}
 /* cabe em uma tela só, mesmo em celular baixo */
 @media(max-height:700px){.wl{max-height:96vh}.wl .in{max-height:96vh;gap:10px;padding:14px 16px}.wl .wSob{margin-top:-6px;padding-bottom:10px}.wl .opts button,.wl .wDemo{min-height:44px}}
 @media(max-height:500px){.wl{width:min(720px,94vw)}.wl .in{grid-template-columns:1fr 1fr;gap:8px 20px}.wl .in>:not(.wq){grid-column:1/-1}.wl .wq{align-content:start}}
-.pdfbar .parBtn[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#000}
-/* a ajuda do canto fala da rolagem do PDF, que está atrás do painel */
+/* a ajuda do canto fala do Marcar e do Roteiro, que são feitos no PDF, atrás do painel */
 .score:has(.cxPainel) #status{display:none}
 /* cifra em texto (js/cifra-texto.js): painel por cima do PDF, com o editor ao lado (ou em cima, em tela estreita) */
 .cxPainel{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);container:painel/inline-size}
@@ -574,6 +578,8 @@ body.dragging iframe{pointer-events:none}
 /* largura fixa: o + não foge do dedo enquanto o nome do tom muda */
 .cxTom [data-a=original]{min-width:116px;padding:0 8px}
 .cxTom [data-a=original]:disabled{opacity:1}
+/* o botão da barra do PDF, logo acima, já faz isto; o do painel é para quando ele está no menu ⋮ ou escondido (modo estudo) */
+@media(min-width:521px) and (min-height:501px){html:not(.estudo) .cxBar [data-a=fechar]{display:none}}
 .cxTom i{font-style:normal;color:var(--acl)}
 .cxBar small{color:var(--mute);font-size:13px;margin-left:4px}
 .cxAv{margin:0;padding:6px 12px;font-size:13px;line-height:1.35;background:color-mix(in srgb,var(--warn) 18%,var(--paper));border-bottom:1px solid var(--line)}
@@ -609,6 +615,9 @@ body.dragging iframe{pointer-events:none}
 .cxC b{white-space:nowrap}
 .cxC em{position:absolute;top:-1px;left:-1px;right:30%;border-top:1px solid var(--ink);padding-left:4px;font:italic 11px/1.2 inherit;font-size:11px;color:var(--ink)}
 .cxIg{color:var(--mute)}
+/* o que está tocando: no compasso, uma barrinha (--p) mostra quanto dele já passou */
+.cxL.cxOn,.cxTab.cxOn{--luz:color-mix(in srgb,var(--acl) 16%,var(--paper));background:var(--luz);border-radius:4px;box-shadow:-8px 0 0 var(--luz),-11px 0 0 var(--acl)}
+.cxC.cxOn{background:linear-gradient(var(--acl),var(--acl)) var(--p,0) 0/3px 100% no-repeat,color-mix(in srgb,var(--acl) 20%,transparent);box-shadow:inset 0 0 0 2px var(--acl)}
 .cxDu{border-left:3px double var(--ink)}.cxDf{border-right:3px double var(--ink)}
 .cxAb{border-left:4px solid var(--ink)}.cxFe,.cxFim{border-right:4px solid var(--ink)}
 .cxAb::before,.cxFe::after{content:':';position:absolute;top:50%;transform:translateY(-54%);color:var(--ink);font-weight:800;font-size:20px;line-height:1}
@@ -616,6 +625,9 @@ body.dragging iframe{pointer-events:none}
 @container painel (max-width:760px){.cxCorpo{flex-direction:column}.cxLado{border-right:0;border-bottom:1px solid var(--line)}}
 /* no celular o editor ocupa tudo; "Pronto" mostra o resultado */
 @container painel (max-width:520px){.cxPainel.edit .cxFolha{display:none}.cxLado{border-bottom:0}}
+/* celular: os botões cabem em uma linha, para sobrar altura para a cifra */
+@container painel (max-width:520px){.cxBar{gap:6px 4px;padding:6px}.cxBar button{padding:0 9px;font-size:13px}.cxTom button{min-width:34px;padding:0}.cxTom [data-a=original]{min-width:82px;padding:0 4px}}
+@container painel (max-width:380px){.cxTom [data-a=original]{min-width:58px}.cxTom [data-a=original] span{display:none}}
 @container folha (max-width:700px){.cxCs{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @container folha (max-width:430px){.cxL{font-size:16px}.cxC{padding:6px;gap:0 6px;font-size:14px}}
 /* modo estudo: a cifra ocupa toda a coluna, com um menu flutuante */
