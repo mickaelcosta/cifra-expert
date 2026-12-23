@@ -31,7 +31,7 @@ O Cifra Expert roda no navegador e serve para estudar cifras e partituras com a 
 você abre o PDF da cifra (ou uma tab do Guitar Pro/MusicXML, que o app desenha e toca), o app acha a música (YouTube, Spotify ou um MP3 seu) e a cifra rola sozinha no
 ritmo da gravação. Por cima disso há loop A–B, velocidade reduzida, marcas de sincronia, Roteiro
 (ordem de execução com ritornelos e repetições), modo estudo, playlist do Spotify que abre a cifra de cada
-música, uma memória por cifra que reabre tudo do jeito que você deixou, um afinador pelo microfone e um dicionário de acordes.
+música, uma memória por cifra que reabre tudo do jeito que você deixou, um afinador pelo microfone, um dicionário de acordes e o campo harmônico do tom, com a cifra em graus.
 
 Não há servidor nem build: são arquivos estáticos (HTML, CSS e módulos ES) publicados no GitHub Pages
 em https://mickaelcosta.github.io/cifra-expert/. Tudo o que o usuário faz fica no próprio navegador
@@ -89,6 +89,8 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/dicionario.js` | dicionário de acordes (ver [Dicionário de acordes](#dicionário-de-acordes-jsdicionariojs)): diálogo `#acor` (botão `#acBtn`), janelinha `#acPop` que abre em cima de um acorde da cifra, desenho do diagrama em SVG, instrumento em `ce_acordes` |
 | `js/acordes-na-pagina.js` | acha onde cada acorde está escrito na página do PDF (`S.acordes`) e põe por cima as áreas `.acs [data-ac]`, que abrem a janelinha |
 | `js/diagramas.js` | funções puras do dicionário: notas de um acorde (`notasDoAcorde`, `graus`), posições no braço de cada instrumento (`posicoes`) e os dedos (`dedilhar`) |
+| `js/campo-harmonico.js` | campo harmônico (ver [Campo harmônico e graus](#campo-harmônico-e-graus-jscampo-harmonicojs)): diálogo `#campo` (botão `#chBtn`), escolha do tom, acordes da cifra com o grau de cada um |
+| `js/campo.js` | funções puras: grau de um acorde (`grauDoAcorde`), campo de um tom (`campoHarmonico`) e o que a cifra usa dele (`analisar`) |
 | `js/nuvem.js` | conta e nuvem (Supabase, só com `fetch`): login com Google ou link por e-mail, sincronização da memória por cifra, de algumas preferências e das cifras enviadas (avulsas e pastas); botão `#contaBtn` e diálogo `#conta`. Funções puras exportadas para os testes: `vaiParaNuvem`, `aplicarLinhas`, `fila`, `config`, `loginEsperado` |
 | `js/memoria.js` | funções puras da memória por cifra (`lembrar`, `guardar`, `guardarMusica`, `musicaDaAba`, `esquecer`, `resumo`) |
 | `js/youtube.js` | aba YouTube: IFrame Player API, busca pela Data API (com cache), detecção de anúncio, volume |
@@ -97,7 +99,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/audio.js` | aba Áudio (MP3): arquivo de áudio, medição de BPM do áudio, BPM público do Deezer, pasta de músicas pareada com as cifras |
 | `js/drive.js` | Google Drive: login (Google Identity Services), escolher pasta, listar PDFs e tabs recursivamente, baixar a cifra |
 | `js/partitura.js` | leitura do PDF: linhas de texto, OCR de páginas escaneadas (Tesseract), pautas e barras de compasso lidas da imagem, fórmula de compasso e andamento escritos, modelo da partitura com ritornelos/casas/D.C./D.S./Coda/Fine |
-| `js/cifra-texto.js` | cifra em texto (ver [Cifra em texto](#cifra-em-texto-jscifra-textojs)): junta o que foi lido do PDF, chama o conversor e mostra o painel `.cxPainel` (ver, editar, mudar o tom, baixar, desfazer correções); botão `#txtBtn` |
+| `js/cifra-texto.js` | cifra em texto (ver [Cifra em texto](#cifra-em-texto-jscifra-textojs)): junta o que foi lido do PDF, chama o conversor e mostra o painel `.cxPainel` (ver, editar, mudar o tom, ver em graus, baixar, desfazer correções); botão `#txtBtn` |
 | `js/conversor.js` | funções puras: textos com posição + compassos → cifra em texto (`converter`), para cifra com letra e para partitura/grade |
 | `js/chordpro.js` | funções puras do formato ChordPro: o modelo da cifra em texto (descrito no começo do arquivo), ler, escrever e o HTML da tela |
 | `js/acordes.js` | funções puras: reconhecer um acorde, arrumar a grafia e separar nota, tipo e baixo (`lerAcorde`, a base para transpor) |
@@ -115,14 +117,14 @@ registra o service worker (fica separado para a instalação e as atualizações
   importa deles. Funciona porque nada é usado no momento do import: cada módulo de aba exporta uma função
   `iniciar…()` com o código que roda ao carregar a página, e o `app.js` a chama no mesmo ponto em que esse
   código ficava antes (ordem de inicialização: `iniciarDrive` → `iniciarTab` → abas → `iniciarSpotifyLink` →
-  `iniciarSpotifyPremium` → `iniciarAudio` → `iniciarYouTube` → `iniciarTempo` → `iniciarAfinador` → `iniciarDicionario` → `iniciarRoteiroLetra` → `iniciarCifraTexto`; `iniciarNuvem` fica no fim, junto do início da página, porque pode chamar `flash`
+  `iniciarSpotifyPremium` → `iniciarAudio` → `iniciarYouTube` → `iniciarTempo` → `iniciarAfinador` → `iniciarDicionario` → `iniciarCampo` → `iniciarRoteiroLetra` → `iniciarCifraTexto`; `iniciarNuvem` fica no fim, junto do início da página, porque pode chamar `flash`
   logo ao abrir). O `nuvem.js` não importa o `app.js`: recebe dele as funções das cifras enviadas em `iniciarNuvem({ … })`.
 - **Observar o localStorage.** `observarStore(fn)` (`util.js`) avisa toda escrita feita por `store.set`; é assim que a nuvem
   sabe o que mudou sem cada módulo chamar a nuvem.
 - **Escrita em variável de outro módulo.** Um `import` não pode ser reatribuído, então o dono exporta um
   setter: `setCurPath`, `setPlSkipFind`, `setFollow`, `setPopId` (app.js), `setPendingAuto`
   (spotify-premium.js), `setGFolder` (drive.js).
-- **Funções puras** (`nomes.js`, `memoria.js`, `afinacao.js`, `diagramas.js`, `conversor.js`, `chordpro.js`, `acordes.js`, `transpor.js`, `leitor.js`, `desenhos.js`) não tocam no DOM e recebem o `store` como parâmetro
+- **Funções puras** (`nomes.js`, `memoria.js`, `afinacao.js`, `diagramas.js`, `campo.js`, `conversor.js`, `chordpro.js`, `acordes.js`, `transpor.js`, `leitor.js`, `desenhos.js`) não tocam no DOM e recebem o `store` como parâmetro
   opcional, para os testes unitários passarem um armazenamento falso.
 
 ## Estado compartilhado
@@ -137,6 +139,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `el`, `box`, `cursor`, `mbox`, `mbar` | elementos da cifra: área com rolagem, contêiner das páginas, linha-cursor (cifra com letra) e quadro do compasso atual (partitura) |
 | `pages[]` | `{ page, el, w, h, staves, canvas }` por página; `staves` vem de `findStaves()`; `lidos` guarda a leitura da imagem (cifra escaneada), para não refazê-la |
 | `acordes` | onde cada acorde está escrito, por página (`acordes-na-pagina.js`): as áreas do dicionário saem daqui |
+| `texto` | a cifra convertida em ChordPro na mesma leitura (`''` = sem acordes); o Campo harmônico tira daqui o tom e os acordes |
 | `rows[]`, `items[]`, `lyric[]` | linhas de texto do PDF (`{ pf, fx, text }`), palavras soltas e as linhas que parecem letra (`readRows()`) |
 | `lyr`, `lyrLines`, `lyrKey`, `lyrState` | letra sincronizada alinhada (`[{ t, pf }]`) e o estado da busca (`busca`, `ok`, `nao-casou`, `sem-letra`) |
 | `marks[]` | marcas de sincronia do usuário: `{ t, pf }` (cifra), `{ t, li }` (linha do Roteiro da letra) ou `{ t, mi }` (compasso) |
@@ -397,11 +400,14 @@ O botão "Ver em texto" (`#txtBtn`, na barra do PDF; no celular, dentro do ⋮) 
 5. **Tom**: − e + sobem e descem meio tom; tocar no nome do tom volta ao original. Só o número de semitons fica guardado
    (`ce_tom:<nome>`): o texto continua no tom original e `transpor()` é aplicado na hora de mostrar e de baixar. Por isso
    "Editar" mostra a cifra no tom original, com os botões do tom desligados, e "Pronto" volta ao tom escolhido.
-   - Tom de partida: o `{key: …}` (escrito na cifra ou o da pasta); sem ele, `estimarTom()` calcula pelos acordes.
+   - Tom de partida: o `{key: …}` (escrito na cifra ou o da pasta); sem ele, `estimarTom()` calcula pelos acordes. O tom escolhido
+     no Campo harmônico vale mais que os dois; escrever outro `{key: …}` no Editar desfaz a escolha.
    - Tom de destino: o de armadura mais simples (Db, não C#; C#m, não Dbm); no empate, F# e Ebm.
    - Nota da escala recebe o nome que tem na escala do tom novo. Nota de fora guarda a função que tinha (o Eb de G vira
      F em A; o C#° de C vira D#° em D). O baixo acompanha o acorde (B/D#, não B/Eb). Cb, Fb, E# e B# viram B, E, F e C.
    - Não mudam: letra, nomes dos trechos, tablatura (o painel avisa) e acordes soltos no meio de `{comment: …}`.
+6. **Graus**: o botão troca os acordes por graus (`rotulo` de `htmlDaCifra`). O `data-ac` continua sendo o acorde, então o
+   diagrama abre igual. Vale para todas as cifras até fechar o app; "Baixar" e "Editar" continuam com os acordes.
 
 Os modelos de `leitor-modelos.js` são das letras das grades impressas mais comuns (Times negrito e sinais de música); outra
 letra é lida com menos certeza. A rolagem automática segue o PDF, não o texto.
@@ -497,6 +503,20 @@ toque e ele cobriria botões), menos em `tests/instalar.spec.mjs`. O service wor
    - Violões: a nota mais grave é o baixo do acorde. Cavaquinho e bandolim ignoram o baixo e a tela avisa.
    - Leitura brasileira: C7+ = C7M, C° com sétima diminuta, C4 sem terça, C9 = nona acrescentada (com sétima é C7(9)).
    - As afinações são as do afinador (`AFINACOES`).
+
+### Campo harmônico e graus (`js/campo-harmonico.js`)
+
+1. **Diálogo** (`#campo`, botão "Campo" no cabeçalho): os 7 acordes do tom, com sétima ou em tríades. Tom menor mostra o
+   natural e o harmônico (é dele que vem o V7). Tocar num acorde abre o dicionário por cima.
+2. **Com cifra aberta** (`cifraNoTom()`, em `cifra-texto.js`): o tom é o dela, os acordes que ela usa ficam em destaque com a
+   contagem, e embaixo vem a lista dos acordes dela com o grau. Valem as correções (`ce_texto:`); com o painel "Ver em texto"
+   aberto, o tom é o que está na tela. Sem cifra, serve para consultar qualquer tom.
+3. **Escolher o tom** corrige o escrito ou calculado (`tom` em `ce_cifra:<nome>`, sempre no tom original do PDF, mesmo com a
+   cifra transposta). "Voltar ao automático" apaga.
+4. **Graus** (`grauDoAcorde`): contados pela escala maior da tônica (em Am, C é bIII). Fora da escala vale o bemol, menos no
+   diminuto de passagem (#I°) e no #IV. O tipo do acorde fica como está escrito, e o baixo vira intervalo: C/E é I/3ª.
+5. **Do campo ou de fora** (`analisar`): conta a terça, a quinta e a sétima; baixo, sexta e tensões não. "Prepara" só aparece
+   quando o dominante ou o diminuto vem mesmo antes do acorde que ele puxa.
 
 ### Monitoramento de erros (Sentry)
 
@@ -624,7 +644,7 @@ cifra (`<prefixo><nome do PDF>`).
 
 | Prefixo | Valor |
 | --- | --- |
-| `ce_cifra:` | memória por cifra (`memoria.js`): `{ musicas: { yt, prem, link, file }, rate, zoom, rot, lp }`; nas tabs também `faixa: { i, nome }`, `metro`, `trecho: [tick início, tick fim]`, `som: 'musica'`, `sinc: [marcas de sincronia]` `mudas: [índices das trilhas silenciadas]`, só quando diferem do arquivo, e `vols: { índice da trilha: volume em % }`, só as fora de 100% (zoom em %) |
+| `ce_cifra:` | memória por cifra (`memoria.js`): `{ musicas: { yt, prem, link, file }, rate, zoom, rot, lp, tom }` (`tom` = o escolhido no Campo harmônico); nas tabs também `faixa: { i, nome }`, `metro`, `trecho: [tick início, tick fim]`, `som: 'musica'`, `sinc: [marcas de sincronia]` `mudas: [índices das trilhas silenciadas]`, só quando diferem do arquivo, e `vols: { índice da trilha: volume em % }`, só as fora de 100% (zoom em %) |
 | `ce_marks:` | marcas de sincronia (`S.marks`) |
 | `ce_score:` | Roteiro da partitura (`S.edits`) |
 | `ce_lscore:` | Roteiro da letra (`S.ledits`): `{ L<n>: { ignore, jump, fine }, reps: [{ a: 'L<n>', b: 'L<n>', n }] }` (primeira linha, última linha, vezes). O formato antigo (`repStart`, `repEnd`, `times` na linha) é convertido ao abrir por `migrar()` |

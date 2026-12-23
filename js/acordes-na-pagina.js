@@ -5,6 +5,8 @@ import { S } from './app.js';
 import { lerCifra } from './cifra-texto.js';
 import { converter } from './conversor.js';
 import { acordesProntos } from './dicionario.js';
+import { campoPronto } from './campo-harmonico.js';
+import { escreverChordPro } from './chordpro.js';
 
 /* s.acordes = [{ pi, x, x1, y, h, ac }] em pontos do PDF, na ordem da música; undefined enquanto lê */
 export const acordesDaPagina = s => s.acordes ? s.acordes.map(a => a.ac) : null;
@@ -13,16 +15,19 @@ export async function acharAcordesDaPagina(s, rot) {
   if (!s.acordes) {
     if (s.lendoAcordes) return;
     s.lendoAcordes = true;
-    let pontos = [];
+    let pontos = [], texto = '';
     try {
       const c = await lerCifra(s);
       if (!c) return;
-      pontos = converter(c.entrada).pontos;
+      const r = converter(c.entrada);
+      pontos = r.pontos;
+      if (r.tipo) texto = escreverChordPro(r.modelo);
     } catch (e) { avisarErro('acordes-pdf', e); }
     if (S !== s) return;
     s.acordes = pontos;
+    s.texto = texto; /* a mesma conversão de "Ver em texto": o Campo harmônico tira daqui o tom e os acordes em ordem */
     porAreas(s, s.acRot ?? rot);
-    acordesProntos();
+    acordesProntos(); campoPronto();
   } else porAreas(s, rot);
 }
 /* a página pode ter sido girada enquanto os acordes eram lidos */

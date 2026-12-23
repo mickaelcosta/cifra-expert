@@ -18,6 +18,7 @@ import { abrirTab, fecharTab, iniciarTab, T, tabTocando, tabPlayPause, tabZoom }
 import { iniciarAfinador } from './afinador.js';
 import { iniciarCifraTexto, fecharTexto } from './cifra-texto.js';
 import { iniciarDicionario, fecharPop } from './dicionario.js';
+import { iniciarCampo } from './campo-harmonico.js';
 import { acharAcordesDaPagina, girarAcordes } from './acordes-na-pagina.js';
 import { iniciarNuvem, logado, arquivosMudaram } from './nuvem.js';
 
@@ -1219,6 +1220,7 @@ new ResizeObserver(() => {
 iniciarTempo();
 iniciarAfinador();
 iniciarDicionario();
+iniciarCampo();
 /* ---------- Marcas de correção ----------
    Marca = "neste tempo (t, em ms) a música está aqui". Três tipos, conforme o modelo da cifra:
    { t, pf } posição na cifra; { t, li } linha do Roteiro da letra; { t, mi } id de compasso da partitura.

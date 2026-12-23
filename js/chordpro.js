@@ -129,8 +129,8 @@ export const acordesDoModelo = m => m.blocos.flatMap(b => b.tipo === 'linha' ? b
 
 /* ---------- Mostrar ----------
    HTML da cifra: cada acorde fica em cima da sílaba dele, e a linha quebra entre as palavras em tela estreita sem
-   separar o acorde da letra. */
-export function htmlDaCifra(m) {
+   separar o acorde da letra. `rotulo` troca o que aparece no lugar do acorde (os graus, js/campo.js). */
+export function htmlDaCifra(m, rotulo = ac => ac) {
   const out = [];
   if (m.titulo) out.push('<h2>' + esc(m.titulo) + '</h2>');
   const sub = [m.artista, m.composicao && 'Composição: ' + m.composicao].filter(Boolean);
@@ -141,14 +141,16 @@ export function htmlDaCifra(m) {
     if (b.tipo === 'vazia') out.push('<div class="cxVz"></div>');
     else if (b.tipo === 'secao') out.push('<h3>' + esc(b.texto) + '</h3>');
     else if (b.tipo === 'tab') out.push('<pre class="cxTab">' + esc(b.linhas.join('\n')) + '</pre>');
-    else if (b.tipo === 'linha') out.push(htmlLinha(b.partes));
-    else if (b.tipo === 'grade') out.push('<div class="cxGrade">' + juntarLinhas(b.linhas).map(htmlGrade).join('') + '</div>');
+    else if (b.tipo === 'linha') out.push(htmlLinha(b.partes, rotulo));
+    else if (b.tipo === 'grade') out.push('<div class="cxGrade">' + juntarLinhas(b.linhas).map(l => htmlGrade(l, rotulo)).join('') + '</div>');
   }
   return out.join('\n');
 }
 /* data-ac é o que faz o diagrama abrir em cima do acorde (js/dicionario.js); o que não é acorde fica sem */
-const negrito = ac => '<b' + (ehAcorde(ac) ? ' data-ac="' + esc(ac) + '"' : '') + '>' + esc(ac) + '</b>';
-function htmlLinha(partes) {
+const negrito = (ac, rotulo) => '<b' + (ehAcorde(ac) ? ' data-ac="' + esc(ac) + '"' : '') + '>' + esc(ehAcorde(ac) ? rotulo(ac) : ac) + '</b>';
+/* o acorde opcional "(Dm7)" das margens da grade também é acorde */
+const margem = (t, rotulo) => esc(t.split(/(\s+)/).map(p => p.replace(/^\((.+)\)$/, (tudo, a) => ehAcorde(a) ? '(' + rotulo(a) + ')' : tudo)).join(''));
+function htmlLinha(partes, rotulo) {
   if (!partes.some(p => p.ac)) return '<p class="cxL">' + esc(partes.map(p => p.txt).join('')) + '</p>';
   const soAcorde = !partes.some(p => p.txt.trim());
   /* a palavra não se parte: os pedaços de uma mesma palavra ficam dentro de um .cxP */
@@ -158,7 +160,7 @@ function htmlLinha(partes) {
     const ped = p.txt.match(/\s+|\S+\s*/g) || [''];
     ped.forEach((t, i) => {
       abre();
-      h += '<span class="cxS">' + negrito(i ? '' : p.ac) + '<i>' + esc(t) + '</i></span>';
+      h += '<span class="cxS">' + negrito(i ? '' : p.ac, rotulo) + '<i>' + esc(t) + '</i></span>';
       if (/\s$/.test(t)) fecha();
     });
   }
@@ -171,10 +173,10 @@ function juntarLinhas(ls) {
   for (const l of ls) { const u = out.at(-1); if (u && !l.antes && !u.depois) { u.comps = u.comps.concat(l.comps); u.depois = l.depois; } else out.push({ ...l }); }
   return out;
 }
-function htmlGrade(l) {
+function htmlGrade(l, rotulo) {
   const cs = l.comps.map((c, i) => {
     const cl = ['cxC', c.ini === '|:' && 'cxAb', c.fim === ':|' && 'cxFe', c.ini === '||' && 'cxDu', c.fim === '||' && 'cxDf', c.fim === '|.' && 'cxFim'].filter(Boolean).join(' ');
-    return '<span class="' + cl + '">' + (c.volta ? '<em>' + esc(c.volta.replace(/,/g, '. ')) + '.</em>' : '') + (c.igual ? '<b class="cxIg" title="Repete o compasso anterior">%</b>' : c.acs.map(negrito).join(' ')) + '</span>';
+    return '<span class="' + cl + '">' + (c.volta ? '<em>' + esc(c.volta.replace(/,/g, '. ')) + '.</em>' : '') + (c.igual ? '<b class="cxIg" title="Repete o compasso anterior">%</b>' : c.acs.map(a => negrito(a, rotulo)).join(' ')) + '</span>';
   }).join('');
-  return '<div class="cxGL">' + (l.antes ? '<small>' + esc(l.antes) + '</small>' : '') + '<div class="cxCs">' + cs + '</div>' + (l.depois ? '<small class="cxDp">' + esc(l.depois) + '</small>' : '') + '</div>';
+  return '<div class="cxGL">' + (l.antes ? '<small>' + margem(l.antes, rotulo) + '</small>' : '') + '<div class="cxCs">' + cs + '</div>' + (l.depois ? '<small class="cxDp">' + margem(l.depois, rotulo) + '</small>' : '') + '</div>';
 }

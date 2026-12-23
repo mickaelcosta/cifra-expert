@@ -9,18 +9,18 @@ import { lerChordPro, ehBarra, acordesDoModelo } from './chordpro.js';
    dele: o Eb de uma cifra em G vira F em A, e o C#° de C vira D#° em D. */
 const QUINTAS = 'FCGDAEB', ALTURA = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5]; /* lugar 0 a 11 → semitons acima de C */
 const mod = (a, b) => (a % b + b) % b;
-const lugar = nota => QUINTAS.indexOf(nota[0]) - 1 + (nota[1] === '#' ? 7 : nota[1] === 'b' ? -7 : 0);
-const altura = p => ALTURA[mod(p, 12)];
+export const lugar = nota => QUINTAS.indexOf(nota[0]) - 1 + (nota[1] === '#' ? 7 : nota[1] === 'b' ? -7 : 0);
+export const altura = p => ALTURA[mod(p, 12)];
 /* fora de Gb…A# sobram Cb, Fb, E#, B# e os dobrados: ninguém escreve cifra assim, e viram B, E, F, C… */
-const simples = p => p < -6 ? p + 12 * Math.ceil((-6 - p) / 12) : p > 10 ? p - 12 * Math.ceil((p - 10) / 12) : p;
-const nome = p => QUINTAS[mod(p + 1, 7)] + (p < -1 ? 'b' : p > 5 ? '#' : '');
+export const simples = p => p < -6 ? p + 12 * Math.ceil((-6 - p) / 12) : p > 10 ? p - 12 * Math.ceil((p - 10) / 12) : p;
+export const nome = p => QUINTAS[mod(p + 1, 7)] + (p < -1 ? 'b' : p > 5 ? '#' : '');
 /* o lugar de uma altura dentro de 12 lugares seguidos a partir de `ini` */
 const noTrecho = (alt, ini) => { for (let p = ini; ; p++) if (altura(p) === alt) return p; };
 
 const ehMenor = tipo => /^m(?!aj)/.test(tipo);
 /* tom = { p: lugar da tônica, menor }. O tom maior com a mesma armadura (Am → C) diz quais notas são da escala. */
 const armadura = t => t.p - (t.menor ? 3 : 0);
-const lerTom = txt => { const a = lerAcorde(txt || ''); return a && { p: lugar(a.nota), menor: ehMenor(a.tipo) }; };
+export const lerTom = txt => { const a = lerAcorde(txt || ''); return a && { p: lugar(a.nota), menor: ehMenor(a.tipo) }; };
 const nomeDoTom = t => nome(t.p) + (t.menor ? 'm' : '');
 /* tom de destino: o nome com menos sustenidos ou bemóis na armadura (Db, não C#; C#m, não Dbm). No empate, F# e Ebm. */
 function mudarTom(t, n) {
@@ -52,7 +52,7 @@ function mudarAcorde(ac, de, para) {
    Pontos de cada acorde em cada um dos 24 tons: [semitons acima da tônica]: { tipo do acorde: pontos } */
 const MAIOR = { 0: { M: 3, 7: 1.5 }, 2: { m: 2, 7: 0.7 }, 4: { m: 1, 7: 0.5 }, 5: { M: 2, 7: 0.7, m: 0.5 }, 7: { 7: 2.5, M: 2 }, 9: { m: 1.5, 7: 0.7 }, 11: { d: 0.5 } };
 const MENOR = { 0: { m: 3, M: 0.3 }, 2: { d: 1.5 }, 3: { M: 1.2 }, 5: { m: 2 }, 7: { 7: 2.5, M: 1.5, m: 0.7 }, 8: { M: 1, 7: 0.7 }, 10: { M: 0.8, 7: 0.8 }, 11: { d: 1 } };
-const familia = t => /^(°|dim|ø)|^m.*(b5|5b|5-|-5)/.test(t) ? 'd' : ehMenor(t) ? 'm' : /^(7(?!M|maj)|9|1[13])/.test(t) ? '7' : 'M';
+export const familia = t => /^(°|dim|ø)|^m.*(b5|5b|5-|-5)/.test(t) ? 'd' : ehMenor(t) ? 'm' : /^(7(?!M|maj)|9|1[13])/.test(t) ? '7' : 'M';
 export function estimarTom(acordes) {
   const as = acordes.map(lerAcorde).filter(Boolean).map(a => ({ alt: altura(lugar(a.nota)), f: familia(a.tipo) }));
   if (!as.length) return '';
@@ -82,10 +82,10 @@ export const tomMudado = (tom, n) => { const t = lerTom(tom); return t && mod(n,
 /* ---------- A cifra inteira ----------
    Mexe direto no texto, e não no modelo, para não perder nada do que a pessoa escreveu (espaços, comentários, diretivas
    de outros apps). Só mudam os acordes entre colchetes, os dos compassos, os opcionais "(Dm7)" das margens da grade e o
-   {key: …}. Letra, nomes de trechos ("A", "B") e tablatura ficam como estão. */
-export function transpor(txt, n) {
+   {key: …}. `tom` = o tom que a pessoa escolheu no Campo harmônico, no lugar do escrito ou calculado. Letra, nomes de trechos ("A", "B") e tablatura ficam como estão. */
+export function transpor(txt, n, tom = '') {
   n = mod(n, 12);
-  const de = n && lerTom(tomDaCifra(txt).tom);
+  const de = n && lerTom(tom || tomDaCifra(txt).tom);
   if (!de) return txt;
   const para = mudarTom(de, n), muda = t => { const a = lerAcorde(t); return a ? mudarAcorde(a, de, para) : t; };
   let modo = '';

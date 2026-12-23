@@ -37,11 +37,11 @@ test('esquecer apaga tudo da cifra (marcas, Roteiro, BPM…) e só dela', () => 
 
 test('resumo diz em português o que está guardado', () => {
   const st = novo({
-    'ce_cifra:A.pdf': JSON.stringify({ musicas: { yt: { aba: 'yt', id: 'x', title: 'Carinhoso' } }, rate: 0.75, zoom: 'page', rot: 90, lp: [12000, 30000] }),
+    'ce_cifra:A.pdf': JSON.stringify({ musicas: { yt: { aba: 'yt', id: 'x', title: 'Carinhoso' } }, rate: 0.75, zoom: 'page', rot: 90, tom: 'Em', lp: [12000, 30000] }),
     'ce_marks:A.pdf': '[{"t":1,"pf":0},{"t":2,"pf":1}]', 'ce_score:A.pdf': '{"3":{}}', 'ce_texto:A.pdf': '[C]Oi', 'ce_tom:A.pdf': '-1', 'ce_bpm:A.pdf': '96', 'ce_sig:A.pdf': '2/4'
   });
   assert.deepEqual(resumo('A.pdf', st), [
-    'Música no YouTube', '2 marcas na cifra', 'Roteiro da partitura', 'Cifra em texto com as suas correções', 'Cifra em texto 1 semitom abaixo', '96 BPM, compasso 2/4',
+    'Música no YouTube', '2 marcas na cifra', 'Roteiro da partitura', 'Cifra em texto com as suas correções', 'Cifra em texto 1 semitom abaixo', 'Tom escolhido: Em', '96 BPM, compasso 2/4',
     'Velocidade 75%', 'Zoom na página inteira', 'Cifra girada', 'Trecho A–B: 0:12 a 0:30'
   ]);
   assert.deepEqual(resumo('B.pdf', st), []);
