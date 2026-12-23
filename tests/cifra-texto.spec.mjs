@@ -123,6 +123,9 @@ test('cifra com letra: segue a linha da música, também com linhas incluídas p
   await abrirExemplo(page); /* deixa o áudio carregado */
   await page.locator('#zExit').click();
   await abrirLetra(page);
+  /* o nome aparece antes da cifra, e a busca da música muda para a aba YouTube no fim: espera as duas coisas */
+  await expect(page.locator('.sheet[aria-label="Cifra: Teste.pdf"] .pg canvas')).toBeVisible();
+  await expect(page.locator('#tabYt')).toHaveAttribute('aria-selected', 'true');
   await page.locator('#tabFile').click();
   await audio.pausar(page);
   await verTexto(page);

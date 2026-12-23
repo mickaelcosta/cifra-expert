@@ -626,7 +626,7 @@ body.dragging iframe{pointer-events:none}
 /* no celular o editor ocupa tudo; "Pronto" mostra o resultado */
 @container painel (max-width:520px){.cxPainel.edit .cxFolha{display:none}.cxLado{border-bottom:0}}
 /* celular: os botões cabem em uma linha, para sobrar altura para a cifra */
-@container painel (max-width:520px){.cxBar{gap:6px 4px;padding:6px}.cxBar button{padding:0 9px;font-size:13px}.cxTom button{min-width:34px;padding:0}.cxTom [data-a=original]{min-width:82px;padding:0 4px}}
+@container painel (max-width:520px){.cxBar{gap:6px 4px;padding:6px}.cxBar small{flex:1 1 0;min-width:120px;font-size:12px;line-height:1.25}.cxBar button{padding:0 9px;font-size:13px}.cxTom button{min-width:34px;padding:0}.cxTom [data-a=original]{min-width:82px;padding:0 4px}}
 @container painel (max-width:380px){.cxTom [data-a=original]{min-width:58px}.cxTom [data-a=original] span{display:none}}
 @container folha (max-width:700px){.cxCs{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @container folha (max-width:430px){.cxL{font-size:16px}.cxC{padding:6px;gap:0 6px;font-size:14px}}

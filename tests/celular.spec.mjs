@@ -69,6 +69,8 @@ for (const [nome, viewport] of [['em pé', { width: 390, height: 844 }], ['peque
       await expect(page.locator('.cxPainel [data-a=editar]')).toBeEnabled({ timeout: 30_000 });
       await audio.irPara(page, 80);
       await expect(page.locator('.cxOn')).toBeInViewport({ ratio: 1 });
+      /* a fonte muda de aparelho para aparelho: vale também com letra mais larga */
+      await page.addStyleTag({ content: '.cxBar *{letter-spacing:.6px}' });
       expect(await ruins(page, '.cxBar')).toEqual([]);
       /* sobra lugar para a cifra: os botões e o aviso ficam em duas fileiras */
       expect((await page.locator('.cxBar').boundingBox()).height).toBeLessThan(95);
