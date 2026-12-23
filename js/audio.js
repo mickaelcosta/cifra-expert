@@ -2,7 +2,7 @@
 import { $, esc, byName } from './util.js';
 import { segCounts, bestMatch, clean, norm } from './nomes.js';
 import { S, setPlSkipFind, openPdf, isAudio, curPath, setCurPath, treeItems, renderTree, curTab, tab, plNeed, plSay, cur, rate, rateUi, lpOn, infoUi } from './app.js';
-import { isScore, tempoUi } from './tempo.js';
+import { tempoUi } from './tempo.js';
 import { driveOpen } from './drive.js';
 
 /* ---------- Arquivo de áudio (modo 3) ---------- */
@@ -83,7 +83,7 @@ function jsonp(url, ms = 8000) {
   });
 }
 async function netTempoCheck() {
-  if (!S || curTab === 'file' || !isScore()) return;
+  if (!S || curTab === 'file') return;
   const m = cur().meta?.() || {}, key = metaKey();
   if (!m.title || netAsk.has(key)) return;
   netAsk.add(key);

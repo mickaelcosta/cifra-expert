@@ -58,6 +58,17 @@ for (const [nome, viewport] of [['em pé', { width: 390, height: 844 }], ['peque
       expect(await ruins(page, '#ritmoPop')).toEqual([]);
     });
 
+    test('menu do modo estudo com o metrônomo ligado: todos os botões dão para tocar', async ({ page }) => {
+      await page.goto('/');
+      await abrirExemplo(page);
+      await expect(page.locator('#bpmIn')).toHaveAttribute('placeholder', '80', { timeout: 30_000 });
+      await page.locator('#zMore').click();
+      await page.locator('#metroBtn').click();
+      await expect(page.locator('#metroVel')).toBeVisible();
+      await page.addStyleTag({ content: '*{letter-spacing:.4px}' });
+      expect(await ruins(page, '#zbar')).toEqual([]);
+    });
+
     test('cifra em texto: botões à mão e o compasso que toca à vista, com e sem o modo estudo', async ({ page }) => {
       await page.goto('/');
       await abrirExemplo(page);

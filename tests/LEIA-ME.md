@@ -30,6 +30,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `pastas.spec.mjs` | pasta de cifras enviada: continua ao recarregar (com subpastas e o MP3 de mesmo nome), várias pastas juntas, excluir a pasta inteira, aviso quando não cabe no navegador |
 | `pareamento.spec.mjs` | YouTube acha a música da cifra, pasta de músicas (MP3) ↔ cifra, Link Spotify (link aceito/recusado e o player oficial à vista, com uma iFrame API falsa) |
 | `rolagem.spec.mjs` | rolagem automática, liga/desliga, BPM, “Toque”, Marcar |
+| `metronomo.spec.mjs` | metrônomo e contagem de entrada: tempo entre os cliques, tempo forte, a hora em que a música entra, desistir da contagem, velocidade do metrônomo, clicar num compasso ou linha, cifra com letra, sem BPM |
 | `roteiro.spec.mjs` | compassos numerados, ordem com ritornelos e casas, ajuste à mão |
 | `roteiro-letra.spec.mjs` | Roteiro das cifras com letra: várias repetições (início, fim, vezes), guardadas ao reabrir, formato antigo convertido, Marcar dentro do Roteiro, a barra no modo estudo. A cifra é um PDF feito na hora (`pdfDeTexto` de `fixtures.mjs`) |
 | `cifra-texto.spec.mjs` | cifra em texto: converter cifra com letra, partitura e grade escaneada, corrigir e reabrir, avisos de digitação, mudar o tom, rolar com a música (compasso e linha em destaque), desfazer correções, baixar em ChordPro, PDF sem acordes e “Esquecer”. A grade escaneada é desenhada na hora por `grade-em-imagem.mjs` |
@@ -53,6 +54,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `unit/nomes.test.mjs` | pareamento por nome, busca sem acento, links e títulos do YouTube, tipos de arquivo da árvore (PDF/tab) e o par cifra ↔ tab (`parDe`) |
 | `unit/acordes.test.mjs`, `unit/chordpro.test.mjs` | reconhecer e arrumar acordes; ler, escrever e mostrar a cifra em texto (ida e volta sem perda, avisos, sem HTML do texto) |
 | `unit/diagramas.test.mjs` | dicionário de acordes: notas de cada tipo, formas conhecidas em cada instrumento e, para todas as notas e tipos, posições que cabem na mão, com o baixo certo e sem nota estranha |
+| `unit/batidas.test.mjs` | cliques e tempo forte de cada fórmula de compasso, e de onde a música sai depois da contagem |
 | `unit/campo.test.mjs` | graus em tom maior e menor, acordes fora da escala, baixo, o campo de todos os tons (com diagrama para cada acorde) e o que é do campo, de fora ou prepara outro acorde |
 | `unit/transpor.test.mjs` | mudança de tom: nome do tom de destino, # ou b, acordes fora da escala, baixo, o que não pode mudar no texto e o tom calculado pelos acordes |
 | `unit/guia-texto.test.mjs` | ligação entre o PDF e a cifra em texto, com linhas corrigidas, incluídas e apagadas |

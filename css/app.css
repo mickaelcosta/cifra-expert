@@ -249,8 +249,9 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .side .src[hidden]{display:none}
 /* rolagem automática */
 .tg{display:flex;gap:6px;flex-wrap:wrap;order:10;flex-basis:100%;align-items:center}
-.tg[hidden],.tg button[hidden],.tg .tempo[hidden]{display:none}
+.tg[hidden],.tg button[hidden],.tg select[hidden],.tg .tempo[hidden],.tg .metro[hidden]{display:none}
 .tg .tempo{display:flex;gap:6px;align-items:center}
+.tg .metro{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .tg .tempo button::before{content:none}
 .tg .bpm{display:flex;align-items:center;border:1px solid var(--line);border-radius:999px;height:36px;padding:0 4px}
 .tg .bpm button{border:0;min-height:28px;height:28px;width:28px;padding:0;justify-content:center;font-size:16px}
@@ -279,6 +280,10 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .tg button[aria-pressed=true]{border-color:var(--acl)}
 .tg button[aria-pressed=true]::before{background-color:#478094;box-shadow:inset 0 0 0 2px #478094;background-image:radial-gradient(circle at 19px 7px,#fff 5px,transparent 5.5px)}
 .score{position:relative}
+/* número da contagem de entrada (js/metronomo.js), grande para ler de longe, sem segurar o toque na cifra */
+.entrada{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:6;width:150px;height:150px;border-radius:50%;display:grid;place-content:center;font-size:96px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;background:var(--paper);color:var(--ink);border:4px solid var(--line);box-shadow:0 8px 32px #0004;pointer-events:none}
+.entrada.forte{background:var(--acc);color:#000;border-color:var(--acp)}
+.entrada[hidden]{display:none}
 .pdfbar{display:flex;flex:none;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;padding:6px 10px;background:#323639;color:#f1f1f1;font-size:14px;min-height:52px}
 .pdfbar[hidden]{display:none}
 .pdfbar .fn{flex:1 1 0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:6px}
@@ -536,7 +541,7 @@ body.dragging iframe{pointer-events:none}
 @media(min-height:501px){.pop .acts button:last-child:nth-child(odd){grid-column:1/-1}}
 @media(max-height:500px){.pop,.pop .acts{grid-template-columns:repeat(4,1fr)}}
 /* celular estreito (360 px): as quatro peças da linha de botões ainda cabem */
-@media(max-width:380px){.bar .tg{gap:5px}.bar>.tg>button,.bar #ritmoBtn{padding:0 7px;font-size:13px;gap:5px}}
+@media(max-width:380px){.zbar .metro button{font-size:13px}.bar .tg{gap:5px}.bar>.tg>button,.bar #ritmoBtn{padding:0 7px;font-size:13px;gap:5px}}
 /* celular deitado: as barras tomam quase toda a altura, então a coluna da cifra rola inteira e a ajuda aberta rola em vez de crescer */
 @media(max-height:500px){
   html:not(.estudo) .score{overflow-y:auto}
@@ -641,7 +646,8 @@ body.dragging iframe{pointer-events:none}
 /* com o mouse longe, recolhe em tocar, funções e sair, sem cobrir a música; passar o mouse abre de novo */
 @media(hover:hover){.zbar.idle:not(:hover):not(:focus-within) :is(#zTg,.zz){display:none}}
 .zbar .zt{display:contents}
-.zbar .tg{flex-basis:auto;order:0;justify-content:flex-end}
+/* os botões quebram em duas fileiras entre o tocar e o Sair, em vez de o menu tomar a largura toda */
+.zbar .tg{flex:1 1 440px;max-width:max-content;order:0;justify-content:flex-end}
 .zbar .zi{width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;background:transparent;color:var(--ink);border:1px solid var(--line);display:grid;place-content:center;flex:none}
 .zbar .zi svg{width:20px;height:20px;fill:currentColor}
 .zbar #zPlay{background:var(--acc);color:#000;border-color:var(--acc)}
@@ -655,9 +661,12 @@ body.dragging iframe{pointer-events:none}
 @media(max-width:520px),(max-height:500px){
   .zbar:not(.min,[hidden]){left:12px;right:12px;bottom:12px;max-width:none;display:grid;grid-template-columns:auto auto 1fr auto;gap:10px 6px;padding:12px}
   .zbar:not(.min,[hidden]) .zt{display:grid;gap:8px;grid-column:1/-1;order:-1}
-  .zbar:not(.min,[hidden]) .tg{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
+  .zbar:not(.min,[hidden]) .tg{max-width:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
   .zbar:not(.min,[hidden]) .tg>button,.zbar:not(.min,[hidden]) #markBtn{justify-content:center;padding:0 6px;gap:6px}
   .zbar:not(.min,[hidden]) .tempo{grid-column:1/-1;order:1;display:grid;grid-template-columns:minmax(0,1fr) 104px 80px}
+  .zbar:not(.min,[hidden]) .metro{grid-column:1/-1;order:2;flex-wrap:nowrap}
+  .zbar .metro button{flex:1 1 auto;justify-content:center;padding:0 5px;gap:5px;white-space:nowrap}
+  .zbar .metro select{flex:0 0 66px;padding:0 2px}
   .zbar .bpm{justify-content:space-between}
   .zbar .bpm input{width:36px}
   .zbar:not(.min,[hidden]) #zExit{justify-self:end}

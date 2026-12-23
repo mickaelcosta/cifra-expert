@@ -33,7 +33,7 @@
       <span class="tg" id="toggles" hidden>
         <button id="scrollOn" aria-pressed="true" aria-label="Rolagem automática" title="Liga ou desliga a rolagem automática, no ritmo da música">Rolagem</button>
         <span class="ritmo" id="ritmo">
-          <button type="button" id="ritmoBtn" aria-haspopup="true" aria-expanded="false" aria-controls="ritmoPop" title="Andamento, compasso e Marcar: acertam o ritmo da rolagem">Ajustar</button>
+          <button type="button" id="ritmoBtn" aria-haspopup="true" aria-expanded="false" aria-controls="ritmoPop" title="Andamento, compasso, Marcar, metrônomo e contagem de entrada">Ajustar</button>
           <span class="rpop" id="ritmoPop" hidden>
             <button id="markBtn" aria-pressed="false" title="Com a música tocando, clique na linha ou no compasso que está tocando agora. Use quando a rolagem estiver adiantada ou atrasada.">Marcar</button>
             <span class="tempo" id="tempo" hidden>
@@ -45,6 +45,11 @@
               </span>
               <select id="sigIn" aria-label="Fórmula de compasso" title="Quantos tempos tem cada compasso"><option value="">Auto</option><option>2/4</option><option>3/4</option><option>4/4</option><option>2/2</option><option>3/8</option><option>6/8</option><option>9/8</option><option>12/8</option><option>5/4</option><option>7/8</option></select>
               <button type="button" id="tapBtn" title="Toque no ritmo da música (4 vezes ou mais) para descobrir o BPM">Toque</button>
+            </span>
+            <span class="metro" id="metro" hidden>
+              <button type="button" id="metroBtn" aria-pressed="false" title="Pausa a música e toca só o metrônomo, com a cifra andando no ritmo dele">Metrônomo</button>
+              <select id="metroVel" hidden aria-label="Velocidade do metrônomo" title="Velocidade do metrônomo, para treinar mais devagar"><option value="0.5">50%</option><option value="0.6">60%</option><option value="0.7">70%</option><option value="0.75">75%</option><option value="0.8">80%</option><option value="0.9">90%</option><option value="1" selected>100%</option><option value="1.1">110%</option><option value="1.2">120%</option></select>
+              <button type="button" id="entradaBtn" aria-pressed="false" title="Conta um compasso (1, 2, 3, 4) antes de a música ou o metrônomo começar">Contagem</button>
             </span>
           </span>
         </span>
@@ -127,6 +132,7 @@
       </span>
       <small class="tmsg" id="tabMsg" hidden aria-live="polite"></small>
     </div>
+    <div class="entrada" id="entrada" hidden aria-hidden="true"></div>
     <div class="body">
     <aside class="side" id="side" hidden aria-label="Arquivos da pasta">
       <header>

@@ -11,6 +11,7 @@ import { eCtl, ePaused, ePos, eDur, eAt, eMeta, linkUri, linkAbrir, linkAviso, i
 import { limparDadosDaApi, lembrar, guardar, esquecer, resumo, musicaDaAba, guardarMusica } from './memoria.js';
 import { lineModel, lineOn, lineMap, uRect, lineOrderText, drawLineEditor, openLinePop, lerRoteiro, linhaEm, drawRoteiroBar, escolhendo, escolherLinha, cancelarRepeticao, iniciarRoteiroLetra } from './roteiro-letra.js';
 import { lerp, timeMap, isScore, tempoNow, tempoUi, scoreMap, mRect, iniciarTempo } from './tempo.js';
+import { iniciarMetronomo, comContagem, metronomoLigado, metronomoTocando, metronomoLugar, metronomoAlterna, metronomoIr, metronomoInfo, sairDoMetronomo } from './metronomo.js';
 import { lyrCheck } from './letra.js';
 import { readRows, findStaves, orderText } from './partitura.js';
 import { gTok, gExp, gFolder, setGFolder, driveSrc, driveOpen, driveStart, iniciarDrive } from './drive.js';
@@ -924,6 +925,10 @@ const SRC = {
   file: { pos: () => au.currentTime * 1000, dur: () => isFinite(au.duration) ? au.duration * 1000 : 0, playing: () => !au.paused && !au.ended, seek: ms => { au.currentTime = Math.max(0, ms) / 1000; }, meta: () => fMeta }
 };
 export const cur = () => SRC[curTab];
+/* há música carregada na aba aberta? */
+export const isTocavel = () => !!musicaAgora();
+/* algo está andando com a cifra: a música ou só o metrônomo (metronomo.js) */
+const andando = () => cur().playing() || metronomoTocando();
 
 /* ---------- Velocidade ---------- */
 export const rate = () => +$('rate').value / 100;
@@ -1169,7 +1174,7 @@ function pageUi() {
 function goPage(i) {
   if (!S) return;
   i = Math.max(0, Math.min(S.pages.length - 1, i));
-  if (cur().playing()) holdUntil = now() + 4000;
+  if (andando()) holdUntil = now() + 4000;
   S.el.scrollTop = S.box.offsetTop + S.pages[i].el.offsetTop - 12;
   pageUi();
 }
@@ -1218,6 +1223,7 @@ new ResizeObserver(() => {
 }).observe($('view'));
 
 iniciarTempo();
+iniciarMetronomo();
 iniciarAfinador();
 iniciarDicionario();
 iniciarCampo();
@@ -1301,6 +1307,8 @@ export function drawMarks() {
   $('marksClr').hidden = !S.marks.length;
 }
 export function setMarking(v) {
+  /* a marca é feita no tempo da música, e com o metrônomo ela está parada */
+  if (v) sairDoMetronomo();
   marking = v;
   /* na partitura, Marcar e Roteiro não ficam ligados juntos; na cifra com letra, Marcar é uma função do Roteiro */
   if (v && editing) { if (comLetra()) { cancelarRepeticao(); closePop(); } else setEditing(false); }
@@ -1386,7 +1394,7 @@ export function openPop(id) {
 }
 $('roteiro').onclick = () => setEditing(!editing);
 $('markBtn').onclick = () => { ritmoOpen(false); setMarking(!marking); };
-/* botão do andamento no cabeçalho: guarda Marcar, BPM, compasso e Toque. No modo estudo eles ficam soltos no menu (css: .zbar .rpop).
+/* botão do andamento no cabeçalho: guarda Marcar, BPM, compasso, Toque, Metrônomo e Contagem. No modo estudo eles ficam soltos no menu (css: .zbar .rpop).
    Com o Marcar ligado o botão vira "Marcando" e desliga o Marcar, para não ser preciso abrir a janelinha de novo. */
 const ritmoOpen = v => { $('ritmoPop').hidden = !v; $('ritmoBtn').setAttribute('aria-expanded', v); };
 export function ritmoUi() {
@@ -1439,7 +1447,7 @@ function fBarUi() {
   $('fFill').style.width = d ? Math.min(100, au.currentTime / d * 100) + '%' : '0';
 }
 for (const ev of ['play', 'pause', 'ended', 'timeupdate', 'durationchange', 'loadedmetadata', 'emptied', 'seeked']) au.addEventListener(ev, fBarUi);
-$('fPlay').onclick = () => { if (!au.src) { flash('Escolha um arquivo de áudio primeiro.'); return; } au.paused || au.ended ? au.play().catch(() => {}) : au.pause(); };
+$('fPlay').onclick = () => { if (!au.src) { flash('Escolha um arquivo de áudio primeiro.'); return; } auAlterna(); };
 $('fTrack').onclick = e => { const d = au.duration; if (!isFinite(d) || !d) return; const r = e.currentTarget.getBoundingClientRect(); au.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * d; };
 fBarUi();
 document.addEventListener('keydown', e => {
@@ -1449,6 +1457,7 @@ document.addEventListener('keydown', e => {
   if (k !== ' ' && e.target.matches?.('input[type=range]') && e.target.id !== 'pVol') return;
   e.preventDefault(); e.stopPropagation();
   if (k === ' ' && e.repeat) return;
+  if (k === ' ' && metronomoLigado()) { metronomoAlterna(); return; }
   if (curTab === 'yt') {
     if (vert) {
       /* parte do volume atual do vídeo (pode ter sido mudado no controle do próprio YouTube) */
@@ -1464,7 +1473,7 @@ document.addEventListener('keydown', e => {
   } else {
     if (vert) auVol(k === 'ArrowUp' ? 0.05 : -0.05);
     else if (!au.src) flash('Escolha um arquivo de áudio primeiro.');
-    else if (k === ' ') au.paused || au.ended ? au.play().catch(() => {}) : au.pause();
+    else if (k === ' ') auAlterna();
     else au.currentTime = Math.max(0, Math.min(isFinite(au.duration) ? au.duration : Infinity, au.currentTime + (k === 'ArrowRight' ? 10 : -10)));
   }
 }, true);
@@ -1496,21 +1505,22 @@ $('zHead').onclick = () => { zSkip = ''; zSet(true, true); };
 $('zExit').onclick = () => zSet(false, true);
 $('zIn').onclick = () => T ? tabZoom(1) : $('zoomIn').click();
 $('zOut').onclick = () => T ? tabZoom(-1) : $('zoomOut').click();
-$('zPlay').onclick = () => T ? tabPlayPause() : musicaAlterna();
+$('zPlay').onclick = () => T ? tabPlayPause() : metronomoLigado() ? metronomoAlterna() : musicaAlterna();
 /* toca ou pausa a música da aba aberta (para a tab que toca com a música, ver tab.js) */
 export function musicaTocar(on) { if (cur().playing() !== !!on) musicaAlterna(); }
 function musicaAlterna() {
   if (curTab === 'yt') yToggle();
   else if (curTab === 'prem') $('pPlay').click();
-  else if (curTab === 'link') { if (eCtl) eCtl.togglePlay(); else flash('Cole o link da música no Spotify primeiro.'); }
+  else if (curTab === 'link') { if (eCtl) { if (ePaused) comContagem(() => eCtl.togglePlay()); else eCtl.togglePlay(); } else flash('Cole o link da música no Spotify primeiro.'); }
   else if (!au.src) flash('Escolha um arquivo de áudio primeiro.');
-  else au.paused || au.ended ? au.play().catch(() => {}) : au.pause();
+  else auAlterna();
 }
+function auAlterna() { if (au.paused || au.ended) comContagem(() => au.play().catch(() => {})); else au.pause(); }
 let zPlayIc = '';
 setInterval(() => {
   if (musAntes && !cur().playing()) musAntes = '';
   /* a tab também entra sozinha no modo estudo quando começa a tocar (o som dela ou a música que ela segue) */
-  const ready = T ? true : !!S && S.pages.length > 0, p = ready && (T ? tabTocando() : cur().playing());
+  const ready = T ? true : !!S && S.pages.length > 0, p = ready && (T ? tabTocando() : andando());
   if (p && !zWas && !zOn && zSkip !== (S || T).name) zSet(true);
   zWas = p;
   if (zOn && !S && !T) zSet(false);
@@ -1524,7 +1534,7 @@ setInterval(() => {
 let telaAcesa = null, pedindoTela = false;
 setInterval(async () => {
   if (!('wakeLock' in navigator)) return;
-  const quer = (S ? cur().playing() : tabTocando()) && document.visibilityState === 'visible';
+  const quer = (S ? andando() : tabTocando()) && document.visibilityState === 'visible';
   if (quer && !telaAcesa && !pedindoTela) {
     pedindoTela = true;
     try { telaAcesa = await navigator.wakeLock.request('screen'); telaAcesa.addEventListener('release', () => { telaAcesa = null; }); }
@@ -1555,11 +1565,35 @@ function measureAt(e) {
 }
 /* rolar à mão (o PDF ou a cifra em texto) pausa a rolagem automática */
 export function rolagemAMao(el) {
-  const hold = () => { if (cur().playing()) holdUntil = now() + 3000; };
+  const hold = () => { if (andando()) holdUntil = now() + 3000; };
   el.addEventListener('wheel', hold, { passive: true });
   el.addEventListener('touchmove', hold, { passive: true });
   el.addEventListener('keydown', e => { if (/^(Arrow|Page|Home|End| )/.test(e.key)) hold(); });
   el.addEventListener('pointerdown', e => { if (e.target === el) hold(); });
+}
+/* só com o metrônomo: clicar num compasso ou numa linha continua dali. Se ele é tocado mais de uma vez, vale a mais perto */
+function irComMetronomo(e) {
+  if (rot) return;
+  const agora = metronomoLugar(), sc = isScore(), dur = cur().dur();
+  const perto = (occ, k) => occ.reduce((a, b) => Math.abs(b - k) < Math.abs(a - k) ? b : a);
+  if (sc) {
+    const m = measureAt(e), occ = []; if (!m) return;
+    sc.order.forEach((mi, k) => { if (sc.M[mi].id === m.id) occ.push(k); });
+    if (occ.length) { holdUntil = 0; metronomoIr({ k: perto(occ, agora.k) }); }
+    return;
+  }
+  const pg = e.target.closest('.pg'); if (!pg || !dur) return;
+  const r = pg.getBoundingClientRect(), pf = S.pages.findIndex(p => p.el === pg) + Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+  let ms;
+  if (lineOn()) {
+    const ln = lineMap(dur), u = linhaEm(ln.lm, pf), occ = []; ln.lm.order.forEach((ui, k) => { if (ln.lm.U[ui].id === u.id) occ.push(k); });
+    if (!occ.length) return;
+    /* o mapa só vai de tempo para linha: procura o primeiro instante da linha */
+    const k = perto(occ, ln.kAt(agora.ms)); let a = 0, b = dur;
+    for (let i = 0; i < 30; i++) { const x = (a + b) / 2; if (ln.kAt(x) < k) a = x; else b = x; }
+    ms = b;
+  } else ms = lerp(timeMap(dur).pts, pf, 'pf', 't');
+  holdUntil = 0; metronomoIr({ ms });
 }
 /* eventos da cifra: clique apaga uma marca, abre o ajuste de um compasso
    do Roteiro ou, com "Marcar" ligado, cria uma marca no que está tocando agora */
@@ -1572,7 +1606,7 @@ function bindSheet(el) {
     const mn = e.target.closest('.mnum');
     if (escolhendo()) { if (mn) escolherLinha(mn.dataset.id); else flash('Clique em cima de uma linha da cifra.'); return; }
     if (mn && !(marking && comLetra())) { if (popId === mn.dataset.id) { closePop(); drawMarks(); } else openPop(mn.dataset.id); return; }
-    if (!marking) return;
+    if (!marking) { if (metronomoLigado() && !editing && !e.target.closest('[data-ac]')) irComMetronomo(e); return; }
     if (rot) { flash('Desgire a página para marcar.'); return; }
     const s = cur();
     if (!s.dur()) { flash('Toque a música primeiro. Depois clique no que está tocando.'); return; }
@@ -1680,6 +1714,7 @@ export function infoUi() {
   else if (editing && sc) t = `Roteiro: clique num compasso para ajustar ritornelo, casa, D.S., Coda… Ordem tocada (${sc.order.length} compassos): ${orderText(sc)}`;
   else if (rot) t = 'Página girada: a rolagem automática fica pausada até voltar a posição normal.';
   else if (!scrollOn) t = 'Rolagem automática desligada.';
+  else if (metronomoLigado()) { curto = 'Só o metrônomo'; t = metronomoInfo(); }
   else if (!cur().dur()) t = 'Toque a música para a cifra rolar junto.';
   else if (sc) {
     const nm = S.marks.filter(m => m.mi != null).length, reps = sc.order.length - new Set(sc.order).size;
@@ -1737,11 +1772,13 @@ function frame() {
   if (!sc) { const lm = lineModel(); if (!!lm !== !$('roteiro').hidden || $('markBtn').hidden !== marcarNoRoteiro() || (lm && editing && lm !== S.lastLm)) { S.lastLm = lm; drawMarks(); } }
   /* o giro é só do PDF: o texto continua rolando */
   const texto = textoAberto();
-  if (!dur || (rot && !texto)) { S.cursor.hidden = true; S.mbox.hidden = true; pararTexto(); return; }
-  const pos = s.pos(), playing = s.playing(), t = now();
+  /* só com o metrônomo, o lugar vem dele: na partitura nem precisa de música; na cifra com letra a duração dela ainda conta */
+  const mt = metronomoLugar();
+  if ((!dur && !(sc && mt)) || (rot && !texto)) { S.cursor.hidden = true; S.mbox.hidden = true; pararTexto(); return; }
+  const pos = mt ? mt.ms ?? mt.k * 1e4 : s.pos(), playing = andando(), t = now();
   let y, onde;
   if (sc) {
-    const sm = scoreMap(dur), k = sm.kAt(pos), n = Math.max(0, Math.min(sm.K - 1, Math.floor(k))), m = sc.M[sc.order[n]], r = mRect(m);
+    const K = sc.order.length, k = mt?.k != null ? Math.min(mt.k, K - 0.001) : scoreMap(dur).kAt(pos), n = Math.max(0, Math.min(K - 1, Math.floor(k))), m = sc.M[sc.order[n]], r = mRect(m);
     S.cursor.hidden = true;
     S.mbox.hidden = !scrollOn;
     const sig = m.id + '|' + Math.round(r.x) + '|' + Math.round(r.y) + '|' + Math.round(r.w);
@@ -1761,7 +1798,7 @@ function frame() {
   }
   if (Math.abs(pos - lastPos) > 1500) follow = t + 1500;
   lastPos = pos;
-  const tx = texto && seguirTexto(onde, pos / dur, scrollOn);
+  const tx = texto && seguirTexto(onde, dur ? pos / dur : 0, scrollOn);
   if (texto && !tx) return;
   /* editando o Roteiro a cifra fica parada; com o Marcar ligado ela acompanha a música */
   if (!scrollOn || (editing && !marking) || t < holdUntil || (!playing && t > follow)) return;

@@ -1,6 +1,7 @@
 // Afinador pelo microfone (#afin): pede o microfone só ao abrir, mostra a nota, os cents e a agulha,
 // com as cordas do violão, violão 7 cordas, cavaquinho e bandolim. Desliga o microfone ao fechar.
 // A conta da nota fica em js/afinacao.js (funções puras, com testes unitários).
+import { pararMetronomo } from './metronomo.js';
 import { $, store, esc } from './util.js';
 import { AFINACOES, freqDe, notaDe, cordaPerto, centsEntre, detectar, suavizar, mola } from './afinacao.js';
 import { cur, musicaTocar } from './app.js';
@@ -198,6 +199,7 @@ function abrir() {
   /* a música tocando pela caixa de som confundiria o afinador */
   if (tabTocando()) tabPlayPause();
   else if (cur()?.playing()) musicaTocar(false);
+  pararMetronomo();
   travada = -1;
   desenharCordas(); zerar(); mostrar(0);
   agulha = { pos: 0, vel: 0 }; ultimoQuadro = 0; moverAgulha();
