@@ -89,6 +89,7 @@ test.describe('memória por cifra', () => {
     await abrirExemplo(page);
     await expect(page.locator('#lpAt')).toHaveText('0:02');
     await expect(page.locator('#lpBt')).toHaveText('0:06');
+    await page.locator('#lpA').click(); /* com o início marcado, o toque abre os ajustes */
     await page.locator('#lpClr').click();
     expect(await mem(page, 'Chorinho de Boas-Vindas.pdf')).toEqual({});
   });

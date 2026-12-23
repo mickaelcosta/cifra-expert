@@ -37,7 +37,7 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .side header b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side input{background:var(--bg);color:var(--ink);border:1px solid var(--line);min-height:38px}
 .tree{flex:1;overflow:auto;padding:6px 6px 16px;font-size:14px}
-.tree ul{list-style:none;margin:0;padding:0 0 0 14px}
+.tree ul{list-style:none;margin:0;padding:0 0 0 10px}
 .tree>ul{padding:0}
 .tree summary{cursor:pointer;padding:6px 8px;border-radius:6px;font-weight:600;list-style:none;display:flex;gap:6px;align-items:center}
 .tree summary{position:relative}
@@ -45,10 +45,13 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .tree summary::before{content:"▸";color:var(--mute);transition:transform .15s}
 .tree details[open]>summary::before{transform:rotate(90deg)}
 .tree summary:hover,.tree .f:hover{background:var(--bg)}
-.tree .f{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border-radius:6px;min-height:34px;padding:4px 8px 4px 22px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree .f{display:flex;align-items:center;gap:6px;width:100%;text-align:left;background:transparent;color:var(--ink);border-radius:6px;min-height:40px;padding:6px 8px;font-size:15px;line-height:1.25;font-weight:400}
+.tree .f .nm{flex:1;min-width:0;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.tree .f .tom{flex:none;min-width:30px;text-align:center;font-weight:700;font-size:13px;border-radius:6px;padding:2px 6px;background:color-mix(in srgb,var(--acl) 16%,transparent);color:var(--acl)}
+.tree .f.on .tom{background:color-mix(in srgb,var(--bg) 20%,transparent);color:inherit}
 .tree .f.on{background:var(--ink);color:var(--bg)}
 /* ícone na frente do nome: folha (PDF) ou linhas de tablatura (Guitar Pro, MusicXML), na cor de destaque */
-.tree .f .ti{width:15px;height:15px;fill:currentColor;opacity:.55;vertical-align:-2px;margin:0 6px 0 -16px}
+.tree .f .ti{width:15px;height:15px;fill:currentColor;opacity:.55;flex:none}
 .tree .f.tab .ti{fill:var(--acl);opacity:1}
 .tree .empty{color:var(--mute);padding:8px}
 .tree mark{background:#f2d25c;color:#1b1b1b;border-radius:3px;padding:0 1px}
@@ -62,6 +65,17 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .tree .f.on+.fx{color:var(--bg)}
 .tree .fx:hover{color:#fff;background:#d1432f}
 @media (hover:none){.tree .fx{opacity:.6}}
+.tree .fx .mv{display:none}
+.fxPop{position:fixed;z-index:60;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 24px #0003}
+.fxPop[hidden]{display:none}
+.fxPop button{background:transparent;color:var(--ink);border-radius:8px;min-height:44px;padding:0 16px;font-weight:500}
+@media(max-width:520px),(max-height:500px){
+  .tree .f,.tree summary{min-height:46px}
+  .tree .fi>.f,.tree summary:has(>.fx){padding-right:44px}
+  .tree .fx{width:40px;height:44px;opacity:.7}
+  .tree .fx .mv{display:block}.tree .fx .lx{display:none}
+  .tree .fx:hover{color:var(--mute);background:transparent}
+}
 .side .tfHid{font-size:12px;color:var(--mute);margin-top:-2px}
 .side .tfHid[hidden]{display:none}
 .side .tfHid button{background:none;border:0;padding:0;min-height:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}
@@ -179,9 +193,11 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .plHead b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* o YouTube não deixa tocar com o vídeo fora da tela: ao rolar a coluna ele gruda na borda; no celular, ver html.ytPreso */
 /* width:100% porque, com a altura mínima, a proporção 16/9 alargaria a caixa além da tela num celular de 360 px */
-.ytBox{width:100%;position:sticky;top:0;bottom:0;z-index:3;aspect-ratio:16/9;min-height:200px;border-radius:12px;overflow:hidden;background:#000;margin-top:12px}
+.ytBox{width:100%;position:sticky;top:0;bottom:0;z-index:3;aspect-ratio:16/9;min-height:200px;border-radius:12px;overflow:hidden;background:#000}
 .ytBox iframe,.ytBox #yt{position:absolute;inset:0;width:100%;height:100%;border:0}
-#paneYt .res{margin-top:10px}
+#paneYt>.now{background:none;padding:0}
+.music details.sob{background:none;padding:0;color:var(--sidemute)}
+.music details.sob p{margin:6px 0 0}
 #paneYt .res img{width:64px;height:44px}
 #paneYt .res button{grid-template-columns:64px 1fr}
 #ytKeyBox{margin-top:12px}
@@ -401,7 +417,15 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .study h2{margin:0;font-size:16px;font-weight:800}
 .study .row{flex-wrap:wrap;align-items:center;gap:6px}
 .study button{min-height:36px;padding:0 14px;font-size:14px}
-.study .nud{min-height:30px;padding:0 8px;font-size:13px}
+.study .nud{width:40px;padding:0;font-size:18px}
+.study .ab{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+.study .ab button{min-height:44px}
+.study .cx{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 12px;min-width:0}
+.study .cx span{font-weight:400;color:var(--sidemute);font-variant-numeric:tabular-nums}
+.study .cx.on{border-color:var(--acc)}
+.study #lpAj[hidden],.study small:empty{display:none}
+.study #lpAj b{font-size:14px;margin-right:2px}
+.pane .study{margin:0}
 .study button[aria-pressed=true]{background:var(--acc);color:#000;border-color:var(--acc)}
 .study input[type=range]{flex:1;accent-color:var(--acc)}
 .study input[type=range]:disabled{opacity:.4}
@@ -461,6 +485,11 @@ body.dragging iframe{pointer-events:none}
 @media(max-width:520px),(max-height:500px){
   .bar{padding:8px 12px;gap:8px;position:relative}
   /* a janelinha do andamento usa a largura da tela, e não a posição do botão: senão saía pela direita */
+  /* abas da música em uma linha só, como um seletor; o nome curto basta e o completo fica no aria-label */
+  .tabs{flex-wrap:nowrap;gap:0;margin:12px 16px 0;padding:3px;background:var(--side2);border-radius:999px}
+  .tabs button{flex:1 1 auto;background:transparent;color:var(--sideink);min-height:40px;white-space:nowrap;padding:0 6px}
+  .tabs .lg{display:none}
+  .study #lpAj b{display:none}
   .bar .ritmo{position:static}
   .bar .rpop{left:12px;right:12px;width:auto;max-width:none;top:calc(100% - 4px)}
   .bar:has(.name:not(.nada)) h1{display:none}
@@ -511,27 +540,22 @@ body.dragging iframe{pointer-events:none}
   #syncInfo{max-height:7.8em;overflow-y:auto}
 }
 /* boas-vindas (primeiro acesso) */
-.wl{width:min(620px,96vw)}
-.wl .steps>li>div{min-width:0}
-.wl .in{gap:14px}
-.wl h2{font-size:24px}
-.wl .demo{display:grid;gap:6px;background:color-mix(in srgb,var(--acl) 12%,var(--paper));border:1px solid color-mix(in srgb,var(--acl) 45%,transparent);border-radius:14px;padding:14px}
-.wl .demo button{justify-self:start;background:var(--acc);color:#000;font-weight:800;min-height:48px;padding:0 22px}
-.wl .demo small{color:var(--mute);font-size:13px}
-.wl .steps{list-style:none;padding:0;margin:0;display:grid;gap:10px}
-.wl .steps>li{display:grid;grid-template-columns:32px 1fr;gap:10px;align-items:start;border:1px solid var(--line);border-radius:14px;padding:12px}
-.wl .steps>li>i{font-style:normal;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-content:center;font-weight:800}
-.wl .steps b{display:block;margin-bottom:4px}
-.wl .steps p{font-size:14px;color:var(--mute);margin:0 0 8px}
-.wl .opts{display:flex;flex-wrap:wrap;gap:6px}
-.wl .opts button{min-height:40px;font-size:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.wl{width:min(520px,94vw)}
+.wl .in{gap:16px;padding:22px 20px}
+.wl h2{font-size:24px;line-height:1.2}
+.wl .muted{font-size:16px}
+.wl small{color:var(--mute);font-size:14px}
+.wl .wDemo{background:var(--acc);color:#000;font-weight:800;font-size:17px;min-height:54px}
+.wl .wSob{text-align:center;margin-top:-10px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.wl .wq{display:grid;gap:8px}
+.wl .wq b{font-size:17px}
+.wl .opts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(min-content,1fr);gap:8px}
+.wl .opts button{min-height:48px;padding:0 10px;white-space:nowrap;font-size:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .wl .opts button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.wl .src3{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px;font-size:14px}
-.wl .src3 li{color:var(--mute)}
-.wl .src3 li.on{color:var(--ink)}
-.wl .src3 li.on b{color:inherit}
-.wl .src3 b{display:inline;margin:0;color:var(--ink)}
-@media(max-width:520px){.wl .in{padding:16px 14px}.wl h2{font-size:21px}.wl .steps>li{grid-template-columns:28px 1fr;padding:10px}.wl .steps>li>i{width:28px;height:28px}}
+.wl .wFim{background:none;color:var(--ink);text-decoration:underline;justify-self:center;min-height:44px}
+/* cabe em uma tela só, mesmo em celular baixo */
+@media(max-height:700px){.wl{max-height:96vh}.wl .in{max-height:96vh;gap:10px;padding:14px 16px}.wl .wSob{margin-top:-6px;padding-bottom:10px}.wl .opts button,.wl .wDemo{min-height:44px}}
+@media(max-height:500px){.wl{width:min(720px,94vw)}.wl .in{grid-template-columns:1fr 1fr;gap:8px 20px}.wl .in>:not(.wq){grid-column:1/-1}.wl .wq{align-content:start}}
 /* modo estudo: a cifra ocupa toda a coluna, com um menu flutuante */
 .tg #zHead{margin-left:auto;border-color:var(--acl);color:var(--ink)}
 .tg #zHead::before{content:none}

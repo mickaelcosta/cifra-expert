@@ -2,7 +2,7 @@
 import { $, PLAY, PAUSE, fmt, store, esc } from './util.js';
 import { avisarErro } from './erros.js';
 import { findSheetIn, ytIdOf, isoMs, ytParse, norm, semExt } from './nomes.js';
-import { setPlSkipFind, openPdf, curPath, setCurPath, treeItems, renderTree, curTab, cifraArq, findSheet, now, rate, rateUi, flash } from './app.js';
+import { setPlSkipFind, openPdf, curPath, setCurPath, treeItems, renderTree, curTab, cifraArq, findSheet, now, rate, rateUi, flash, treinoLugar } from './app.js';
 import { driveOpen } from './drive.js';
 import { lembrarTitulo } from './memoria.js';
 import { VOL_ON, VOL_OFF } from './spotify-premium.js';
@@ -146,7 +146,7 @@ function ytLoad(v) {
   $('yLogo').href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(v.id);
   $('ytResults').querySelectorAll('button[data-y]').forEach(b => b.classList.toggle('on', b.dataset.y === v.id));
   if (!yReady) { yPending = v; ytEnsure(); return; }
-  $('ytBox').hidden = false;
+  $('ytBox').hidden = false; treinoLugar();
   yLastT = -1; yMoved = false;
   yP.cueVideoById(v.id);
 }
@@ -242,7 +242,7 @@ export function iniciarYouTube() {
     if (id) { yAuto = null; yWantSheet = true; ytLoad({ id }); return; }
     if (!ytKey()) { $('yInfo').innerHTML = 'Para buscar aqui, coloque uma chave de API em “Busca automática pela cifra” (abaixo). Ou ' + ytSearchLink(q) + ' e cole o link acima.'; return; }
     $('ytResults').innerHTML = '<li><small>Buscando…</small></li>';
-    try { const l = await ytSearch(q); if (vez === yVez) ytRender(l); }
+    try { const l = await ytSearch(q); if (vez === yVez) { ytRender(l); /* com vídeo aberto a lista fica abaixo do Treino: traz ela para a tela */ $('ytResults').scrollIntoView({ block: 'nearest' }); } }
     catch (err) { if (vez === yVez) $('ytResults').innerHTML = `<li><small>${esc(err.message)}</small></li>`; }
   };
   $('ytResults').onclick = e => {

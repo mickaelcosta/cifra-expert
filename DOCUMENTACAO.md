@@ -82,7 +82,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/erros.js` | monitoramento de erros com o Sentry (ver [Monitoramento de erros](#monitoramento-de-erros-sentry)); exporta `avisarErro(onde, err, extra)` para as falhas que o app trata e mostra na tela |
 | `js/instalar.js` | registra o `sw.js` (e manda para ele a lista dos arquivos já carregados, para a primeira visita já ficar guardada) e mostra o convite para instalar no celular/tablet (`#instalar`) |
 | `js/util.js` | utilidades sem estado: `$` (getElementById), `fmt` (ms → m:ss), `esc` (HTML), `store` (localStorage que não quebra em modo privado), `stem`, `byName`, `trackId` |
-| `js/nomes.js` | funções puras sobre nomes: tipos de arquivo da árvore (`isPdf`, `isTab`, `isCifra`, `tipoDe`, `semExt`), busca sem acento da árvore (`fold`, `hiName`), limpeza de nomes de arquivo (`tidyName`, `clean`), pareamento cifra ↔ música (`nameScore`, `bestMatch`, `findSheetIn`), YouTube (`ytIdOf`, `ytParse`, `isoMs`) |
+| `js/nomes.js` | funções puras sobre nomes: tipos de arquivo da árvore (`isPdf`, `isTab`, `isCifra`, `tipoDe`, `semExt`), tom no fim do nome (`separaTom`), busca sem acento da árvore (`fold`, `hiName`), limpeza de nomes de arquivo (`tidyName`, `clean`), pareamento cifra ↔ música (`nameScore`, `bestMatch`, `findSheetIn`), YouTube (`ytIdOf`, `ytParse`, `isoMs`) |
 | `js/tab.js` | tabs do Guitar Pro (3 a 8) e MusicXML: carrega o alphaTab, desenha tab e partitura no `#view`, barra `#tabbar` (tocar/parar, tempo, faixa, volume das trilhas e geral, trilhas silenciadas, zoom, som do arquivo ou "Com a música", velocidade, metrônomo, trecho repetido, marcas de sincronia, baixar), atalhos de teclado da tab, memória por cifra; estado próprio `T` |
 | `js/afinador.js` | afinador pelo microfone (`#afin`, botão `#afBtn` no cabeçalho): microfone, laço de leitura, agulha, cordas, preferências em `ce_afin` |
 | `js/afinacao.js` | funções puras do afinador: afinações dos instrumentos (`AFINACOES`), nome da nota e cents (`notaDe`), corda mais perto (`cordaPerto`), detecção da frequência (`detectar`, método de McLeod) |
@@ -212,6 +212,9 @@ cur().meta()     // { title, artist } da música
   só qual estava aberta. A pasta que não coube no `up` tem os PDFs guardados na hora de sair para o login, e eles voltam
   uma única vez em até 15 min (`treeRestore`).
   **Qualquer estado novo que precise sobreviver ao login do Spotify precisa do mesmo tratamento.**
+- **Tom na lista**: `separaTom()` (`nomes.js`) tira o tom do fim do nome ("Espelho - G") e a lista mostra ele como
+  etiqueta à direita. A busca continua usando o nome inteiro.
+- No celular a lixeira vira um ⋮ que abre o menu `#fxPop` com "Excluir", para o dedo não apagar ao rolar.
 - **Excluir uma cifra** (`excluirPedir` → diálogo `#delConfirm`): lixeira na linha (`button.fx`; no
   computador aparece ao passar o mouse, em tela de toque fica sempre à vista), clique direito
   (no Android o toque longo também abre o menu) ou tecla Delete na linha. Sempre pergunta, com
@@ -470,10 +473,16 @@ Ver o comentário antes de `keyArea` em `app.js`.
 O laço de 50 ms em `app.js` volta para A quando a música passa de B, ou 0,3 s antes do fim dela se B estiver no fim
 (depois do fim o player para e o trecho não repetiria). O `ended` do MP3 cobre a aba escondida, em que o laço fica lento.
 
+No Treino (`.study`), o primeiro toque em **Início** ou **Fim** marca o ponto (`lpMarcar`). Com o ponto já marcado, o toque
+abre os ajustes dele (`#lpAj`): meio segundo antes ou depois, "Marcar aqui" e "Limpar".
+Na aba do YouTube com vídeo aberto, `treinoLugar()` põe o Treino logo abaixo do vídeo, antes dos resultados; nas outras abas
+ele volta ao fim da coluna. O vídeo não muda de lugar, porque mover o iframe o recarregaria.
+
 ### Boas-vindas e login do Spotify
 
 No fim do `app.js`, um bloco assíncrono trata a volta do login do Spotify (`?code=` na URL), escolhe a aba
-inicial (`ce_tab`, `ce_premium`) e abre as boas-vindas no primeiro acesso (`ce_welcome`).
+inicial (`ce_tab`, `ce_premium`) e abre as boas-vindas no primeiro acesso (`ce_welcome`). Elas cabem em uma tela: a cifra de
+exemplo, a pergunta do Spotify Premium e onde estão as cifras (arquivo, pasta ou Google Drive).
 
 O token vence a cada hora e `token()` (`spotify-premium.js`) o renova; pedidos ao mesmo tempo esperam a mesma renovação
 (`renovando`). Se o Spotify responder `invalid_grant`, a sessão acabou: `spFim()` apaga o token e mostra de novo o botão

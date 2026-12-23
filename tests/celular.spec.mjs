@@ -75,6 +75,12 @@ for (const [nome, viewport] of [['em pé', { width: 390, height: 844 }], ['peque
       await expect(page.locator('.pop')).toHaveCount(0);
     });
 
+    test('abas da música em uma linha', async ({ page }) => {
+      await page.goto('/');
+      expect(await page.locator('[role=tab]').evaluateAll(b => new Set(b.map(x => Math.round(x.getBoundingClientRect().top))).size)).toBe(1);
+      expect(await ruins(page, '.tabs')).toEqual([]);
+    });
+
     test('tela inicial: os botões de abrir cabem no quadro', async ({ page }) => {
       await page.goto('/');
       expect(await ruins(page, '#drop')).toEqual([]);
@@ -125,7 +131,11 @@ for (const [nome, viewport] of [['em pé', { width: 390, height: 844 }], ['peque
       await page.locator('#pdfInput').setInputFiles({ name: 'Espelho.pdf', mimeType: 'application/pdf', buffer: pdf });
       await expect(page.locator('.pg canvas').first()).toBeVisible();
       await page.locator('#sideBtn').click();
+      /* no celular a lixeira fica atrás do ⋮ */
       await page.locator('#tree .fx').last().click();
+      await expect(page.locator('#delConfirm')).toBeHidden();
+      await expect(page.locator('#fxPop')).toBeInViewport({ ratio: 1 });
+      await page.locator('#fxPop button').click();
       await page.locator('#delOk').click();
       await expect(page.locator('#tree button.f')).toHaveCount(0);
       await expect(page.locator('#pdfName')).toHaveText('Nenhuma cifra aberta');

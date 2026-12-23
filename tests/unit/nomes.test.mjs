@@ -1,7 +1,7 @@
 // Testes unitários do pareamento por nome (js/nomes.js). Rodam no Node, sem navegador: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fold, hiName, tidyName, segCounts, nameScore, bestMatch, findSheetIn, clean, ytIdOf, isoMs, ytParse, norm, toks, isPdf, isTab, isCifra, tipoDe, semExt, parDe } from '../../js/nomes.js';
+import { fold, hiName, tidyName, segCounts, nameScore, bestMatch, findSheetIn, clean, ytIdOf, isoMs, ytParse, norm, toks, isPdf, isTab, isCifra, tipoDe, semExt, separaTom, parDe } from '../../js/nomes.js';
 
 test('fold/norm: sem acento, sem maiúsculas, sem pontuação', () => {
   assert.equal(fold('Coração-Já'), 'coracao ja');
@@ -85,4 +85,11 @@ test('parDe acha a tab da cifra e a cifra da tab (mesmo nome, outro tipo)', () =
   assert.equal(parDe(lista, 'Carinhoso - Pixinguinha.gp'), lista[0]);
   assert.equal(parDe(lista, 'Outra.pdf'), null);
   assert.equal(parDe(lista, 'Outra.gpx'), lista[2]);
+});
+
+test('separaTom tira o tom do fim do nome, sem confundir com o resto', () => {
+  assert.deepEqual(separaTom('Espelho - G'), ['Espelho', 'G']);
+  assert.deepEqual(separaTom('As Rosas Não Falam - Cartola - Dm'), ['As Rosas Não Falam - Cartola', 'Dm']);
+  assert.deepEqual(separaTom('Alvorada - tom F#'), ['Alvorada', 'F#']);
+  for (const n of ['AC-DC', 'Lado - a', 'Espelho - João Nogueira', 'Bossa - Garota', 'G']) assert.deepEqual(separaTom(n), [n, '']);
 });
