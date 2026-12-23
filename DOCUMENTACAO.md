@@ -94,10 +94,11 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/audio.js` | aba Áudio (MP3): arquivo de áudio, medição de BPM do áudio, BPM público do Deezer, pasta de músicas pareada com as cifras |
 | `js/drive.js` | Google Drive: login (Google Identity Services), escolher pasta, listar PDFs e tabs recursivamente, baixar a cifra |
 | `js/partitura.js` | leitura do PDF: linhas de texto, OCR de páginas escaneadas (Tesseract), pautas e barras de compasso lidas da imagem, fórmula de compasso e andamento escritos, modelo da partitura com ritornelos/casas/D.C./D.S./Coda/Fine |
-| `js/cifra-texto.js` | cifra em texto (ver [Cifra em texto](#cifra-em-texto-jscifra-textojs)): junta o que foi lido do PDF, chama o conversor e mostra o painel `.cxPainel` (ver, editar, baixar, desfazer correções); botão `#txtBtn` |
+| `js/cifra-texto.js` | cifra em texto (ver [Cifra em texto](#cifra-em-texto-jscifra-textojs)): junta o que foi lido do PDF, chama o conversor e mostra o painel `.cxPainel` (ver, editar, mudar o tom, baixar, desfazer correções); botão `#txtBtn` |
 | `js/conversor.js` | funções puras: textos com posição + compassos → cifra em texto (`converter`), para cifra com letra e para partitura/grade |
 | `js/chordpro.js` | funções puras do formato ChordPro: o modelo da cifra em texto (descrito no começo do arquivo), ler, escrever e o HTML da tela |
 | `js/acordes.js` | funções puras: reconhecer um acorde, arrumar a grafia e separar nota, tipo e baixo (`lerAcorde`, a base para transpor) |
+| `js/transpor.js` | funções puras: muda o tom da cifra em texto (`transpor`), escolhe # ou b pelo tom de destino e descobre o tom quando ele não está escrito (`tomDaCifra`, `estimarTom`) |
 | `js/leitor.js`, `js/leitor-modelos.js` | funções puras: lê os acordes das grades que são só imagem, comparando a tinta de cada compasso com modelos de letras |
 | `js/desenhos.js` | funções puras: #, b, ° e % que alguns PDFs de partitura desenham como figurinhas em vez de texto |
 | `js/letra.js` | letra sincronizada (LRCLIB) e alinhamento das linhas da letra com as linhas do PDF |
@@ -118,7 +119,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 - **Escrita em variável de outro módulo.** Um `import` não pode ser reatribuído, então o dono exporta um
   setter: `setCurPath`, `setPlSkipFind`, `setFollow`, `setPopId` (app.js), `setPendingAuto`
   (spotify-premium.js), `setGFolder` (drive.js).
-- **Funções puras** (`nomes.js`, `memoria.js`, `afinacao.js`, `conversor.js`, `chordpro.js`, `acordes.js`, `leitor.js`, `desenhos.js`) não tocam no DOM e recebem o `store` como parâmetro
+- **Funções puras** (`nomes.js`, `memoria.js`, `afinacao.js`, `conversor.js`, `chordpro.js`, `acordes.js`, `transpor.js`, `leitor.js`, `desenhos.js`) não tocam no DOM e recebem o `store` como parâmetro
   opcional, para os testes unitários passarem um armazenamento falso.
 
 ## Estado compartilhado
@@ -314,7 +315,7 @@ Projeto Supabase do app: `APP_SUPA_URL`/`APP_SUPA_KEY` no `nuvem.js` ("Cifra Exp
    Se o login não foi pedido neste navegador (`ce_entrando`, conferido por `loginEsperado`), o diálogo `#contaPede` mostra a
    conta e pergunta antes: um link com a sessão de outra pessoa mandaria as cifras deste aparelho para a conta dela.
 2. **O que sobe** (`vaiParaNuvem`): as chaves por cifra (`ce_cifra:`, `ce_marks:`, `ce_score:`, `ce_lscore:`, `ce_bpm:`,
-   `ce_sig:`, `ce_texto:`; o OCR não) e as preferências `ce_ocultas`, `ce_afin`, `ce_premium`, `ce_zoom2`, `ce_rate`, `ce_scroll`.
+   `ce_sig:`, `ce_texto:`, `ce_tom:`; o OCR não) e as preferências `ce_ocultas`, `ce_afin`, `ce_premium`, `ce_zoom2`, `ce_rate`, `ce_scroll`.
    Tokens, volumes e larguras são de cada aparelho. Cifras do Drive não sobem: a memória delas vai pelo
    nome do arquivo, então volta ao abrir a mesma cifra em outro aparelho. As enviadas (PDFs e tabs, avulsas e das pastas) sobem
    para o Storage (até 50 MB cada); o MP3 não sobe.
@@ -387,6 +388,14 @@ O botão "Ver em texto" (`#txtBtn`, na barra do PDF; no celular, dentro do ⋮) 
    muda enquanto se digita e as correções ficam em `ce_texto:<nome>`, que vai para a nuvem e sai com "Esquecer".
    "Desfazer correções" (dois toques) volta ao texto convertido. "Baixar" gera um arquivo `.cho`.
 4. Sem acordes no PDF (só melodia, ou foto torta em que as pautas não aparecem), o painel avisa e deixa escrever à mão.
+5. **Tom**: − e + sobem e descem meio tom; tocar no nome do tom volta ao original. Só o número de semitons fica guardado
+   (`ce_tom:<nome>`): o texto continua no tom original e `transpor()` é aplicado na hora de mostrar e de baixar. Por isso
+   "Editar" mostra a cifra no tom original, com os botões do tom desligados, e "Pronto" volta ao tom escolhido.
+   - Tom de partida: o `{key: …}` (escrito na cifra ou o da pasta); sem ele, `estimarTom()` calcula pelos acordes.
+   - Tom de destino: o de armadura mais simples (Db, não C#; C#m, não Dbm); no empate, F# e Ebm.
+   - Nota da escala recebe o nome que tem na escala do tom novo. Nota de fora guarda a função que tinha (o Eb de G vira
+     F em A; o C#° de C vira D#° em D). O baixo acompanha o acorde (B/D#, não B/Eb). Cb, Fb, E# e B# viram B, E, F e C.
+   - Não mudam: letra, nomes dos trechos, tablatura (o painel avisa) e acordes soltos no meio de `{comment: …}`.
 
 Os modelos de `leitor-modelos.js` são das letras das grades impressas mais comuns (Times negrito e sinais de música); outra
 letra é lida com menos certeza. A rolagem automática segue o PDF, não o texto.
@@ -592,6 +601,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_lscore:` | Roteiro da letra (`S.ledits`): `{ L<n>: { ignore, jump, fine }, reps: [{ a: 'L<n>', b: 'L<n>', n }] }` (primeira linha, última linha, vezes). O formato antigo (`repStart`, `repEnd`, `times` na linha) é convertido ao abrir por `migrar()` |
 | `ce_bpm:`, `ce_sig:` | BPM e fórmula de compasso digitados |
 | `ce_texto:` | cifra em texto com as correções da pessoa (ChordPro); só existe quando difere do que o conversor faz sozinho |
+| `ce_tom:` | quantos semitons a cifra em texto subiu (`2`) ou desceu (`-1`); no tom original não existe |
 | `ce_ocr:` | texto lido por OCR (não é apagado por "Esquecer": é só um atalho) |
 
 Em `musicas`, `yt`, `prem` e `link` guardam só o `id`/`uri` (e `meta` quando o título e o artista saíram da própria cifra):

@@ -566,6 +566,15 @@ body.dragging iframe{pointer-events:none}
 .cxBar button[hidden]{display:none}
 .cxBar button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .cxBar button:disabled{opacity:.5}
+.cxTom{display:inline-flex}
+.cxTom[hidden]{display:none}
+.cxTom button{border-radius:0;min-width:40px}
+.cxTom button:first-child{border-radius:10px 0 0 10px}.cxTom button:last-child{border-radius:0 10px 10px 0}
+.cxTom button+button{border-left:0}
+/* largura fixa: o + não foge do dedo enquanto o nome do tom muda */
+.cxTom [data-a=original]{min-width:116px;padding:0 8px}
+.cxTom [data-a=original]:disabled{opacity:1}
+.cxTom i{font-style:normal;color:var(--acl)}
 .cxBar small{color:var(--mute);font-size:13px;margin-left:4px}
 .cxAv{margin:0;padding:6px 12px;font-size:13px;line-height:1.35;background:color-mix(in srgb,var(--warn) 18%,var(--paper));border-bottom:1px solid var(--line)}
 .cxCorpo{flex:1;min-height:0;display:flex}

@@ -5,7 +5,7 @@ import { store, fmt } from './util.js';
 
 const K = 'ce_cifra:';
 /* o que já era guardado por cifra, cada coisa numa chave própria (ver app.js, tempo.js, roteiro-letra.js e cifra-texto.js) */
-export const CHAVES = ['ce_marks:', 'ce_score:', 'ce_lscore:', 'ce_bpm:', 'ce_sig:', 'ce_texto:'];
+export const CHAVES = ['ce_marks:', 'ce_score:', 'ce_lscore:', 'ce_bpm:', 'ce_sig:', 'ce_texto:', 'ce_tom:'];
 
 /* { musicas: { yt, prem, link, file }, rate, zoom, rot, lp: [A, B], faixa: { i, nome } }: uma música por aba
    Nas tabs do Guitar Pro/MusicXML (ver tab.js) valem também: faixa, zoom em %, rate, metro, trecho: [tick início,
@@ -81,6 +81,8 @@ export function resumo(nome, st = store) {
   if (Object.keys(json(st, 'ce_score:' + nome, '{}')).length) out.push('Roteiro da partitura');
   if (Object.keys(json(st, 'ce_lscore:' + nome, '{}')).length) out.push('Roteiro da letra');
   if (st.get('ce_texto:' + nome)) out.push('Cifra em texto com as suas correções');
+  const tom = +st.get('ce_tom:' + nome);
+  if (tom) out.push('Cifra em texto ' + Math.abs(tom) + (Math.abs(tom) === 1 ? ' semitom ' : ' semitons ') + (tom > 0 ? 'acima' : 'abaixo'));
   const bpm = +st.get('ce_bpm:' + nome), sig = st.get('ce_sig:' + nome);
   if (bpm || sig) out.push([bpm ? bpm + ' BPM' : '', sig ? 'compasso ' + sig : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()));
   if (m.rate && m.rate !== 1) out.push('Velocidade ' + Math.round(m.rate * 100) + '%');
