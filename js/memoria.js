@@ -2,10 +2,11 @@
 // A chave é o nome do arquivo (o mesmo usado pelas marcas e pelo Roteiro desde o começo), então vale
 // para a mesma cifra aberta do arquivo, da pasta ou do Google Drive.
 import { store, fmt } from './util.js';
+import { lerAnotacoes } from './tracos.js';
 
 const K = 'ce_cifra:';
-/* o que já era guardado por cifra, cada coisa numa chave própria (ver app.js, tempo.js, roteiro-letra.js e cifra-texto.js) */
-export const CHAVES = ['ce_marks:', 'ce_score:', 'ce_lscore:', 'ce_bpm:', 'ce_sig:', 'ce_texto:', 'ce_tom:'];
+/* o que já era guardado por cifra, cada coisa numa chave própria (ver app.js, tempo.js, roteiro-letra.js, cifra-texto.js e anotacoes.js) */
+export const CHAVES = ['ce_marks:', 'ce_score:', 'ce_lscore:', 'ce_bpm:', 'ce_sig:', 'ce_texto:', 'ce_tom:', 'ce_anot:'];
 
 /* { musicas: { yt, prem, link, file }, rate, zoom, rot, lp: [A, B], faixa: { i, nome } }: uma música por aba
    Nas tabs do Guitar Pro/MusicXML (ver tab.js) valem também: faixa, zoom em %, rate, metro, trecho: [tick início,
@@ -79,6 +80,8 @@ export function resumo(nome, st = store) {
   for (const a of ABAS) { const x = ms[a]; const t = x && (titulos.get(x.id || x.uri) || x.nome); if (x) out.push('Música no ' + ABA[a] + (t ? ': ' + t : '')); }
   const marks = json(st, 'ce_marks:' + nome, '[]');
   if (marks.length) out.push(marks.length === 1 ? '1 marca na cifra' : marks.length + ' marcas na cifra');
+  const an = lerAnotacoes(st.get('ce_anot:' + nome)).v.length;
+  if (an) out.push(an === 1 ? '1 anotação' : an + ' anotações');
   if (Object.keys(json(st, 'ce_score:' + nome, '{}')).length) out.push('Roteiro da partitura');
   if (Object.keys(json(st, 'ce_lscore:' + nome, '{}')).length) out.push('Roteiro da letra');
   if (st.get('ce_texto:' + nome)) out.push('Cifra em texto com as suas correções');

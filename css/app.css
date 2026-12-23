@@ -889,3 +889,39 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 /* "bIII7M(#5)" só cabe em quatro colunas com a letra menor */
 @media(max-width:520px){.chTom select{min-width:80px;padding:0 6px}.chTopo .acInst button{padding:0 8px}}
 @media(max-width:400px){.chCampo{gap:6px}.chCampo b{font-size:14.5px;letter-spacing:-.02em}.chCampo:not(.chLista) i{font-size:12.5px}}
+/* ---------- Anotações por cima da cifra (js/anotacoes.js) ---------- */
+.anots{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:hidden;mix-blend-mode:multiply}
+.anots path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.anots .an-m{stroke-opacity:.5}
+.anots text{white-space:pre;font-weight:600}
+/* anotando, só as anotações recebem o toque: acordes, marcas de tempo e links ficam quietos */
+.anotando{user-select:none;-webkit-user-select:none}
+.anotando .anots{pointer-events:auto;touch-action:none;cursor:crosshair}
+.anotando[data-anot=t] .anots{cursor:text}
+.anotando .acs span,.anotando .mk{pointer-events:none}
+.anCampo{position:absolute;z-index:3;margin:0;padding:0 4px;border:1px dashed var(--acp);border-radius:4px;background:#fffffff2;font:600 16px/1.25 system-ui,sans-serif;resize:none;overflow:hidden;outline:0;user-select:text;-webkit-user-select:text}
+.anotbar{gap:6px 14px;padding:6px 12px}
+.anotbar .anG{display:flex;align-items:center;gap:4px}
+.anotbar .anFim{margin-left:auto}
+.anotbar button{min-width:40px;min-height:40px;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:6px}
+.anotbar button svg{width:20px;height:20px;fill:currentColor;flex:none}
+.anotbar button:disabled{opacity:.4;cursor:default}
+.anotbar [data-m][aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#000}
+.anotbar #anCores button{width:40px;padding:0;border:0;border-radius:50%}
+.anotbar #anCores button::before{content:"";width:24px;height:24px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px #8886}
+.anotbar #anCores button[aria-pressed=true]::before{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--ink)}
+.anotbar #anTxt button,.anotbar #anVolta,.anotbar #anRefaz{padding:0 8px}
+.anotbar #anFim{background:var(--ink);color:var(--bg)}
+.pdfbar #anotBtn[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#000}
+.zbar #zAnot[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#000}
+.zbar #zAnot[hidden]{display:none}
+/* a barra não muda de altura ao trocar de ferramenta (a cifra pularia embaixo do dedo): cabe em uma linha com todos os
+   botões, ou em duas no celular. Por isso os nomes só aparecem com muito espaço */
+.anotbar{container:anot/inline-size}
+.anotbar button span{display:none}
+@container anot (min-width:1130px){.anotbar button span{display:inline}}
+@container anot (max-width:860px){.anotbar .anG{gap:2px}.anotbar button,.anotbar #anCores button{min-width:36px;min-height:38px;padding:0 6px}.anotbar #anCores button{width:36px;padding:0}.anotbar #anFim{padding:0 12px}}
+@container anot (max-width:400px){.anotbar button,.anotbar #anCores button{min-width:34px}.anotbar #anCores button{width:34px}}
+@media(max-width:520px),(max-height:500px){.anotbar{gap:4px 6px;padding:4px 6px}}
+/* celular deitado: uma linha só, que rola para o lado, porque duas tomariam um quarto da tela. Desfazer e Pronto ficam à vista */
+@media(max-height:500px){.anotbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.anotbar .anG{flex:none}.anotbar .anFim{position:sticky;right:0;background:var(--paper);box-shadow:-8px 0 8px var(--paper)}}

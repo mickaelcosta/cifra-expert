@@ -34,6 +34,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `roteiro.spec.mjs` | compassos numerados, ordem com ritornelos e casas, ajuste à mão |
 | `roteiro-letra.spec.mjs` | Roteiro das cifras com letra: várias repetições (início, fim, vezes), guardadas ao reabrir, formato antigo convertido, Marcar dentro do Roteiro, a barra no modo estudo. A cifra é um PDF feito na hora (`pdfDeTexto` de `fixtures.mjs`) |
 | `cifra-texto.spec.mjs` | cifra em texto: converter cifra com letra, partitura e grade escaneada, corrigir e reabrir, avisos de digitação, mudar o tom, rolar com a música (compasso e linha em destaque), desfazer correções, baixar em ChordPro, PDF sem acordes e “Esquecer”. A grade escaneada é desenhada na hora por `grade-em-imagem.mjs` |
+| `anotacoes.spec.mjs` | anotações por cima da cifra: caneta, marca-texto, texto (mudar e mover), borracha, desfazer, reabrir, “Esquecer”, zoom e giro, um e dois dedos, caneta do tablet com a mão apoiada, rolagem parada enquanto se anota, trocar de cifra no meio de um texto e a barra em cada tamanho de tela |
 | `dicionario.spec.mjs` | dicionário de acordes: acordes da cifra aberta, busca, nota e tipo, instrumento guardado; o diagrama na página do PDF e na cifra em texto ao passar o mouse, clicar e tocar (tablet e celular), trocar a posição, Esc, página girada e Marcar, que continua com o clique; a janelinha menor só no PC |
 | `campo.spec.mjs` | campo harmônico: consultar qualquer tom, tom e acordes da cifra aberta, os de fora do campo, tom escolhido guardado (também com a cifra transposta), cifra em graus, PDF sem acordes e a largura no celular |
 | `estudo.spec.mjs` | modo estudo, atalhos de teclado do player e tela acesa enquanto a música toca |
@@ -55,6 +56,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `unit/acordes.test.mjs`, `unit/chordpro.test.mjs` | reconhecer e arrumar acordes; ler, escrever e mostrar a cifra em texto (ida e volta sem perda, avisos, sem HTML do texto) |
 | `unit/diagramas.test.mjs` | dicionário de acordes: notas de cada tipo, formas conhecidas em cada instrumento e, para todas as notas e tipos, posições que cabem na mão, com o baixo certo e sem nota estranha |
 | `unit/batidas.test.mjs` | cliques e tempo forte de cada fórmula de compasso, e de onde a música sai depois da contagem |
+| `unit/tracos.test.mjs` | anotações: ler o que foi guardado, ids apagados, simplificar o traço, borracha, página girada, quebra do texto |
 | `unit/campo.test.mjs` | graus em tom maior e menor, acordes fora da escala, baixo, o campo de todos os tons (com diagrama para cada acorde) e o que é do campo, de fora ou prepara outro acorde |
 | `unit/transpor.test.mjs` | mudança de tom: nome do tom de destino, # ou b, acordes fora da escala, baixo, o que não pode mudar no texto e o tom calculado pelos acordes |
 | `unit/guia-texto.test.mjs` | ligação entre o PDF e a cifra em texto, com linhas corrigidas, incluídas e apagadas |
@@ -62,7 +64,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `unit/afinacao.test.mjs` | afinador: notas, cents, corda mais perto e a detecção da frequência em sons de corda sintéticos (todas as cordas, 44,1 e 48 kHz, menos de 2 cents de erro), silêncio e ruído, a suavização das leituras (ignora saltos de mais de 10 cents) e a mola da agulha |
 | `unit/repeticoes.test.mjs` | repetições do Roteiro da letra: ordem tocada (separadas, encaixadas, cruzadas, com pulo e fim) e a passagem do formato antigo |
 | `unit/memoria.test.mjs` | memória por cifra: guardar, esquecer, resumo do que está guardado |
-| `unit/nuvem.test.mjs` | nuvem: quais chaves sobem, a fila, como o que vem da nuvem entra no aparelho, configuração do projeto |
+| `unit/nuvem.test.mjs` | nuvem: quais chaves sobem, a fila, como o que vem da nuvem entra no aparelho (e as anotações de dois aparelhos são juntadas), configuração do projeto |
 
 No GitHub, o workflow `.github/workflows/testes-e-publicacao.yml` roda tudo a cada push e em cada PR.
 Na `main`, o site só é publicado no GitHub Pages se os testes passarem.

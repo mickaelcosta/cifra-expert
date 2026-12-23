@@ -6,7 +6,7 @@ import { vaiParaNuvem, aplicarLinhas, fila, config, loginEsperado } from '../../
 const novo = (init = {}) => { const m = new Map(Object.entries(init)); return { m, get: k => m.has(k) ? m.get(k) : null, set: (k, v) => v == null ? m.delete(k) : m.set(k, v) }; };
 
 test('sobe a memória por cifra e as preferências gerais; tokens, volumes e OCR ficam no aparelho', () => {
-  for (const k of ['ce_cifra:A.pdf', 'ce_marks:A.pdf', 'ce_score:A.pdf', 'ce_lscore:A.pdf', 'ce_bpm:A.pdf', 'ce_sig:A.pdf', 'ce_texto:A.pdf', 'ce_tom:A.pdf', 'ce_ocultas', 'ce_afin', 'ce_zoom2'])
+  for (const k of ['ce_cifra:A.pdf', 'ce_marks:A.pdf', 'ce_score:A.pdf', 'ce_lscore:A.pdf', 'ce_bpm:A.pdf', 'ce_sig:A.pdf', 'ce_texto:A.pdf', 'ce_tom:A.pdf', 'ce_anot:A.pdf', 'ce_ocultas', 'ce_afin', 'ce_zoom2'])
     assert.equal(vaiParaNuvem(k), true, k);
   for (const k of ['ce_tok', 'ce_conta', 'ce_vol', 'ce_sw', 'ce_ocr:A.pdf:1', 'ce_ytq:x', 'ce_nuvem_fila', 'ce_cifra:', 'ce_supa'])
     assert.equal(vaiParaNuvem(k), false, k);
@@ -32,6 +32,21 @@ test('o que vem da nuvem vence, menos o que mudou aqui e ainda não subiu', () =
   ];
   assert.deepEqual(aplicarLinhas(linhas, ['ce_bpm:B.pdf'], k => st.get(k)),
     [['ce_bpm:A.pdf', '90'], ['ce_sig:A.pdf', null], ['ce_rate', '0.8']]);
+});
+
+test('anotações mudadas aqui e em outro aparelho são juntadas; as apagadas não voltam', () => {
+  const t = (i, x = 1) => ({ i, p: 0, k: 't', c: 0, x, y: 1, z: 14, t: i, g: 0 }), K = 'ce_anot:A.pdf';
+  const junta = (meu, deles) => aplicarLinhas([{ chave: K, valor: deles && JSON.stringify(deles) }], [K], () => meu && JSON.stringify(meu));
+  const [[k, v]] = junta({ v: [t('a', 5), t('novo')], x: ['fora'] }, { v: [t('a'), t('la'), t('fora')], x: ['velho'] });
+  assert.equal(k, K);
+  assert.deepEqual(JSON.parse(v), { v: [t('la'), t('a', 5), t('novo')], x: ['velho', 'fora'] });
+  /* a linha que volta é a que este aparelho mandou antes de apagar */
+  assert.deepEqual(junta({ v: [], x: ['a'] }, { v: [t('a')], x: [] }), []);
+  /* "Esquecer" aqui ou lá: fica o que está neste aparelho */
+  assert.deepEqual(junta(null, { v: [t('a')], x: [] }), []);
+  assert.deepEqual(junta({ v: [t('a')], x: [] }, null), []);
+  /* nada mudou aqui: vale o da nuvem, como nas outras chaves */
+  assert.deepEqual(aplicarLinhas([{ chave: K, valor: 'x' }], [], () => 'y'), [[K, 'x']]);
 });
 
 test('vale o projeto do app; ce_supa troca o projeto', () => {

@@ -3,6 +3,7 @@
 // Fala direto com a API do Supabase (Auth, banco pelo PostgREST e Storage) com fetch, sem biblioteca: o app não tem build.
 // O banco e as regras de acesso estão em supabase/esquema.sql.
 import { $, store, esc, observarStore } from './util.js';
+import { lerAnotacoes, escreverAnotacoes, juntar } from './tracos.js';
 
 /* Projeto Supabase do app. A chave "publishable"/anon é pública (feita para ficar no navegador): quem protege os
    dados são as regras de acesso por usuário do esquema.sql. `ce_supa` ({ url, key }) troca por outro projeto (testes). */
@@ -16,7 +17,8 @@ export function config(st = store) {
 /* ---------- O que vai para a nuvem ----------
    Memória por cifra (todas as chaves por cifra, menos a leitura OCR, que é só um atalho e pode ser grande) e as
    preferências que valem em qualquer aparelho. Tamanho de painel, volume e tokens dos serviços são de cada aparelho. */
-const POR_CIFRA = ['ce_cifra:', 'ce_marks:', 'ce_score:', 'ce_lscore:', 'ce_bpm:', 'ce_sig:', 'ce_texto:', 'ce_tom:'];
+const ANOT = 'ce_anot:';
+const POR_CIFRA = ['ce_cifra:', 'ce_marks:', 'ce_score:', 'ce_lscore:', 'ce_bpm:', 'ce_sig:', 'ce_texto:', 'ce_tom:', ANOT];
 const PREFS = ['ce_ocultas', 'ce_afin', 'ce_acordes', 'ce_premium', 'ce_zoom2', 'ce_rate', 'ce_scroll', 'ce_entrada'];
 export const vaiParaNuvem = k => PREFS.includes(k) || POR_CIFRA.some(p => k.startsWith(p) && k.length > p.length);
 /* cifras enviadas ficam na tabela como `up:<nome>` (avulsa) ou `up:<Pasta/Sub/nome>` (veio numa pasta) → { h: nome do arquivo no Storage, at, tam } */
@@ -32,10 +34,18 @@ export const fila = {
 };
 
 /* Junta o que veio da nuvem com o que está no aparelho. A nuvem vence, menos nas chaves que mudaram aqui e
-   ainda estão na fila (essas vão subir e vencer lá). Devolve só o que precisa ser escrito no aparelho. */
+   ainda estão na fila (essas vão subir e vencer lá). As anotações mudadas aqui e lá são juntadas: um desenho feito no
+   tablet não pode sumir porque o computador mandou o dele depois. Devolve só o que precisa ser escrito no aparelho. */
 export function aplicarLinhas(linhas, pendentes, ler) {
   const out = [];
   for (const { chave, valor } of linhas) {
+    if (chave.startsWith(ANOT) && pendentes.includes(chave)) {
+      const meu = ler(chave);
+      if (meu == null || valor == null) continue; /* "Esquecer" de um lado: vale o que mudou aqui */
+      const j = escreverAnotacoes(juntar(lerAnotacoes(meu), lerAnotacoes(valor)));
+      if (j !== meu) out.push([chave, j]);
+      continue;
+    }
     if (chave.startsWith(UP) || !vaiParaNuvem(chave) || pendentes.includes(chave)) continue;
     if (ler(chave) !== valor) out.push([chave, valor]);
   }
@@ -162,7 +172,10 @@ export function sincronizar() {
     estado = 'indo'; ui();
     try {
       const c = conta(), primeira = store.get('ce_nuvem_uid') !== c.id;
-      if (primeira) { for (const k of ['ce_nuvem_at', 'ce_nuvem_up']) store.set(k, null); }
+      if (primeira) { for (const k of ['ce_nuvem_at', 'ce_nuvem_up']) store.set(k, null);
+        /* na primeira vez a nuvem vence, mas as anotações deste aparelho entram na fila antes, para serem juntadas */
+        fila.por(Object.keys(localStorage).filter(k => k.startsWith(ANOT)));
+      }
       const { linhas, ate } = await puxar();
       const escrever = aplicarLinhas(linhas, fila.ler(), k => store.get(k));
       aplicando = true;
