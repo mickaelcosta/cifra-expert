@@ -556,6 +556,59 @@ body.dragging iframe{pointer-events:none}
 /* cabe em uma tela só, mesmo em celular baixo */
 @media(max-height:700px){.wl{max-height:96vh}.wl .in{max-height:96vh;gap:10px;padding:14px 16px}.wl .wSob{margin-top:-6px;padding-bottom:10px}.wl .opts button,.wl .wDemo{min-height:44px}}
 @media(max-height:500px){.wl{width:min(720px,94vw)}.wl .in{grid-template-columns:1fr 1fr;gap:8px 20px}.wl .in>:not(.wq){grid-column:1/-1}.wl .wq{align-content:start}}
+.pdfbar .parBtn[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#000}
+/* a ajuda do canto fala da rolagem do PDF, que está atrás do painel */
+.score:has(.cxPainel) #status{display:none}
+/* cifra em texto (js/cifra-texto.js): painel por cima do PDF, com o editor ao lado (ou em cima, em tela estreita) */
+.cxPainel{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);container:painel/inline-size}
+.cxBar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.cxBar button{min-height:36px;padding:0 12px;font-size:14px;background:transparent;color:inherit;border:1px solid var(--line)}
+.cxBar button[hidden]{display:none}
+.cxBar button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cxBar button:disabled{opacity:.5}
+.cxBar small{color:var(--mute);font-size:13px;margin-left:4px}
+.cxAv{margin:0;padding:6px 12px;font-size:13px;line-height:1.35;background:color-mix(in srgb,var(--warn) 18%,var(--paper));border-bottom:1px solid var(--line)}
+.cxCorpo{flex:1;min-height:0;display:flex}
+.cxLado{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;border-right:1px solid var(--line)}
+.cxLado[hidden]{display:none}
+.cxLado textarea{flex:1;min-height:0;width:100%;resize:none;border:0;border-radius:0;padding:14px;background:var(--bg);color:var(--ink);font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;tab-size:4}
+.cxLado textarea:focus-visible{outline:2px solid var(--acl);outline-offset:-2px}
+.cxLado small{padding:6px 12px;color:var(--mute);font-size:12px;line-height:1.5;border-top:1px solid var(--line)}
+.cxLado code{font-size:12px;color:var(--ink);background:none;padding:0;white-space:nowrap}
+.cxFolha{flex:1 1 0;min-width:0;overflow:auto;padding:18px 22px 90px;font-size:17px;line-height:1.3;outline-offset:-2px;overscroll-behavior:contain;container:folha/inline-size}
+.cxEsp{color:var(--mute);text-align:center;margin:40px 12px}
+.cxFolha h2{font-size:24px;line-height:1.2;margin:0 0 2px}
+.cxFolha h3{font-size:14px;margin:18px 0 6px;color:var(--mute)}
+.cxSub,.cxInf{margin:0 0 4px;color:var(--mute);font-size:14px}
+.cxInf{margin-bottom:14px}
+.cxInf b{color:var(--ink)}
+.cxVz{height:16px}
+.cxL{margin:0 0 4px;white-space:pre-wrap;overflow-wrap:anywhere}
+/* cada pedaço tem o acorde em cima e a letra embaixo; .cxP segura a palavra inteira na mesma linha */
+.cxP{display:inline-block;white-space:nowrap;vertical-align:bottom}
+.cxS{display:inline-block;vertical-align:bottom;white-space:pre}
+.cxS b,.cxS i{display:block;font-style:normal;min-height:1.25em}
+.cxS b{color:var(--acl);font-weight:700;padding-right:.3em}
+.cxSo .cxS b,.cxSo .cxS i{display:inline}
+.cxTab{margin:8px 0;overflow-x:auto;font:13px/1.35 ui-monospace,Menlo,Consolas,monospace}
+/* grade de compassos: colunas iguais, que quebram em 4 ou 2 por linha quando a tela aperta */
+.cxGL{margin:0 0 10px}
+.cxGL small{display:block;font-size:13px;font-weight:700;color:var(--mute);margin:8px 0 3px}
+.cxGL .cxDp{text-align:right;margin:3px 0 8px}
+.cxCs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
+.cxC{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-evenly;gap:0 10px;min-height:44px;padding:6px 10px;margin-left:-1px;border:solid var(--mute);border-width:0 1px;color:var(--acl);font-size:16px}
+.cxC b{white-space:nowrap}
+.cxC em{position:absolute;top:-1px;left:-1px;right:30%;border-top:1px solid var(--ink);padding-left:4px;font:italic 11px/1.2 inherit;font-size:11px;color:var(--ink)}
+.cxIg{color:var(--mute)}
+.cxDu{border-left:3px double var(--ink)}.cxDf{border-right:3px double var(--ink)}
+.cxAb{border-left:4px solid var(--ink)}.cxFe,.cxFim{border-right:4px solid var(--ink)}
+.cxAb::before,.cxFe::after{content:':';position:absolute;top:50%;transform:translateY(-54%);color:var(--ink);font-weight:800;font-size:20px;line-height:1}
+.cxAb::before{left:3px}.cxFe::after{right:3px}
+@container painel (max-width:760px){.cxCorpo{flex-direction:column}.cxLado{border-right:0;border-bottom:1px solid var(--line)}}
+/* no celular o editor ocupa tudo; "Pronto" mostra o resultado */
+@container painel (max-width:520px){.cxPainel.edit .cxFolha{display:none}.cxLado{border-bottom:0}}
+@container folha (max-width:700px){.cxCs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container folha (max-width:430px){.cxL{font-size:16px}.cxC{padding:6px;gap:0 6px;font-size:14px}}
 /* modo estudo: a cifra ocupa toda a coluna, com um menu flutuante */
 .tg #zHead{margin-left:auto;border-color:var(--acl);color:var(--ink)}
 .tg #zHead::before{content:none}

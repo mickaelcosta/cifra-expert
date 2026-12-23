@@ -94,6 +94,12 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/audio.js` | aba Áudio (MP3): arquivo de áudio, medição de BPM do áudio, BPM público do Deezer, pasta de músicas pareada com as cifras |
 | `js/drive.js` | Google Drive: login (Google Identity Services), escolher pasta, listar PDFs e tabs recursivamente, baixar a cifra |
 | `js/partitura.js` | leitura do PDF: linhas de texto, OCR de páginas escaneadas (Tesseract), pautas e barras de compasso lidas da imagem, fórmula de compasso e andamento escritos, modelo da partitura com ritornelos/casas/D.C./D.S./Coda/Fine |
+| `js/cifra-texto.js` | cifra em texto (ver [Cifra em texto](#cifra-em-texto-jscifra-textojs)): junta o que foi lido do PDF, chama o conversor e mostra o painel `.cxPainel` (ver, editar, baixar, desfazer correções); botão `#txtBtn` |
+| `js/conversor.js` | funções puras: textos com posição + compassos → cifra em texto (`converter`), para cifra com letra e para partitura/grade |
+| `js/chordpro.js` | funções puras do formato ChordPro: o modelo da cifra em texto (descrito no começo do arquivo), ler, escrever e o HTML da tela |
+| `js/acordes.js` | funções puras: reconhecer um acorde, arrumar a grafia e separar nota, tipo e baixo (`lerAcorde`, a base para transpor) |
+| `js/leitor.js`, `js/leitor-modelos.js` | funções puras: lê os acordes das grades que são só imagem, comparando a tinta de cada compasso com modelos de letras |
+| `js/desenhos.js` | funções puras: #, b, ° e % que alguns PDFs de partitura desenham como figurinhas em vez de texto |
 | `js/letra.js` | letra sincronizada (LRCLIB) e alinhamento das linhas da letra com as linhas do PDF |
 | `js/tempo.js` | mapas tempo → posição (`timeMap`, `scoreMap`), BPM e fórmula de compasso (digitados, escritos, medidos ou do Deezer), botão "Toque" |
 | `js/roteiro-letra.js` | Roteiro das cifras com letra (sem compassos): linhas, pulos, a barra `#rotBar` (Marcar e repetições A, B, C…) e o mapa tempo → linha (`lineMap`) |
@@ -105,14 +111,14 @@ registra o service worker (fica separado para a instalação e as atualizações
   importa deles. Funciona porque nada é usado no momento do import: cada módulo de aba exporta uma função
   `iniciar…()` com o código que roda ao carregar a página, e o `app.js` a chama no mesmo ponto em que esse
   código ficava antes (ordem de inicialização: `iniciarDrive` → `iniciarTab` → abas → `iniciarSpotifyLink` →
-  `iniciarSpotifyPremium` → `iniciarAudio` → `iniciarYouTube` → `iniciarTempo` → `iniciarAfinador`; `iniciarNuvem` fica no fim, junto do início da página, porque pode chamar `flash`
+  `iniciarSpotifyPremium` → `iniciarAudio` → `iniciarYouTube` → `iniciarTempo` → `iniciarAfinador` → `iniciarRoteiroLetra` → `iniciarCifraTexto`; `iniciarNuvem` fica no fim, junto do início da página, porque pode chamar `flash`
   logo ao abrir). O `nuvem.js` não importa o `app.js`: recebe dele as funções das cifras enviadas em `iniciarNuvem({ … })`.
 - **Observar o localStorage.** `observarStore(fn)` (`util.js`) avisa toda escrita feita por `store.set`; é assim que a nuvem
   sabe o que mudou sem cada módulo chamar a nuvem.
 - **Escrita em variável de outro módulo.** Um `import` não pode ser reatribuído, então o dono exporta um
   setter: `setCurPath`, `setPlSkipFind`, `setFollow`, `setPopId` (app.js), `setPendingAuto`
   (spotify-premium.js), `setGFolder` (drive.js).
-- **Funções puras** (`nomes.js`, `memoria.js`, `afinacao.js`) não tocam no DOM e recebem o `store` como parâmetro
+- **Funções puras** (`nomes.js`, `memoria.js`, `afinacao.js`, `conversor.js`, `chordpro.js`, `acordes.js`, `leitor.js`, `desenhos.js`) não tocam no DOM e recebem o `store` como parâmetro
   opcional, para os testes unitários passarem um armazenamento falso.
 
 ## Estado compartilhado
@@ -308,7 +314,7 @@ Projeto Supabase do app: `APP_SUPA_URL`/`APP_SUPA_KEY` no `nuvem.js` ("Cifra Exp
    Se o login não foi pedido neste navegador (`ce_entrando`, conferido por `loginEsperado`), o diálogo `#contaPede` mostra a
    conta e pergunta antes: um link com a sessão de outra pessoa mandaria as cifras deste aparelho para a conta dela.
 2. **O que sobe** (`vaiParaNuvem`): as chaves por cifra (`ce_cifra:`, `ce_marks:`, `ce_score:`, `ce_lscore:`, `ce_bpm:`,
-   `ce_sig:`; o OCR não) e as preferências `ce_ocultas`, `ce_afin`, `ce_premium`, `ce_zoom2`, `ce_rate`, `ce_scroll`.
+   `ce_sig:`, `ce_texto:`; o OCR não) e as preferências `ce_ocultas`, `ce_afin`, `ce_premium`, `ce_zoom2`, `ce_rate`, `ce_scroll`.
    Tokens, volumes e larguras são de cada aparelho. Cifras do Drive não sobem: a memória delas vai pelo
    nome do arquivo, então volta ao abrir a mesma cifra em outro aparelho. As enviadas (PDFs e tabs, avulsas e das pastas) sobem
    para o Storage (até 50 MB cada); o MP3 não sobe.
@@ -364,6 +370,26 @@ Vale para PDF com letra e sem compassos (`comLetra()` em `app.js`). O botão **R
 cruzam não se refazem. As marcas são `{ t, pf }` enquanto não há ajuste no Roteiro e `{ t, li }` depois; `salvar()`
 converte de um tipo para o outro, para nenhuma marca sumir ao criar a primeira repetição ou apagar a última.
 Com todas as linhas ignoradas não há ordem para seguir: `lineOn()` devolve `null` e a cifra rola pela duração da música.
+
+### Cifra em texto (`js/cifra-texto.js`)
+
+O botão "Ver em texto" (`#txtBtn`, na barra do PDF; no celular, dentro do ⋮) cobre o PDF com a cifra convertida. O PDF nunca muda.
+
+1. `lerCifra(S)` espera o texto (`S.read`) e as pautas, e monta a entrada do conversor: `S.items`, os compassos de `scoreModel()`
+   (com os ajustes do Roteiro), Segno e Coda desenhados, tom da pasta, BPM e fórmula de compasso.
+   - Página com pautas e sem texto do PDF dentro delas é escaneada: `leitor.js` lê os acordes da imagem, e o que o OCR leu
+     dentro das pautas é descartado (ele se perde com as linhas). O OCR serve para "Canto", "Ao 𝄋"… e o nome do arquivo,
+     para título e artista. Se os modelos explicam mal a tinta, a página não tem acordes legíveis e nada é inventado.
+   - Página com texto: `desenhos.js` completa os acordes com os sinais desenhados.
+2. `converter()` escolhe o caminho: com compassos, a grade (`{start_of_grid}`, um item por compasso, com casas, ritornelos,
+   Segno e Coda); sem compassos, a cifra com letra (`[C]` antes da sílaba que está embaixo do acorde no papel).
+3. O painel mostra o resultado (`htmlDaCifra`) e o que parece errado (`avisos`). "Editar" abre o texto em ChordPro; a tela
+   muda enquanto se digita e as correções ficam em `ce_texto:<nome>`, que vai para a nuvem e sai com "Esquecer".
+   "Desfazer correções" (dois toques) volta ao texto convertido. "Baixar" gera um arquivo `.cho`.
+4. Sem acordes no PDF (só melodia, ou foto torta em que as pautas não aparecem), o painel avisa e deixa escrever à mão.
+
+Os modelos de `leitor-modelos.js` são das letras das grades impressas mais comuns (Times negrito e sinais de música); outra
+letra é lida com menos certeza. A rolagem automática segue o PDF, não o texto.
 
 ### Modo estudo
 
@@ -517,6 +543,7 @@ Tudo em `js/partitura.js`, a partir do PDF já aberto:
   (Tesseract, resultado guardado em `ce_ocr:`); separa as linhas de letra (`S.lyric`) das de acordes.
 - `findStaves(canvas)`: acha pautas (5 linhas), barras de compasso, barras de ritornelo e a fórmula de
   compasso desenhada, direto nos pixels da página.
+  Duas pautas ligadas pelas mesmas barras (piano) contam como um sistema só (`bot2`, `junto`).
 - `scoreModel()`: junta as pautas em compassos (`M[]`, com id `página.pauta.n`), aplica os sinais lidos
   (ritornelos, casas 1./2., "2x", D.C., D.S., Segno, Coda, Fine) e as edições do usuário (`S.edits`), e
   calcula `order`: a lista de compassos na ordem em que são tocados.
@@ -564,6 +591,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_score:` | Roteiro da partitura (`S.edits`) |
 | `ce_lscore:` | Roteiro da letra (`S.ledits`): `{ L<n>: { ignore, jump, fine }, reps: [{ a: 'L<n>', b: 'L<n>', n }] }` (primeira linha, última linha, vezes). O formato antigo (`repStart`, `repEnd`, `times` na linha) é convertido ao abrir por `migrar()` |
 | `ce_bpm:`, `ce_sig:` | BPM e fórmula de compasso digitados |
+| `ce_texto:` | cifra em texto com as correções da pessoa (ChordPro); só existe quando difere do que o conversor faz sozinho |
 | `ce_ocr:` | texto lido por OCR (não é apagado por "Esquecer": é só um atalho) |
 
 Em `musicas`, `yt`, `prem` e `link` guardam só o `id`/`uri` (e `meta` quando o título e o artista saíram da própria cifra):

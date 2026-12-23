@@ -6,7 +6,7 @@ import { vaiParaNuvem, aplicarLinhas, fila, config, loginEsperado } from '../../
 const novo = (init = {}) => { const m = new Map(Object.entries(init)); return { m, get: k => m.has(k) ? m.get(k) : null, set: (k, v) => v == null ? m.delete(k) : m.set(k, v) }; };
 
 test('sobe a memória por cifra e as preferências gerais; tokens, volumes e OCR ficam no aparelho', () => {
-  for (const k of ['ce_cifra:A.pdf', 'ce_marks:A.pdf', 'ce_score:A.pdf', 'ce_lscore:A.pdf', 'ce_bpm:A.pdf', 'ce_sig:A.pdf', 'ce_ocultas', 'ce_afin', 'ce_zoom2'])
+  for (const k of ['ce_cifra:A.pdf', 'ce_marks:A.pdf', 'ce_score:A.pdf', 'ce_lscore:A.pdf', 'ce_bpm:A.pdf', 'ce_sig:A.pdf', 'ce_texto:A.pdf', 'ce_ocultas', 'ce_afin', 'ce_zoom2'])
     assert.equal(vaiParaNuvem(k), true, k);
   for (const k of ['ce_tok', 'ce_conta', 'ce_vol', 'ce_sw', 'ce_ocr:A.pdf:1', 'ce_ytq:x', 'ce_nuvem_fila', 'ce_cifra:', 'ce_supa'])
     assert.equal(vaiParaNuvem(k), false, k);

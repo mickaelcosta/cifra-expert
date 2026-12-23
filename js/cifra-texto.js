@@ -1,0 +1,156 @@
+// Cifra em texto: junta o que foi lido do PDF, converte (conversor.js) e mostra num painel por cima da cifra, onde dá
+// para corrigir. O texto corrigido fica guardado por cifra (ce_texto:) e nunca muda o PDF.
+import { $, store } from './util.js';
+import { avisarErro } from './erros.js';
+import { tomDaPasta, semExt } from './nomes.js';
+import { S, curPath, flash, memUi } from './app.js';
+import { findStaves, scoreModel } from './partitura.js';
+import { converter } from './conversor.js';
+import { escreverChordPro, lerChordPro, htmlDaCifra } from './chordpro.js';
+import { lerAcordesDaImagem } from './leitor.js';
+import { figurinhas, sinaisDesenhados } from './desenhos.js';
+
+const CHAVE = 'ce_texto:';
+const espera = ms => new Promise(r => setTimeout(r, ms));
+
+/* a página em tons de cinza (0 = papel, 255 = tinta), do mesmo tamanho que a leitura das pautas usa */
+async function desenhar(p) {
+  const vp = p.page.getViewport({ scale: 1400 / p.page.getViewport({ scale: 1 }).width }), c = document.createElement('canvas');
+  c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+  const g = c.getContext('2d', { willReadFrequently: true });
+  await p.page.render({ canvasContext: g, viewport: vp }).promise;
+  return c;
+}
+function tinta(c) {
+  const a = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data, d = new Uint8Array(c.width * c.height);
+  for (let i = 0; i < d.length; i++) d[i] = 255 - (a[i * 4] * 77 + a[i * 4 + 1] * 150 + a[i * 4 + 2] * 29 >> 8);
+  return { W: c.width, H: c.height, d };
+}
+const dentro = (t, M) => M.some(m => t.fy > m.fy0 - 0.004 && t.fy < m.fy1 + 0.004 && t.fx > m.fx0 - 0.01 && t.fx < m.fx1 + 0.01);
+
+/* tudo o que o conversor precisa da cifra aberta. null = outra cifra foi aberta no meio */
+export async function lerCifra(s, andamento = () => {}) {
+  while (!s.read) { if (S !== s) return null; await espera(100); }
+  /* as pautas são achadas quando a página é desenhada; com a cifra girada isso não acontece, e é feito aqui */
+  for (const p of s.pages) {
+    for (let i = 0; !p.staves && i < 30; i++) await espera(100);
+    if (S !== s) return null;
+    if (!p.staves) { const st = findStaves(await desenhar(p)); if (S !== s) return null; p.staves ||= st; s.ver++; }
+  }
+  const sc = scoreModel(), M = sc?.M || null;
+  let itens = s.items, ult = performance.now(), imagem = false;
+  const pausa = async () => { if (performance.now() - ult > 40) { await espera(0); ult = performance.now(); } };
+  if (M) for (let pi = 0; pi < s.pages.length; pi++) {
+    const p = s.pages[pi], meus = M.filter(m => m.pi === pi); if (!meus.length) continue;
+    /* os textos do PDF têm fonte; os do OCR, não. Pautas sem texto do PDF dentro = página escaneada */
+    if (itens.filter(t => t.pi === pi && t.f && dentro(t, meus)).length < 3) {
+      andamento('Lendo os acordes da imagem, página ' + (pi + 1) + ' de ' + s.pages.length + '…');
+      const img = tinta(await desenhar(p)), k = p.w / img.W;
+      const r = await lerAcordesDaImagem(img, meus.map(m => ({ sys: m.sys, x0: m.fx0 * img.W + 3, x1: m.fx1 * img.W - 3, y0: m.fy0 * img.H, y1: (m.fyp || m.fy1) * img.H })), pausa);
+      if (S !== s) return null;
+      /* quando os modelos explicam mal a tinta (uma melodia, por exemplo), não há acordes para ler ali */
+      const lidos = r.jeito && r.jeito.v < 0.25 ? r : [];
+      if (lidos.length) imagem = true;
+      itens = itens.flatMap(t => t.pi !== pi ? [t] : t.f ? [{ ...t, texto: true }] : dentro(t, meus) ? [] : [{ ...t, texto: true }])
+        .concat(lidos.map(g => ({ pi, x: g.x * k, y: g.y * k, h: g.h * k, w: (g.x1 - g.x) * k, s: g.igual ? '%' : g.s, f: 'lido', igual: g.igual })));
+    } else {
+      const figs = figurinhas(await p.page.getOperatorList(), pdfjsLib.OPS, p.page.getViewport({ scale: 1 }).transform);
+      if (figs.length) itens = itens.concat(sinaisDesenhados(figs, itens.filter(t => t.pi === pi), tinta(await desenhar(p)), p.w).map(t => ({ pi, ...t })));
+    }
+    if (S !== s) return null;
+  }
+  return { imagem, entrada: { imagem, paginas: s.pages.map(p => ({ w: p.w, h: p.h })), itens, simbolos: s.pages.flatMap((p, pi) => (p.staves?.syms || []).map(d => ({ pi, ...d }))),
+    compassos: M, compasso: s.sig || sc?.sigAuto || '', bpm: s.bpm || sc?.tempoTxt || '', tom: tomDaPasta((curPath || '').split('/').slice(0, -1)), nome: semExt(s.name) } };
+}
+
+/* ---------- Painel ---------- */
+let P = null; /* { s, el, base: texto convertido, avisos, editando } enquanto o painel está aberto */
+export const textoAberto = () => !!P;
+export function fecharTexto() { if (!P) return; guardarJa(); P.el.remove(); P = null; botao(); }
+const botao = () => { $('txtBtn').setAttribute('aria-pressed', !!P); $('txtBtn').textContent = P ? 'Ver o PDF' : 'Ver em texto'; };
+
+const MODELO = n => '{title: ' + n + '}\n\n{comment: Intro}\n[C]Escreva a letra com os [G7]acordes entre colchetes\n';
+let tGuarda = 0;
+/* guarda só o que foi mudado: texto igual ao convertido não ocupa espaço nem vai para a nuvem */
+function guardarJa() {
+  if (!tGuarda || !P) return;
+  clearTimeout(tGuarda); tGuarda = 0;
+  const t = P.area.value;
+  store.set(CHAVE + P.s.name, t.trim() && t !== P.base ? t : null);
+  memUi(); estado();
+}
+function estado() {
+  if (!P) return;
+  const meu = store.get(CHAVE + P.s.name) != null;
+  P.volta.hidden = !meu;
+  P.info.textContent = P.editando ? (tGuarda ? 'Guardando…' : meu ? 'Suas mudanças estão guardadas.' : 'O que você mudar fica guardado nesta cifra.')
+    : meu ? 'Com as suas correções.' : P.vazia ? '' : P.imagem ? 'Acordes lidos da imagem. Confira com o PDF.' : 'Convertida do PDF. Confira com o original.';
+}
+function pintar() {
+  const m = lerChordPro(P.area.value), av = [...m.avisos.map(a => 'Linha ' + a.linha + ': ' + a.texto), ...(P.area.value === P.base ? P.avisos : [])];
+  P.folha.innerHTML = htmlDaCifra(m);
+  P.av.hidden = !av.length;
+  P.av.textContent = av.slice(0, 4).join(' · ') + (av.length > 4 ? ' · e mais ' + (av.length - 4) : '');
+}
+function editar(v) {
+  P.editando = v;
+  P.el.classList.toggle('edit', v);
+  P.edit.setAttribute('aria-pressed', v); P.edit.textContent = v ? 'Pronto' : 'Editar';
+  P.lado.hidden = !v;
+  if (!v) guardarJa();
+  estado();
+}
+export async function abrirTexto() {
+  if (!S || P) return;
+  const s = S, el = document.createElement('div');
+  el.className = 'cxPainel'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Cifra em texto');
+  el.innerHTML = `<div class="cxBar"><button type="button" data-a="fechar">Voltar ao PDF</button><button type="button" data-a="editar" aria-pressed="false" disabled>Editar</button>
+      <button type="button" data-a="baixar" title="Arquivo de texto no formato ChordPro, aceito por outros apps de cifra" disabled>Baixar</button><button type="button" data-a="volta" title="Joga fora as suas correções e converte o PDF de novo" hidden>Desfazer correções</button><small role="status"></small></div>
+    <p class="cxAv" role="status" hidden></p>
+    <div class="cxCorpo"><div class="cxLado" hidden><textarea aria-label="Texto da cifra" spellcheck="false" autocapitalize="off" autocorrect="off" wrap="off"></textarea>
+      <small>Acorde entre colchetes, antes da sílaba: <code>[G7]letra</code>. Nos compassos: <code>| C | G7 |</code>, <code>%</code> repete o anterior, <code>|:</code> e <code>:|</code> são o ritornelo.</small></div>
+      <div class="cxFolha" tabindex="0" aria-label="Cifra"><p class="cxEsp">Convertendo a cifra…</p></div></div>`;
+  const q = x => el.querySelector(x), eu = P = { s, el, base: '', avisos: [], editando: false, area: q('textarea'), lado: q('.cxLado'), folha: q('.cxFolha'), info: q('[role=status]'), av: q('.cxAv'), edit: q('[data-a=editar]'), volta: q('[data-a=volta]') };
+  $('view').append(el); botao();
+  let certeza = 0;
+  el.onclick = e => {
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (a === 'fechar') fecharTexto();
+    else if (a === 'editar') { editar(!P.editando); if (P.editando) P.area.focus({ preventScroll: true }); }
+    else if (a === 'baixar') baixar(s.name, P.area.value);
+    else if (a === 'volta') {
+      /* apaga o que a pessoa escreveu: pede um segundo toque */
+      if (Date.now() - certeza > 4000) { certeza = Date.now(); P.volta.textContent = 'Apagar mesmo?'; setTimeout(() => { if (P === eu) P.volta.textContent = 'Desfazer correções'; }, 4000); return; }
+      certeza = 0; P.volta.textContent = 'Desfazer correções';
+      clearTimeout(tGuarda); tGuarda = 0; store.set(CHAVE + s.name, null); memUi(); P.area.value = P.base; pintar(); estado();
+    }
+  };
+  P.area.oninput = () => { clearTimeout(tGuarda); tGuarda = setTimeout(guardarJa, 600); estado(); pintar(); };
+  try {
+    const c = await lerCifra(s, t => { if (P === eu) q('.cxEsp').textContent = t; });
+    if (!c || P !== eu) return;
+    const r = converter(c.entrada);
+    P.vazia = !r.tipo; P.imagem = c.imagem; P.avisos = r.avisos;
+    P.base = r.tipo ? escreverChordPro(r.modelo) : MODELO(r.modelo.titulo || semExt(s.name));
+  } catch (e) {
+    avisarErro('cifra-texto', e);
+    if (P !== eu) return;
+    P.vazia = true; P.base = MODELO(semExt(s.name));
+  }
+  const meu = store.get(CHAVE + s.name);
+  P.area.value = meu ?? P.base;
+  P.edit.disabled = false; q('[data-a=baixar]').disabled = false;
+  if (P.vazia && meu == null) P.folha.innerHTML = '<p class="cxEsp">Não encontrei acordes escritos neste PDF. Toque em “Editar” para escrever a cifra.</p>';
+  else pintar();
+  estado();
+}
+function baixar(nome, txt) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
+  a.download = semExt(nome) + '.cho'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10e3);
+  flash('Cifra baixada em texto (ChordPro).');
+}
+export function iniciarCifraTexto() {
+  $('txtBtn').onclick = () => { if (P) fecharTexto(); else abrirTexto(); };
+  addEventListener('pagehide', guardarJa);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') guardarJa(); });
+}

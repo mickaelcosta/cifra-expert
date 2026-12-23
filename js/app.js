@@ -16,6 +16,7 @@ import { readRows, findStaves, orderText } from './partitura.js';
 import { gTok, gExp, gFolder, setGFolder, driveSrc, driveOpen, driveStart, iniciarDrive } from './drive.js';
 import { abrirTab, fecharTab, iniciarTab, T, tabTocando, tabPlayPause, tabZoom } from './tab.js';
 import { iniciarAfinador } from './afinador.js';
+import { iniciarCifraTexto, fecharTexto } from './cifra-texto.js';
 import { iniciarNuvem, logado, arquivosMudaram } from './nuvem.js';
 
 
@@ -482,6 +483,7 @@ $('delConfirm').addEventListener('close', async () => {
   if (!treeItems.includes(it)) return;
   const name = it.file.name;
   if ($('delMem').checked && !$('delMemBox').hidden) {
+    if (S?.name === name) fecharTexto();
     esquecer(name);
     if (S?.name === name) { loopReset(); musKey = ''; }
   }
@@ -508,6 +510,7 @@ function fecharCifra() {
 }
 /* solta o PDF aberto (S) e esconde as barras dele, sem mexer na música nem na tela */
 function soltarPdf() {
+  fecharTexto();
   zSet(false); setMarking(false); setEditing(false); loopReset();
   S = null; docP = null; cifraArq = null; musKey = '';
   if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
@@ -1014,6 +1017,7 @@ export let marking = false;
 const PT = 96 / 72, STEPS = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400];
 async function showDoc(doc, name, tok) {
   const v = $('view');
+  fecharTexto();
   v.innerHTML = '';
   const el = document.createElement('div'); el.className = 'sheet'; el.tabIndex = 0;
   el.setAttribute('aria-label', 'Cifra: ' + name);
@@ -1382,6 +1386,7 @@ export function ritmoUi() {
 $('ritmoBtn').onclick = () => { if ($('ritmoBtn').classList.contains('marca')) setMarking(false); else ritmoOpen($('ritmoPop').hidden); };
 document.addEventListener('click', e => { if (!e.target.closest('#ritmo')) ritmoOpen(false); });
 iniciarRoteiroLetra();
+iniciarCifraTexto();
 $('marksClr').onclick = () => { if (S) { S.marks = []; saveMarks(); } };
 $('scrollOn').setAttribute('aria-pressed', scrollOn);
 $('scrollOn').onclick = () => { scrollOn = !scrollOn; store.set('ce_scroll', scrollOn ? '1' : '0'); $('scrollOn').setAttribute('aria-pressed', scrollOn); holdUntil = 0; follow = now() + 1500; infoUi(); };
@@ -1598,7 +1603,7 @@ function bindSheet(el) {
   });
 }
 /* botão do relógio: o que o app lembra desta cifra, e "esquecer" */
-function memUi() {
+export function memUi() {
   const r = S ? resumo(S.name) : [];
   $('memBtn').classList.toggle('has', r.length > 0);
   $('memList').innerHTML = r.length ? r.map(x => '<li>' + esc(x) + '</li>').join('') : '<li>Nada ainda.</li>';
@@ -1626,6 +1631,7 @@ $('memConfirm').addEventListener('close', async () => {
   const d = $('memConfirm');
   if (d.returnValue !== 'ok' || !S || S.name !== d.dataset.name) return;
   const name = S.name;
+  fecharTexto(); /* antes de esquecer: ao fechar, o painel guarda o que estava sendo escrito */
   esquecer(name); loopReset(); musKey = '';
   const doc = await docP, tok = ++openTok;
   await showDoc(doc, name, tok);
