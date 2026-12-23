@@ -54,6 +54,7 @@
       <button class="afBtn conta" id="contaBtn" type="button" hidden></button>
       <button class="afBtn" id="afBtn" type="button" aria-label="Afinador" title="Afinador pelo microfone (violão, cavaquinho, bandolim)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h2v8a3 3 0 0 0 6 0V2h2v8a5 5 0 0 1-4 4.9V22h-2v-7.1A5 5 0 0 1 7 10z"/></svg><span>Afinador</span></button>
       <button class="afBtn" id="acBtn" type="button" aria-label="Dicionário de acordes" title="Dicionário de acordes (violão, 7 cordas, cavaquinho, bandolim)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h16v3H4zM4.2 5h1.6v17H4.2zM11.2 5h1.6v17h-1.6zM18.2 5h1.6v17h-1.6zM5 12.7h14v1.6H5zM5 20.4h14V22H5z"/><circle cx="12" cy="9" r="3.1"/><circle cx="19" cy="17.3" r="3.1"/></svg><span>Acordes</span></button>
+      <button class="afBtn" id="chBtn" type="button" aria-label="Campo harmônico" title="Campo harmônico do tom e os graus da cifra (I, IIm7, V7)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v2H3zm0 14h18v2H3zM5 8h2.4v8H5zm4 0h2.4v8H9zm3.4 0H15l1.6 5.2L18.2 8h2.6l-3 8h-2.4z"/></svg><span>Campo</span></button>
       <span class="menu">
         <button class="pick" id="pickBtn" aria-haspopup="true" aria-expanded="false" aria-label="Abrir arquivo ou pasta" title="Abrir arquivo ou pasta"><span>Abrir arquivo ou pasta</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button>
         <div id="pickMenu" hidden>
@@ -405,6 +406,18 @@
     <div class="acNotas" id="acNotas" role="group" aria-label="Nota"></div>
     <div class="acTipos" id="acTipos" role="group" aria-label="Tipo do acorde" hidden></div>
     <div class="acRes" id="acRes"></div>
+  </div>
+</dialog>
+<!-- Campo harmônico (js/campo-harmonico.js) -->
+<dialog class="gd acor campo" id="campo" aria-labelledby="campoT">
+  <div class="in" id="chRolar">
+    <div class="afTop"><h2 id="campoT">Campo harmônico</h2><button type="button" class="afX" id="chX" aria-label="Fechar o campo harmônico" title="Fechar">×</button></div>
+    <div class="chTopo">
+      <label class="chTom">Tom <select id="chTom"></select></label>
+      <div class="acInst" id="chTipo" role="group" aria-label="Tamanho dos acordes"><button type="button" data-t="tetrade">Com sétima</button><button type="button" data-t="triade">Tríades</button></div>
+      <p class="muted" id="chDe" role="status"></p>
+    </div>
+    <div class="acRes" id="chRes"></div>
   </div>
 </dialog>
 <div class="acPop" id="acPop" role="group" aria-label="Diagrama do acorde" hidden>

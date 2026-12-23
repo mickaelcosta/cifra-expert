@@ -11,6 +11,7 @@ export const CHAVES = ['ce_marks:', 'ce_score:', 'ce_lscore:', 'ce_bpm:', 'ce_si
    Nas tabs do Guitar Pro/MusicXML (ver tab.js) valem também: faixa, zoom em %, rate, metro, trecho: [tick início,
    tick fim], som: 'musica', sinc: [marcas de sincronia { barIndex, barPosition, barOccurence, millisecondOffset }]
    mudas: [índices das trilhas silenciadas] e vols: { índice da trilha: volume em % }, só as fora de 100%
+   tom: o tom que a pessoa escolheu no Campo harmônico, quando o escrito ou calculado não é o certo
    (a versão anterior guardava uma só em `musica`; ela vale para a aba dela) */
 export function lembrar(nome, st = store) {
   if (!nome) return {};
@@ -83,6 +84,7 @@ export function resumo(nome, st = store) {
   if (st.get('ce_texto:' + nome)) out.push('Cifra em texto com as suas correções');
   const tom = +st.get('ce_tom:' + nome);
   if (tom) out.push('Cifra em texto ' + Math.abs(tom) + (Math.abs(tom) === 1 ? ' semitom ' : ' semitons ') + (tom > 0 ? 'acima' : 'abaixo'));
+  if (m.tom) out.push('Tom escolhido: ' + m.tom);
   const bpm = +st.get('ce_bpm:' + nome), sig = st.get('ce_sig:' + nome);
   if (bpm || sig) out.push([bpm ? bpm + ' BPM' : '', sig ? 'compasso ' + sig : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase()));
   if (m.rate && m.rate !== 1) out.push('Velocidade ' + Math.round(m.rate * 100) + '%');

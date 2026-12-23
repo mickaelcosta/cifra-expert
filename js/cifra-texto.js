@@ -4,10 +4,12 @@
 import { $, store } from './util.js';
 import { avisarErro } from './erros.js';
 import { tomDaPasta, semExt } from './nomes.js';
+import { lembrar, guardar } from './memoria.js';
+import { grauDoAcorde } from './campo.js';
 import { S, curPath, flash, memUi } from './app.js';
 import { findStaves, scoreModel } from './partitura.js';
 import { converter } from './conversor.js';
-import { escreverChordPro, lerChordPro, htmlDaCifra } from './chordpro.js';
+import { escreverChordPro, lerChordPro, htmlDaCifra, acordesDoModelo } from './chordpro.js';
 import { transpor, tomDaCifra, tomMudado } from './transpor.js';
 import { lerAcordesDaImagem } from './leitor.js';
 import { figurinhas, sinaisDesenhados, sinaisDaFonte, temSinalNomeado, trocarSinais } from './desenhos.js';
@@ -94,7 +96,12 @@ function guardarJa() {
    Guarda só quantos semitons a cifra subiu ou desceu; o texto fica sempre no tom original, então ir e voltar não estraga
    nada. Enquanto a pessoa edita, a cifra aparece no tom original: o que está na tela é o que ela está escrevendo. */
 const semitons = () => P.editando ? 0 : +store.get(CHAVE_TOM + P.s.name) || 0;
-const noTom = () => transpor(P.area.value, semitons());
+/* o tom escolhido no Campo harmônico vale mais que o escrito e o calculado: o app erra, por exemplo, entre G e Em */
+const tomDe = (nome, txt) => { const t = lembrar(nome).tom; return t ? { tom: t, escolhido: true } : tomDaCifra(txt); };
+const noTom = () => transpor(P.area.value, semitons(), lembrar(P.s.name).tom);
+const tomNaTela = () => tomMudado(tomDe(P.s.name, P.area.value).tom, semitons());
+/* sem acordes no PDF e sem nada escrito, o painel tem só o modelo de exemplo, que não é a cifra */
+const soModelo = () => P.vazia && P.area.value === P.base;
 const contar = n => (n = Math.abs(n)) + (n === 1 ? ' semitom' : ' semitons');
 function mudarTom(d) {
   /* 12 semitons dão os mesmos acordes: volta ao original */
@@ -103,14 +110,42 @@ function mudarTom(d) {
   memUi(); pintar(); estado();
 }
 function tomUi() {
-  const { tom, calculado } = tomDaCifra(P.area.value), n = semitons(), novo = tomMudado(tom, n);
+  const { tom, calculado, escolhido } = tomDe(P.s.name, P.area.value), n = semitons(), novo = tomMudado(tom, n);
   P.tom.hidden = !tom;
   for (const b of P.tom.querySelectorAll('button')) b.disabled = P.editando || b === P.tomNome && !n;
   P.tomNome.innerHTML = 'Tom <b></b>' + (n ? ' <i></i>' : '');
   P.tomNome.querySelector('b').textContent = novo;
   if (n) P.tomNome.querySelector('i').textContent = (n > 0 ? '+' : '−') + Math.abs(n);
   P.tomNome.setAttribute('aria-label', 'Tom ' + novo + (n ? ', ' + contar(n) + (n > 0 ? ' acima' : ' abaixo') + ' do original. Voltar ao tom original, ' + tom : ', original'));
-  P.tomNome.title = n ? 'Voltar ao tom original (' + tom + ')' : calculado ? 'Tom calculado pelos acordes' : 'Tom original';
+  P.tomNome.title = n ? 'Voltar ao tom original (' + tom + ')' : escolhido ? 'Tom escolhido por você no Campo harmônico' : calculado ? 'Tom calculado pelos acordes' : 'Tom original';
+}
+/* ---------- Graus ----------
+   A cifra em graus (I, IIm7, V7) no lugar dos acordes. Vale até fechar o app, para todas as cifras; o data-ac continua
+   sendo o acorde, então o diagrama abre em cima do grau. */
+let graus = false;
+function mudarGraus(v) {
+  graus = v;
+  if (!P) return;
+  P.graus.setAttribute('aria-pressed', graus);
+  if (P.pronto && !soModelo()) pintar();
+}
+export async function verEmGraus() { graus = true; if (P) mudarGraus(true); else await abrirTexto(); }
+
+/* ---------- Para o Campo harmônico ----------
+   { tom, calculado, escolhido, acordes } da cifra aberta, como ela está na tela; `lendo` = o PDF ainda está sendo lido.
+   Com o painel aberto vale o tom em que ele está; senão, o do PDF. */
+export function cifraNoTom() {
+  if (!S) return null;
+  const nome = S.name, painel = P?.pronto, pasta = tomDaPasta((curPath || '').split('/').slice(0, -1));
+  const txt = painel ? (soModelo() ? '' : P.area.value) : store.get(CHAVE + nome) ?? S.texto, t = tomDe(nome, txt || ''), n = painel ? semitons() : 0;
+  return { ...t, tom: tomMudado(t.tom || pasta, n), lendo: txt == null, acordes: txt ? acordesDoModelo(lerChordPro(n ? noTom() : txt)) : [] };
+}
+/* '' = volta ao tom escrito ou calculado. O painel pode estar em outro tom: o que se guarda é sempre o original */
+export function escolherTom(tom) {
+  if (!S) return;
+  guardar(S.name, { tom: tom ? tomMudado(tom, P?.pronto ? -semitons() : 0) : null });
+  memUi();
+  if (P?.pronto && !soModelo()) { pintar(); estado(); }
 }
 function estado() {
   if (!P) return;
@@ -123,7 +158,9 @@ function pintar() {
   const m = lerChordPro(noTom()), av = [...m.avisos.map(a => 'Linha ' + a.linha + ': ' + a.texto), ...(P.area.value === P.base ? P.avisos : [])];
   if (semitons() && m.blocos.some(b => b.tipo === 'tab')) av.unshift('A tablatura continua no tom original');
   tomUi();
-  P.folha.innerHTML = htmlDaCifra(m);
+  const tom = tomNaTela();
+  if (m.tom) m.tom = tom;
+  P.folha.innerHTML = htmlDaCifra(m, graus && tom ? a => grauDoAcorde(a, tom) : undefined);
   P.av.hidden = !av.length;
   P.av.textContent = av.slice(0, 4).join(' · ') + (av.length > 4 ? ' · e mais ' + (av.length - 4) : '');
 }
@@ -143,19 +180,21 @@ export async function abrirTexto() {
   el.className = 'cxPainel'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Cifra em texto');
   el.innerHTML = `<div class="cxBar"><button type="button" data-a="fechar">Voltar ao PDF</button><button type="button" data-a="editar" aria-pressed="false" disabled>Editar</button>
       <span class="cxTom" role="group" aria-label="Tom da cifra" hidden><button type="button" data-a="desce" aria-label="Descer meio tom" title="Descer meio tom">−</button><button type="button" data-a="original"></button><button type="button" data-a="sobe" aria-label="Subir meio tom" title="Subir meio tom">+</button></span>
+      <button type="button" data-a="graus" aria-pressed="${graus}" title="Mostra a cifra em graus (I, IIm7, V7) no lugar dos acordes">Graus</button>
       <button type="button" data-a="baixar" title="Arquivo de texto no formato ChordPro, aceito por outros apps de cifra" disabled>Baixar</button><button type="button" data-a="volta" title="Joga fora as suas correções e converte o PDF de novo" hidden>Desfazer correções</button><small role="status"></small></div>
     <p class="cxAv" role="status" hidden></p>
     <div class="cxCorpo"><div class="cxLado" hidden><textarea aria-label="Texto da cifra" spellcheck="false" autocapitalize="off" autocorrect="off" wrap="off"></textarea>
       <small>Acorde entre colchetes, antes da sílaba: <code>[G7]letra</code>. Nos compassos: <code>| C | G7 |</code>, <code>%</code> repete o anterior, <code>|:</code> e <code>:|</code> são o ritornelo.</small></div>
       <div class="cxFolha" tabindex="0" aria-label="Cifra"><p class="cxEsp">Convertendo a cifra…</p></div></div>`;
-  const q = x => el.querySelector(x), eu = P = { s, el, base: '', avisos: [], editando: false, area: q('textarea'), lado: q('.cxLado'), folha: q('.cxFolha'), info: q('[role=status]'), av: q('.cxAv'), edit: q('[data-a=editar]'), volta: q('[data-a=volta]'), tom: q('.cxTom'), tomNome: q('[data-a=original]') };
+  const q = x => el.querySelector(x), eu = P = { s, el, base: '', avisos: [], editando: false, area: q('textarea'), lado: q('.cxLado'), folha: q('.cxFolha'), info: q('[role=status]'), av: q('.cxAv'), edit: q('[data-a=editar]'), volta: q('[data-a=volta]'), tom: q('.cxTom'), graus: q('[data-a=graus]'), tomNome: q('[data-a=original]') };
   $('view').append(el); botao();
   let certeza = 0;
   el.onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'fechar') fecharTexto();
     else if (a === 'editar') { editar(!P.editando); if (P.editando) P.area.focus({ preventScroll: true }); }
-    else if (a === 'baixar') baixar(s.name, noTom(), semitons() && tomDaCifra(noTom()).tom);
+    else if (a === 'graus') mudarGraus(!graus);
+    else if (a === 'baixar') baixar(s.name, noTom(), semitons() && tomNaTela());
     else if (a === 'desce' || a === 'sobe' || a === 'original') mudarTom({ desce: -1, sobe: 1, original: 0 }[a]);
     else if (a === 'volta') {
       /* apaga o que a pessoa escreveu: pede um segundo toque */
@@ -164,7 +203,12 @@ export async function abrirTexto() {
       clearTimeout(tGuarda); tGuarda = 0; store.set(CHAVE + s.name, null); memUi(); P.area.value = P.base; pintar(); estado();
     }
   };
-  P.area.oninput = () => { clearTimeout(tGuarda); tGuarda = setTimeout(guardarJa, 600); estado(); pintar(); };
+  P.area.oninput = () => {
+    /* quem escreve outro {key: …} está corrigindo o tom: ele passa a valer no lugar do escolhido */
+    const k = lerChordPro(P.area.value).tom;
+    if (k !== P.key) { P.key = k; if (lembrar(s.name).tom) guardar(s.name, { tom: null }); }
+    clearTimeout(tGuarda); tGuarda = setTimeout(guardarJa, 600); estado(); pintar();
+  };
   try {
     const c = await lerCifra(s, t => { if (P === eu) q('.cxEsp').textContent = t; });
     if (!c || P !== eu) return;
@@ -177,7 +221,7 @@ export async function abrirTexto() {
     P.vazia = true; P.base = MODELO(semExt(s.name));
   }
   const meu = store.get(CHAVE + s.name);
-  P.area.value = meu ?? P.base;
+  P.area.value = meu ?? P.base; P.key = lerChordPro(P.area.value).tom; P.pronto = true;
   P.edit.disabled = false; q('[data-a=baixar]').disabled = false;
   if (P.vazia && meu == null) P.folha.innerHTML = '<p class="cxEsp">Não encontrei acordes escritos neste PDF. Toque em “Editar” para escrever a cifra.</p>';
   else pintar();

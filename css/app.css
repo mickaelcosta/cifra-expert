@@ -823,4 +823,37 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 @media(max-height:500px){.acPop{left:auto!important;right:12px;bottom:0;width:360px}.acPop.esq{left:12px!important;right:auto}}
 /* cabeçalho com um botão a mais: antes de quebrar em duas linhas, saem o nome do app (com cifra aberta) e os textos dos botões */
 @media(max-width:1290px){.afBtn.conta span{display:none}.bar:has(.name:not(.nada)) h1{display:none}.bar:has(.name:not(.nada)) .name{border:0;padding:0}}
-@media(min-width:821px) and (max-width:1100px),(max-width:700px){.afBtn{padding:0 10px}.afBtn span{display:none}}
+@media(max-width:1100px){.afBtn{padding:0 10px}.afBtn span{display:none}}
+/* com o botão Campo: o "Abrir arquivo ou pasta" vira o + (como no celular), e o nome da cifra não some com a lista aberta */
+@media(max-width:1290px){.pick{width:44px;padding:0;display:grid;place-content:center}.pick span{display:none}.pick svg{display:block}}
+@media(max-width:1440px){.bar:has(.name:not(.nada)) h1{display:none}.bar:has(.name:not(.nada)) .name{border:0;padding:0}}
+/* ---------- Campo harmônico (js/campo-harmonico.js): usa a caixa do dicionário (.acor) ---------- */
+.chTopo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.chTom{display:flex;align-items:center;gap:8px;font-weight:700}
+.chTom select{height:44px;min-width:84px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:18px;font-weight:800}
+.chTopo .acInst button{padding:0 16px}
+.chTopo p{margin:0;flex:1 1 220px;font-size:14px}
+.chTopo p button{min-height:0;padding:4px 0;background:none;color:var(--acl);font-size:14px;text-decoration:underline}
+.chCampo{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.chCampo button{display:grid;align-content:start;justify-items:center;gap:2px;min-height:78px;min-width:0;padding:8px 2px;border-radius:12px;background:transparent;color:var(--ink);border:1px solid var(--line);line-height:1.2}
+.chCampo i{font-style:normal;font-size:14px;font-weight:700;color:var(--mute)}
+.chCampo b{font-size:17px;font-weight:800;overflow-wrap:anywhere}
+.chCampo small{font-size:12px;font-weight:500;color:var(--mute)}
+.chCampo .usa{border-color:var(--acl);background:color-mix(in srgb,var(--acl) 14%,transparent)}
+.chCampo .usa i{color:var(--acl)}
+.chCampo .fora{border-style:dashed}
+.chCampo button:hover{border-color:var(--ink)}
+/* na lista da cifra o grau é o que interessa: ele vai grande e o acorde pequeno */
+.chLista i{font-size:18px;font-weight:800;overflow-wrap:anywhere;text-align:center}
+.chLista b{font-size:14px;font-weight:600}
+.chTit{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.chVer{min-height:40px}
+.campo .acRes p{margin:0;font-size:14px}
+@media(max-width:620px){.chCampo{grid-template-columns:repeat(4,minmax(0,1fr))}.chTopo .acInst{flex:1}}
+@media(min-width:521px) and (max-width:860px){.bar{gap:10px 6px}}
+/* 6 botões numa linha só no celular: eles não têm borda, então podem ficar mais juntos */
+@media(max-width:520px){.bar{gap:8px 4px}}
+@media(max-width:400px){.bar{gap:8px 2px;padding:8px}.bar .menuBtn,.bar .afBtn,.pick{width:36px}}
+/* "bIII7M(#5)" só cabe em quatro colunas com a letra menor */
+@media(max-width:520px){.chTom select{min-width:80px;padding:0 6px}.chTopo .acInst button{padding:0 8px}}
+@media(max-width:400px){.chCampo{gap:6px}.chCampo b{font-size:14.5px;letter-spacing:-.02em}.chCampo:not(.chLista) i{font-size:12.5px}}
