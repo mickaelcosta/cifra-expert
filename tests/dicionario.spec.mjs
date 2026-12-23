@@ -110,6 +110,20 @@ test('com Marcar ou Roteiro ligado o clique continua sendo deles', async ({ page
   await expect(a).toHaveCSS('pointer-events', 'none');
 });
 
+/* o tamanho menor foi pedido só para o PC */
+for (const [onde, largura, toque] of [['PC', 190, false], ['tablet', 236, true]]) test.describe('tamanho no ' + onde, () => {
+  test.use({ viewport: { width: 1180, height: 820 }, hasTouch: toque, isMobile: toque });
+  test(`janelinha com ${largura} px`, async ({ page }) => {
+    await abrirLetra(page);
+    /* sem a Inter o aparelho usa outra fonte, que pode ser mais larga: o rodapé tem que caber igual */
+    await page.addStyleTag({ content: '#acPop, #acPop * { font-family: "DejaVu Sans", Verdana, sans-serif !important; letter-spacing: .4px }' });
+    await noPdf(page, 'G7').click();
+    await page.locator('#apInst').selectOption('cavaquinho');
+    expect((await pop(page).boundingBox()).width).toBe(largura);
+    expect(await page.locator('.apPe').evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
+  });
+});
+
 test.describe('celular', () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
   test('toque perto do acorde abre embaixo, sem cobrir o acorde nem sair da tela', async ({ page }) => {
