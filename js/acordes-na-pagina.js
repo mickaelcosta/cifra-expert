@@ -25,7 +25,7 @@ export async function acharAcordesDaPagina(s, rot) {
     } catch (e) { avisarErro('acordes-pdf', e); }
     if (S !== s) return;
     s.acordes = pontos;
-    s.texto = texto; /* a mesma conversão de "Ver em texto": o Campo harmônico tira daqui o tom e os acordes em ordem */
+    s.texto = texto; /* a mesma conversão de TEXTO: o Campo harmônico tira daqui o tom e os acordes em ordem */
     porAreas(s, s.acRot ?? rot);
     acordesProntos(); campoPronto();
   } else porAreas(s, rot);

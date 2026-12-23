@@ -1,5 +1,5 @@
 // Cifra em texto: conversão do PDF, painel, correções guardadas, baixar e "Esquecer".
-import { test, expect, VOLTOU, abrirExemplo, pdfDeTexto } from './fixtures.mjs';
+import { test, expect, VOLTOU, abrirExemplo, esperarCompassos, audio, pdfDeTexto } from './fixtures.mjs';
 import { pagina, pdfDeImagem } from './grade-em-imagem.mjs';
 import { readFile } from 'node:fs/promises';
 
@@ -19,6 +19,8 @@ async function verTexto(page) {
   await page.locator('#txtBtn').click();
   await expect(page.locator('.cxPainel [data-a=editar]')).toBeEnabled({ timeout: 30_000 });
 }
+/* volta pelo botão que está na tela: o da barra do PDF ou, no celular e no modo estudo, o do painel */
+const verPdf = page => page.locator('#txtBtn:visible, .cxPainel [data-a=fechar]:visible').first().click();
 const area = page => page.getByLabel('Texto da cifra');
 
 test('cifra com letra vira texto, a correção fica guardada e volta ao reabrir', async ({ page }) => {
@@ -36,7 +38,8 @@ test('cifra com letra vira texto, a correção fica guardada e volta ao reabrir'
   await area(page).fill('{title: Minha versão}\n[Dm7]Abro a [E7]janela\n');
   await expect(page.locator('.cxAv')).toBeHidden();
   /* fechar logo depois de digitar não perde nada */
-  await page.locator('.cxPainel [data-a=fechar]').click();
+  await expect(page.locator('#txtBtn')).toHaveText('PDF');
+  await verPdf(page);
   await expect(page.locator('.cxPainel')).toHaveCount(0);
   await expect(page.locator('.sheet')).toBeVisible();
 
@@ -72,6 +75,72 @@ test('partitura vira grade de compassos e baixa em ChordPro', async ({ page }) =
   expect(txt).toMatch(/\|1 .*:\|2 /);
   /* o exemplo é do LilyPond: o bemol vem da fonte de música dele, com um código que só serve naquele PDF */
   expect(txt).toMatch(/\| F7 \| Bb \|\n\| Bbm \|/);
+});
+
+const rolado = page => page.locator('.cxFolha').evaluate(el => el.scrollTop);
+const ligado = page => page.locator('.cxFolha .cxOn');
+/* índice do compasso ou da linha em destaque */
+const qual = page => page.evaluate(() => [...document.querySelectorAll('.cxFolha .cxC,.cxFolha .cxL')].indexOf(document.querySelector('.cxOn')));
+
+test('partitura: o texto rola com a música e o compasso que toca fica em destaque', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 560 });
+  await abrirExemplo(page);
+  await page.locator('#zExit').click();
+  await esperarCompassos(page);
+  await verTexto(page);
+  await audio.pausar(page);
+  await audio.irPara(page, 0);
+  await expect.poll(() => qual(page)).toBe(0);
+  /* perto do fim: o mesmo acorde que o quadro do PDF marca, dentro da tela */
+  await audio.irPara(page, 85);
+  await expect.poll(() => qual(page)).toBeGreaterThan(20);
+  await expect(ligado(page)).toBeInViewport({ ratio: 1 });
+  expect(await rolado(page)).toBeGreaterThan(50);
+  /* mudar o tom redesenha a cifra: o destaque continua no mesmo compasso */
+  const n = await qual(page);
+  await page.getByRole('button', { name: 'Subir meio tom' }).click();
+  await expect.poll(() => qual(page)).toBe(n);
+
+  /* rolar à mão pausa; depois volta sozinha */
+  await audio.irPara(page, 80);
+  await audio.tocar(page);
+  await page.locator('.cxFolha').hover();
+  await page.mouse.wheel(0, -2000);
+  await page.waitForTimeout(700);
+  expect(await rolado(page)).toBeLessThan(30); /* o quadro que já estava em andamento ainda anda uns pixels */
+  await expect.poll(() => rolado(page), { timeout: 8000 }).toBeGreaterThan(50);
+
+  /* desligar a rolagem apaga o destaque e para de rolar */
+  await page.locator('#scrollOn').evaluate(b => b.click());
+  await expect(ligado(page)).toHaveCount(0);
+  await audio.irPara(page, 0);
+  await page.waitForTimeout(500);
+  expect(await rolado(page)).toBeGreaterThan(50);
+});
+
+test('cifra com letra: segue a linha da música, também com linhas incluídas pela pessoa', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 560 });
+  await abrirExemplo(page); /* deixa o áudio carregado */
+  await page.locator('#zExit').click();
+  await abrirLetra(page);
+  /* o nome aparece antes da cifra, e a busca da música muda para a aba YouTube no fim: espera as duas coisas */
+  await expect(page.locator('.sheet[aria-label="Cifra: Teste.pdf"] .pg canvas')).toBeVisible();
+  await expect(page.locator('#tabYt')).toHaveAttribute('aria-selected', 'true');
+  await page.locator('#tabFile').click();
+  await audio.pausar(page);
+  await verTexto(page);
+  /* o PDF de teste tem as letras na metade de cima da página: aos 20% da música toca a 3ª estrofe */
+  await audio.irPara(page, 20);
+  await expect(ligado(page)).toHaveCount(1);
+  const verso = await ligado(page).innerText();
+  await page.locator('.cxPainel [data-a=editar]').click();
+  /* editando, a folha não anda */
+  await expect(ligado(page)).toHaveCount(0);
+  const txt = await area(page).inputValue();
+  await area(page).fill(txt.replace('[C]Abro', 'Linha nova\nOutra linha nova\n[C]Abro'));
+  await page.locator('.cxPainel [data-a=editar]').click();
+  await expect(page.locator('.cxFolha')).toContainText('Outra linha nova');
+  await expect.poll(async () => await ligado(page).count() && ligado(page).innerText()).toBe(verso);
 });
 
 test('grade escaneada: lê os acordes da imagem mesmo sem o OCR', async ({ page }) => {
@@ -142,7 +211,7 @@ test('PDF sem acordes: avisa e deixa escrever; abrir outra cifra fecha o painel'
   await expect(area(page)).toHaveValue(/\{title: /);
   await abrirLetra(page);
   await expect(page.locator('.cxPainel')).toHaveCount(0);
-  await expect(page.locator('#txtBtn')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#txtBtn')).toHaveText('TEXTO');
 });
 
 test('"Esquecer" apaga também a cifra em texto, mesmo com o painel aberto', async ({ page }) => {
