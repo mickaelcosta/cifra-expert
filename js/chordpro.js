@@ -19,6 +19,7 @@ const META = { titulo: 'title', artista: 'artist', composicao: 'composer', tom: 
 const APELIDO = { t: 'title', st: 'artist', subtitle: 'artist', c: 'comment', ci: 'comment', cb: 'comment', comment_italic: 'comment', comment_box: 'comment',
   sot: 'start_of_tab', eot: 'end_of_tab', sog: 'start_of_grid', eog: 'end_of_grid', soc: 'start_of_chorus', eoc: 'end_of_chorus', sov: 'start_of_verse', eov: 'end_of_verse', sob: 'start_of_bridge', eob: 'end_of_bridge' };
 const RE_BARRA = /^(?::?\|{1,2}:?\.?|:\|\||\|\|:)(\d(?:,\d)*\.?>?)?$/;
+export const ehBarra = t => RE_BARRA.test(t);
 /* chaves e colchetes têm significado no formato: dentro de um texto comum eles viram parênteses */
 const semChave = t => String(t).replace(/[{]/g, '(').replace(/[}]/g, ')');
 const semColchete = t => semChave(t).replace(/\[/g, '(').replace(/\]/g, ')');
@@ -102,7 +103,7 @@ function lerLinha(ln, avisa) {
   return partes;
 }
 function lerGrade(ln, avisa) {
-  const tk = ln.trim().split(/\s+/), ehBarra = t => RE_BARRA.test(t);
+  const tk = ln.trim().split(/\s+/);
   const p = tk.findIndex(ehBarra), u = tk.findLastIndex(ehBarra);
   if (p < 0) return { antes: tk.join(' '), depois: '', comps: [] };
   const l = { antes: tk.slice(0, p).join(' '), depois: tk.slice(u + 1).join(' '), comps: [] };

@@ -87,11 +87,57 @@ test('grade escaneada: lê os acordes da imagem mesmo sem o OCR', async ({ page 
   await expect(page.locator('.cxBar small')).toContainText('lidos da imagem');
 });
 
+test('muda o tom: sobe, desce, fica guardado, baixa no tom novo e edita no original', async ({ page }) => {
+  await abrirLetra(page);
+  await verTexto(page);
+  const tom = page.locator('.cxTom [data-a=original]'), sobe = page.getByRole('button', { name: 'Subir meio tom' }), desce = page.getByRole('button', { name: 'Descer meio tom' });
+  const acordes = page.locator('.cxFolha .cxA').first();
+  await expect(tom).toHaveText('Tom C');
+  await expect(tom).toBeDisabled();
+  await desce.click();
+  await expect(tom).toHaveText('Tom B −1');
+  await expect(acordes).toContainText('F#7');
+  await sobe.click(); await sobe.click();
+  await expect(tom).toHaveText('Tom Db +1');
+  await expect(acordes).toContainText('Ab7');
+  expect(await page.evaluate(() => localStorage.getItem('ce_tom:Teste.pdf'))).toBe('1');
+  /* mudar o tom não conta como correção da cifra */
+  expect(await page.evaluate(() => localStorage.getItem('ce_texto:Teste.pdf'))).toBeNull();
+
+  const espera = page.waitForEvent('download');
+  await page.locator('.cxPainel [data-a=baixar]').click();
+  const arq = await espera;
+  expect(arq.suggestedFilename()).toBe('Teste (tom Db).cho');
+  expect(await readFile(await arq.path(), 'utf8')).toMatch(/\[Db\]Abro a.*\[Ab7\]/);
+
+  /* editando, a cifra volta ao tom original, que é o que está escrito no texto */
+  const editar = page.locator('.cxPainel [data-a=editar]');
+  await editar.click();
+  await expect(area(page)).toHaveValue(/\[C\]Abro a/);
+  await expect(tom).toHaveText('Tom C');
+  await expect(sobe).toBeDisabled();
+  await expect(page.locator('.cxBar small')).toContainText('tom original');
+  await area(page).fill('{key: C}\n[C]Abro a [F]janela\n');
+  await editar.click();
+  await expect(acordes).toContainText('Gb');
+  await expect(page.locator('.cxInf')).toHaveText('Tom: Db');
+
+  await page.reload();
+  await abrirLetra(page);
+  await verTexto(page);
+  await expect(tom).toHaveText('Tom Db +1');
+  await tom.click();
+  await expect(tom).toHaveText('Tom C');
+  await expect(acordes).toContainText('F');
+  expect(await page.evaluate(() => localStorage.getItem('ce_tom:Teste.pdf'))).toBeNull();
+});
+
 test('PDF sem acordes: avisa e deixa escrever; abrir outra cifra fecha o painel', async ({ page }) => {
   await enviar(page, 'Carta.pdf', pdfDeTexto(['Uma carta comum', 'sem nenhum acorde', 'so texto corrido']));
   await expect(page.locator('#pdfName')).toHaveText('Carta');
   await verTexto(page);
   await expect(page.locator('.cxFolha')).toContainText('Não encontrei acordes');
+  await expect(page.locator('.cxTom')).toBeHidden();
   await page.locator('.cxPainel [data-a=editar]').click();
   await expect(area(page)).toHaveValue(/\{title: /);
   await abrirLetra(page);
