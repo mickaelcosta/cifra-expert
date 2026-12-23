@@ -337,6 +337,8 @@ Avisos sem cifra aberta: `flash()` mostra no `#aviso` (mesmo canto do `#status`,
   Com o Marcar ligado ele vira "Marcando" e um toque desliga. No modo estudo os mesmos controles ficam soltos no menu.
 - **No celular** cada barra ocupa uma linha: o "+" abre arquivos e o ⋮ (`#maisBtn`) guarda o que não cabe na barra do PDF
   (ajustar, girar, baixar, imprimir, memória). No computador o `#maisPop` é a própria barra (`display:contents`).
+- **Abas da música** (`.tabs`): um seletor em uma linha, igual no celular, no tablet e no computador. O nome é curto
+  ("Spotify", "Áudio"); o completo ("Spotify Premium", "Áudio (MP3)") fica no `aria-label`.
 - **Tela inicial** (`#drop`): botões para arquivo, pasta, Google Drive e exemplo, ouvidos em `#view` porque a tela é
   refeita ao fechar uma cifra (`telaInicial()`). Soltar arquivos continua valendo.
 - **Ajuda do canto** (`infoUi()`): uma linha (`#syncCurto`); "Como ajustar" abre o texto inteiro (`#syncInfo`). As
