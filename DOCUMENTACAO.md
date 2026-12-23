@@ -82,7 +82,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/erros.js` | monitoramento de erros com o Sentry (ver [Monitoramento de erros](#monitoramento-de-erros-sentry)); exporta `avisarErro(onde, err, extra)` para as falhas que o app trata e mostra na tela |
 | `js/instalar.js` | registra o `sw.js` (e manda para ele a lista dos arquivos já carregados, para a primeira visita já ficar guardada) e mostra o convite para instalar no celular/tablet (`#instalar`) |
 | `js/util.js` | utilidades sem estado: `$` (getElementById), `fmt` (ms → m:ss), `esc` (HTML), `store` (localStorage que não quebra em modo privado), `stem`, `byName`, `trackId` |
-| `js/nomes.js` | funções puras sobre nomes: tipos de arquivo da árvore (`isPdf`, `isTab`, `isCifra`, `tipoDe`, `semExt`), tom no fim do nome (`separaTom`), busca sem acento da árvore (`fold`, `hiName`), limpeza de nomes de arquivo (`tidyName`, `clean`), pareamento cifra ↔ música (`nameScore`, `bestMatch`, `findSheetIn`), YouTube (`ytIdOf`, `ytParse`, `isoMs`) |
+| `js/nomes.js` | funções puras sobre nomes: tipos de arquivo da árvore (`isPdf`, `isTab`, `isCifra`, `tipoDe`, `semExt`), tom no fim do nome (`separaTom`) ou da pasta (`tomDaPasta`), busca sem acento da árvore (`fold`, `hiName`), limpeza de nomes de arquivo (`tidyName`, `clean`), pareamento cifra ↔ música (`nameScore`, `bestMatch`, `findSheetIn`), YouTube (`ytIdOf`, `ytParse`, `isoMs`) |
 | `js/tab.js` | tabs do Guitar Pro (3 a 8) e MusicXML: carrega o alphaTab, desenha tab e partitura no `#view`, barra `#tabbar` (tocar/parar, tempo, faixa, volume das trilhas e geral, trilhas silenciadas, zoom, som do arquivo ou "Com a música", velocidade, metrônomo, trecho repetido, marcas de sincronia, baixar), atalhos de teclado da tab, memória por cifra; estado próprio `T` |
 | `js/afinador.js` | afinador pelo microfone (`#afin`, botão `#afBtn` no cabeçalho): microfone, laço de leitura, agulha, cordas, preferências em `ce_afin` |
 | `js/afinacao.js` | funções puras do afinador: afinações dos instrumentos (`AFINACOES`), nome da nota e cents (`notaDe`), corda mais perto (`cordaPerto`), detecção da frequência (`detectar`, método de McLeod) |
@@ -213,7 +213,7 @@ cur().meta()     // { title, artist } da música
   uma única vez em até 15 min (`treeRestore`).
   **Qualquer estado novo que precise sobreviver ao login do Spotify precisa do mesmo tratamento.**
 - **Tom na lista**: `separaTom()` (`nomes.js`) tira o tom do fim do nome ("Espelho - G") e a lista mostra ele como
-  etiqueta à direita. A busca continua usando o nome inteiro.
+  etiqueta à direita. Sem tom no nome, vale o da pasta (`tomDaPasta()`: "Tonalidade de A", "Tom de F#m", "Dm"). A busca continua usando o nome inteiro.
 - No celular a lixeira vira um ⋮ que abre o menu `#fxPop` com "Excluir", para o dedo não apagar ao rolar.
 - **Excluir uma cifra** (`excluirPedir` → diálogo `#delConfirm`): lixeira na linha (`button.fx`; no
   computador aparece ao passar o mouse, em tela de toque fica sempre à vista), clique direito

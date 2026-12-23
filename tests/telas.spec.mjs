@@ -106,6 +106,18 @@ test('lista: o tom vira etiqueta e continua valendo na busca', async ({ page }) 
   await expect(page.locator('#tree button.f')).toHaveCount(1);
 });
 
+test('lista: sem tom no nome, a etiqueta vem da pasta "Tonalidade de A"', async ({ page }) => {
+  await page.goto('/');
+  await enviarPasta(page, 'dirInput', [['Cifras/Tonalidade de A/Alvorada.pdf', PDF, 'application/pdf'], ['Cifras/Tonalidade de F#m/Cifra Club - Cartola - Acontece.pdf', PDF, 'application/pdf'], ['Cifras/Avulsas/Espelho.pdf', PDF, 'application/pdf']]);
+  /* a busca abre as pastas: é onde a etiqueta mais ajuda, com tons diferentes juntos */
+  await page.locator('#treeFilter').fill('a');
+  await expect(page.locator('#tree button.f', { hasText: 'Alvorada' }).locator('.tom')).toHaveText('A');
+  await expect(page.locator('#tree button.f', { hasText: 'Acontece' }).locator('.tom')).toHaveText('F#m');
+  await page.locator('#treeFilter').fill('espelho');
+  await expect(page.locator('#tree button.f')).toHaveCount(1);
+  await expect(page.locator('#tree .tom')).toHaveCount(0);
+});
+
 test('Treino: Início e Fim marcam, depois abrem os ajustes', async ({ page }) => {
   await partitura(page);
   await audio.irPara(page, 10);

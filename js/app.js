@@ -3,7 +3,7 @@
 // Mapa do código, estado compartilhado (S, cur()) e o que fica guardado: DOCUMENTACAO.md.
 import { $, PLAY, PAUSE, fmt, store, esc, stem, byName } from './util.js';
 import { avisarErro } from './erros.js';
-import { fold, hiName, tidyName, bestMatch, findSheetIn, clean, GENERIC, isPdf, isTab, isCifra, tipoDe, semExt, separaTom, parDe } from './nomes.js';
+import { fold, hiName, tidyName, bestMatch, findSheetIn, clean, GENERIC, isPdf, isTab, isCifra, tipoDe, semExt, separaTom, tomDaPasta, parDe } from './nomes.js';
 import { yP, yReady, yPlaying, yMeta, yId, yVol, yMuted, yRate, yPosNow, yPlayingNow, yDurNow, yVolSet, ytEnsure, ytAuto, ytAbrir, yToggle, ySeek, iniciarYouTube } from './youtube.js';
 import { au, fUrl, fMeta, fName, loadAudio, aItems, aRender, audioForSheet, aPlay, iniciarAudio } from './audio.js';
 import { spAbrir, REDIRECT, login, tokenReq, api, VOL_ON, VOL_OFF, vol, volMuted, pVez, pNovaVez, volSet, sdk, deviceId, pPlaying, pPos, pDur, pAt, pMeta, pUri, setPendingAuto, spCid, playUri, startSdk, render, searchTracks, iniciarSpotifyPremium } from './spotify-premium.js';
@@ -336,9 +336,9 @@ function juntarEnviadas() {
 }
 const treeWords = () => fold($('treeFilter').value).split(' ').filter(Boolean);
 /* manter: a lista mudou sozinha (nuvem) ou por excluir; as pastas que estavam abertas continuam abertas */
-/* o tom do fim do nome ("Espelho - G") vira uma etiqueta à direita: assim ele não some quando o nome é comprido */
-const nomeETom = (arq, words) => {
-  const [nome, tom] = separaTom(semExt(arq));
+/* o tom do fim do nome ("Espelho - G") ou da pasta ("Tonalidade de G") vira uma etiqueta à direita: assim ele não some quando o nome é comprido */
+const nomeETom = (arq, words, caminho) => {
+  const [nome, noNome] = separaTom(semExt(arq)), tom = noNome || tomDaPasta(caminho.split('/').slice(0, -1));
   return `<span class="nm">${hiName(nome, words)}</span>` + (tom ? `<span class="tom" title="Tom: ${esc(tom)}">${hiName(tom, words)}</span>` : '');
 };
 export function renderTree(manter) {
@@ -365,7 +365,7 @@ export function renderTree(manter) {
       const abre = f || c || abertas.has(p) || env && !manter && (so || k === pastaNova);
       return `<li><details data-p="${esc(p)}"${abre ? ' open' : ''}><summary>${hiName(k, words)}${env ? `<button class="fx" data-pasta="${esc(k)}" aria-label="Excluir a pasta ${esc(k)}" title="Excluir a pasta">${LIXO}</button>` : ''}</summary>${html(n.d[k], nivel + 1, c, p)}</details></li>`;
     }).join('') +
-    n.f.sort((a, b) => byName(a.name, b.name)).map(x => { const i = treeItems.indexOf(x.it), nm = esc(semExt(x.name)), tb = isTab(x.it.file); return `<li class="fi"><button class="f${tb ? ' tab' : ''}${x.it.path === curPath ? ' on' : ''}" data-i="${i}" title="${esc(x.name)}">${tb ? ICO_TAB : ICO_PDF}${nomeETom(x.name, words)}</button><button class="fx" data-i="${i}" aria-label="Excluir ${nm}" title="Excluir da lista">${LIXO}</button></li>`; }).join('') +
+    n.f.sort((a, b) => byName(a.name, b.name)).map(x => { const i = treeItems.indexOf(x.it), nm = esc(semExt(x.name)), tb = isTab(x.it.file); return `<li class="fi"><button class="f${tb ? ' tab' : ''}${x.it.path === curPath ? ' on' : ''}" data-i="${i}" title="${esc(x.name)}">${tb ? ICO_TAB : ICO_PDF}${nomeETom(x.name, words, x.it.path)}</button><button class="fx" data-i="${i}" aria-label="Excluir ${nm}" title="Excluir da lista">${LIXO}</button></li>`; }).join('') +
     '</ul>';
   telaInicial();
   if (!$('fxPop').hidden) fxFechar();
