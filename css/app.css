@@ -647,7 +647,7 @@ body.dragging iframe{pointer-events:none}
 @media(hover:hover){.zbar.idle:not(:hover):not(:focus-within) :is(#zTg,.zz){display:none}}
 .zbar .zt{display:contents}
 /* os botões quebram em duas fileiras entre o tocar e o Sair, em vez de o menu tomar a largura toda */
-.zbar .tg{flex:1 1 440px;max-width:max-content;order:0;justify-content:flex-end}
+.zbar .tg{flex:1 1 380px;max-width:max-content;order:0;justify-content:flex-end}
 .zbar .zi{width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;background:transparent;color:var(--ink);border:1px solid var(--line);display:grid;place-content:center;flex:none}
 .zbar .zi svg{width:20px;height:20px;fill:currentColor}
 .zbar #zPlay{background:var(--acc);color:#000;border-color:var(--acc)}
@@ -921,7 +921,7 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 .anotbar button span{display:none}
 @container anot (min-width:1130px){.anotbar button span{display:inline}}
 @container anot (max-width:860px){.anotbar .anG{gap:2px}.anotbar button,.anotbar #anCores button{min-width:36px;min-height:38px;padding:0 6px}.anotbar #anCores button{width:36px;padding:0}.anotbar #anFim{padding:0 12px}}
-@container anot (max-width:400px){.anotbar button,.anotbar #anCores button{min-width:34px}.anotbar #anCores button{width:34px}}
+@container anot (max-width:400px){.anotbar button,.anotbar #anCores button{min-width:34px;padding:0;font-size:13px}.anotbar #anCores button{width:34px}.anotbar #anFim{padding:0 8px}}
 @media(max-width:520px),(max-height:500px){.anotbar{gap:4px 6px;padding:4px 6px}}
 /* celular deitado: uma linha só, que rola para o lado, porque duas tomariam um quarto da tela. Desfazer e Pronto ficam à vista */
 @media(max-height:500px){.anotbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.anotbar .anG{flex:none}.anotbar .anFim{position:sticky;right:0;background:var(--paper);box-shadow:-8px 0 8px var(--paper)}}

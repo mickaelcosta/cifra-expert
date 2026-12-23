@@ -80,6 +80,8 @@ test('desenha, destaca, escreve, desfaz, apaga e tudo volta ao reabrir a cifra',
 test('a barra não muda de altura ao trocar de ferramenta e cabe na tela', async ({ page }) => {
   await page.goto('/'); await abrir(page);
   await page.locator('#anotBtn').click();
+  /* a letra de outros sistemas é mais larga que a daqui */
+  await page.addStyleTag({ content: '.anotbar button{letter-spacing:1px}' });
   for (const [w, h] of [[1400, 900], [1180, 820], [820, 1180], [390, 780], [360, 740], [844, 390]]) {
     await page.setViewportSize({ width: w, height: h });
     const alt = [];

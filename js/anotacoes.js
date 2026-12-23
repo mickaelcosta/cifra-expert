@@ -194,7 +194,7 @@ function fecharCampo() {
   if (!campo) return;
   const { s, a, el } = campo, p = s.pages[a.p];
   campo = null; el.remove();
-  ctx.font = a.z + 'px ' + FONTE;
+  ctx.font = '600 ' + a.z + 'px ' + FONTE;
   const t = quebrar(el.value.replace(/\s+$/, ''), (a.g % 180 ? p.h : p.w) - 8, x => ctx.measureText(x).width), velha = s.anot.v.find(x => x.i === a.i);
   const nova = t.trim() ? s === S ? caber(s, { ...a, t }) : { ...a, t } : null;
   if (JSON.stringify(nova || undefined) === JSON.stringify(velha)) { if (s === S) { pintar(s); barra(); } return; }
