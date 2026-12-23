@@ -31,7 +31,7 @@ O Cifra Expert roda no navegador e serve para estudar cifras e partituras com a 
 você abre o PDF da cifra (ou uma tab do Guitar Pro/MusicXML, que o app desenha e toca), o app acha a música (YouTube, Spotify ou um MP3 seu) e a cifra rola sozinha no
 ritmo da gravação. Por cima disso há loop A–B, velocidade reduzida, marcas de sincronia, Roteiro
 (ordem de execução com ritornelos e repetições), modo estudo, playlist do Spotify que abre a cifra de cada
-música, uma memória por cifra que reabre tudo do jeito que você deixou, um afinador pelo microfone, um dicionário de acordes e o campo harmônico do tom, com a cifra em graus.
+música, uma memória por cifra que reabre tudo do jeito que você deixou, um afinador pelo microfone, um dicionário de acordes, o campo harmônico do tom, com a cifra em graus, e um metrônomo com contagem de entrada.
 
 Não há servidor nem build: são arquivos estáticos (HTML, CSS e módulos ES) publicados no GitHub Pages
 em https://mickaelcosta.github.io/cifra-expert/. Tudo o que o usuário faz fica no próprio navegador
@@ -109,6 +109,8 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/desenhos.js` | funções puras: #, b, ° e % que alguns PDFs de partitura desenham como figurinhas em vez de texto, e o # e o b da fonte de música do LilyPond |
 | `js/letra.js` | letra sincronizada (LRCLIB) e alinhamento das linhas da letra com as linhas do PDF |
 | `js/tempo.js` | mapas tempo → posição (`timeMap`, `scoreMap`), BPM e fórmula de compasso (digitados, escritos, medidos ou do Deezer), botão "Toque" |
+| `js/metronomo.js` | metrônomo e contagem de entrada das cifras em PDF (ver [Metrônomo e contagem de entrada](#metrônomo-e-contagem-de-entrada-jsmetronomojs)); as tabs usam o metrônomo do alphaTab |
+| `js/batidas.js` | funções puras do metrônomo: cliques e tempo forte de cada fórmula (`cliquesDe`, `forca`) e de onde a música sai para cair no "1" (`entrada`) |
 | `js/roteiro-letra.js` | Roteiro das cifras com letra (sem compassos): linhas, pulos, a barra `#rotBar` (Marcar e repetições A, B, C…) e o mapa tempo → linha (`lineMap`) |
 | `js/repeticoes.js` | funções puras das repetições do Roteiro da letra: ordem tocada (`ordemTocada`), letras e a passagem do formato antigo (`migrar`) |
 
@@ -118,14 +120,14 @@ registra o service worker (fica separado para a instalação e as atualizações
   importa deles. Funciona porque nada é usado no momento do import: cada módulo de aba exporta uma função
   `iniciar…()` com o código que roda ao carregar a página, e o `app.js` a chama no mesmo ponto em que esse
   código ficava antes (ordem de inicialização: `iniciarDrive` → `iniciarTab` → abas → `iniciarSpotifyLink` →
-  `iniciarSpotifyPremium` → `iniciarAudio` → `iniciarYouTube` → `iniciarTempo` → `iniciarAfinador` → `iniciarDicionario` → `iniciarCampo` → `iniciarRoteiroLetra` → `iniciarCifraTexto`; `iniciarNuvem` fica no fim, junto do início da página, porque pode chamar `flash`
+  `iniciarSpotifyPremium` → `iniciarAudio` → `iniciarYouTube` → `iniciarTempo` → `iniciarMetronomo` → `iniciarAfinador` → `iniciarDicionario` → `iniciarCampo` → `iniciarRoteiroLetra` → `iniciarCifraTexto`; `iniciarNuvem` fica no fim, junto do início da página, porque pode chamar `flash`
   logo ao abrir). O `nuvem.js` não importa o `app.js`: recebe dele as funções das cifras enviadas em `iniciarNuvem({ … })`.
 - **Observar o localStorage.** `observarStore(fn)` (`util.js`) avisa toda escrita feita por `store.set`; é assim que a nuvem
   sabe o que mudou sem cada módulo chamar a nuvem.
 - **Escrita em variável de outro módulo.** Um `import` não pode ser reatribuído, então o dono exporta um
   setter: `setCurPath`, `setPlSkipFind`, `setFollow`, `setPopId` (app.js), `setPendingAuto`
   (spotify-premium.js), `setGFolder` (drive.js).
-- **Funções puras** (`nomes.js`, `memoria.js`, `afinacao.js`, `diagramas.js`, `campo.js`, `conversor.js`, `guia-texto.js`, `chordpro.js`, `acordes.js`, `transpor.js`, `leitor.js`, `desenhos.js`) não tocam no DOM e recebem o `store` como parâmetro
+- **Funções puras** (`nomes.js`, `memoria.js`, `afinacao.js`, `diagramas.js`, `campo.js`, `batidas.js`, `conversor.js`, `guia-texto.js`, `chordpro.js`, `acordes.js`, `transpor.js`, `leitor.js`, `desenhos.js`) não tocam no DOM e recebem o `store` como parâmetro
   opcional, para os testes unitários passarem um armazenamento falso.
 
 ## Estado compartilhado
@@ -323,7 +325,7 @@ Projeto Supabase do app: `APP_SUPA_URL`/`APP_SUPA_KEY` no `nuvem.js` ("Cifra Exp
    Se o login não foi pedido neste navegador (`ce_entrando`, conferido por `loginEsperado`), o diálogo `#contaPede` mostra a
    conta e pergunta antes: um link com a sessão de outra pessoa mandaria as cifras deste aparelho para a conta dela.
 2. **O que sobe** (`vaiParaNuvem`): as chaves por cifra (`ce_cifra:`, `ce_marks:`, `ce_score:`, `ce_lscore:`, `ce_bpm:`,
-   `ce_sig:`, `ce_texto:`, `ce_tom:`; o OCR não) e as preferências `ce_ocultas`, `ce_afin`, `ce_acordes`, `ce_premium`, `ce_zoom2`, `ce_rate`, `ce_scroll`.
+   `ce_sig:`, `ce_texto:`, `ce_tom:`; o OCR não) e as preferências `ce_ocultas`, `ce_afin`, `ce_acordes`, `ce_premium`, `ce_zoom2`, `ce_rate`, `ce_scroll`, `ce_entrada`.
    Tokens, volumes e larguras são de cada aparelho. Cifras do Drive não sobem: a memória delas vai pelo
    nome do arquivo, então volta ao abrir a mesma cifra em outro aparelho. As enviadas (PDFs e tabs, avulsas e das pastas) sobem
    para o Storage (até 50 MB cada); o MP3 não sobe.
@@ -348,7 +350,8 @@ Avisos sem cifra aberta: `flash()` mostra no `#aviso` (mesmo canto do `#status`,
 
 - **Título**: `nomeTopo()` mostra em `#pdfName` o nome da cifra sem a extensão (o nome do arquivo fica no `title`).
   A chave da memória por cifra continua sendo o nome do arquivo, com a extensão.
-- **Botão do andamento** (`#ritmoBtn`): mostra o BPM em uso e abre `#ritmoPop`, com Marcar, BPM, compasso e Toque.
+- **Botão do andamento** (`#ritmoBtn`): mostra o BPM em uso e abre `#ritmoPop`, com Marcar, BPM, compasso, Toque, Metrônomo e Contagem. BPM e compasso valem
+  para toda cifra em PDF: na que só tem letra eles não mudam a rolagem, servem ao metrônomo e à contagem.
   Com o Marcar ligado ele vira "Marcando" e um toque desliga. No modo estudo os mesmos controles ficam soltos no menu.
 - **No celular** cada barra ocupa uma linha: o "+" abre arquivos e o ⋮ (`#maisBtn`) guarda o que não cabe na barra do PDF
   (ajustar, girar, baixar, imprimir, memória). No computador o `#maisPop` é a própria barra (`display:contents`).
@@ -360,6 +363,27 @@ Avisos sem cifra aberta: `flash()` mostra no `#aviso` (mesmo canto do `#status`,
   instruções de Marcar e do Roteiro, e os avisos de `flash()`, aparecem sempre inteiros.
 - **Ajuste do compasso e da linha** (`.pop`): no celular sobe do pé da tela, na largura toda, e `aVistaDaJanela()` rola
   a cifra até o compasso escolhido aparecer acima dela.
+
+### Metrônomo e contagem de entrada (`js/metronomo.js`)
+
+Ficam em `#ritmoPop` (soltos no menu do modo estudo) e usam o andamento de `tempoNow()`. O clique é a figura de baixo da
+fórmula: 2/4 conta "1, 2", 4/4 conta "1, 2, 3, 4", 6/8 conta de 1 a 6. O "1" é o mais agudo e mais forte.
+
+- **Contagem** (`#entradaBtn`, `ce_entrada`): todo botão de tocar do app chama `comContagem(tocar)`, que conta um compasso, com
+  o número grande na tela (`#entrada`), e só então toca. Tocar de novo durante a contagem desiste. Sem BPM ou sem música, toca na hora.
+  - Na partitura, a música volta para o começo do compasso em que está (`entrada()`), pelas marcas ou, sem elas, pelo começo do
+    som no MP3 (`t0`). Se o primeiro compasso não começa em 0:00, a música entra ainda durante a contagem, para o "1" dela cair no lugar.
+  - Na cifra com letra não se sabe onde os compassos começam: a contagem dá o andamento e a música sai de onde está.
+  - **Limites**: o play do próprio vídeo do YouTube e do player do Link Spotify não passa pelo app, então não conta. YouTube e Spotify
+    demoram um pouco para começar depois do comando, e a entrada pode atrasar; no MP3 ela é precisa. As repetições do trecho A–B não contam.
+- **Metrônomo** (`#metroBtn`): pausa a música e a cifra anda só com ele (`metronomoLugar()`, lido pelo `frame()`). Começa de onde
+  a música está; clicar num compasso ou numa linha continua dali (`metronomoIr`). `#metroVel` (50% a 120%) muda só o metrônomo,
+  não o BPM da cifra, que é o que acerta a rolagem com a gravação. No modo estudo, o botão de tocar pausa e continua o metrônomo.
+  Tocar a música, ligar o Marcar ou abrir outra cifra desliga.
+  - A partitura não precisa de música carregada. A cifra com letra precisa, porque é a duração da música que diz o ritmo da
+    rolagem: sem ela o metrônomo só bate.
+- **Relógio**: os cliques são agendados no `AudioContext` um pouco antes da hora (`tick()`, a cada 25 ms), porque um `setTimeout`
+  por clique balança. O tempo é contado em semínimas, e o que vem antes do primeiro "1" é a contagem.
 
 ### Roteiro da cifra com letra
 
@@ -601,7 +625,8 @@ linha-cursor. A rolagem pausa por 3–4 s quando o usuário rola à mão (`holdU
 [Cifra em texto](#cifra-em-texto-jscifra-textojs)).
 
 **BPM** (`tempoNow` em `tempo.js`), nesta ordem: o do usuário (digitado ou "Toque"), o escrito na
-partitura, o medido no MP3, o da base pública do Deezer; meio ou dobro são corrigidos pela duração.
+partitura, o medido no MP3, o da base pública do Deezer; meio ou dobro são corrigidos pela duração
+(só na partitura, que tem o número de compassos).
 
 ## Leitura da cifra e da partitura
 
@@ -642,6 +667,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_cid`, `ce_gcid`, `ce_ytkey` | IDs/chave próprios do usuário ("Usar meu próprio…"); sem eles valem os do app |
 | `ce_gdir` | pasta do Google Drive escolhida (`{ id, name }`) |
 | `ce_afin` | afinador: `{ inst, la }` (instrumento escolhido e Lá de referência em Hz) |
+| `ce_entrada` | `1` = contagem de entrada ligada |
 | `ce_acordes` | dicionário de acordes: `{ inst }` (instrumento escolhido; sem ele vale o do afinador) |
 | `ce_ocultas` | caminhos (`Pasta/Sub/arquivo.pdf`) das cifras do Drive tiradas da árvore, ver [Árvore de cifras](#árvore-de-cifras) |
 | `ce_conta` | sessão da conta na nuvem: `{ a: access, r: refresh, x: expira em, email, id }` |
@@ -755,7 +781,7 @@ O que o app precisa manter para cumprir as regras das APIs (conferidas em dezemb
   publicação depende desse formato para acrescentar `?v=`.
 - IDs de elementos do HTML são curtos e acessados com `$('id')`; o prefixo indica a área
   (`y…` YouTube, `p…` Premium, `e…` Link/embed, `f…` Áudio MP3, `pl…` playlist, `lp…` loop A–B,
-  `rot…` barra do Roteiro da letra, `z…` modo estudo, `w…` boas-vindas, `mem…` memória, `gd…`/`drive…` Google Drive, `pick…` menu "Abrir").
+  `rot…` barra do Roteiro da letra, `metro…` metrônomo, `entrada…` contagem de entrada, `z…` modo estudo, `w…` boas-vindas, `mem…` memória, `gd…`/`drive…` Google Drive, `pick…` menu "Abrir").
 - Trabalho assíncrono que depende da cifra aberta guarda o `tok` (ou o próprio `S`) e confere antes de
   escrever, porque o usuário pode abrir outra cifra no meio.
 - Tudo o que for guardado por cifra usa o nome do arquivo como chave, igual às chaves que já existem.
