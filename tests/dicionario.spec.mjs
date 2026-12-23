@@ -115,6 +115,8 @@ for (const [onde, largura, toque] of [['PC', 190, false], ['tablet', 236, true]]
   test.use({ viewport: { width: 1180, height: 820 }, hasTouch: toque, isMobile: toque });
   test(`janelinha com ${largura} px`, async ({ page }) => {
     await abrirLetra(page);
+    /* sem a Inter o aparelho usa outra fonte, que pode ser mais larga: o rodapé tem que caber igual */
+    await page.addStyleTag({ content: '#acPop, #acPop * { font-family: "DejaVu Sans", Verdana, sans-serif !important; letter-spacing: .4px }' });
     await noPdf(page, 'G7').click();
     await page.locator('#apInst').selectOption('cavaquinho');
     expect((await pop(page).boundingBox()).width).toBe(largura);
