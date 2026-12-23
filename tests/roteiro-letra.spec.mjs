@@ -104,9 +104,9 @@ test('Marcar dentro do Roteiro; a marca continua ao criar e ao apagar a repetiç
   await expect(page.locator('.sheet .mk')).toHaveText('0:20');
   expect((await guardado(page, 'ce_marks:'))[0].pf).toBeGreaterThan(0);
 
-  /* a cifra acompanha a música com o Marcar ligado: o cursor está na linha marcada */
-  const dy = await page.evaluate(() => Math.abs(document.querySelector('.sheet .cursor').getBoundingClientRect().top - document.querySelectorAll('.sheet .lnum')[4].getBoundingClientRect().top));
-  expect(dy).toBeLessThan(8);
+  /* a cifra acompanha a música com o Marcar ligado: o cursor está na linha marcada.
+     Com poll porque o cursor só anda no quadro seguinte do laço frame() */
+  await expect.poll(() => page.evaluate(() => Math.abs(document.querySelector('.sheet .cursor').getBoundingClientRect().top - document.querySelectorAll('.sheet .lnum')[4].getBoundingClientRect().top)), { timeout: 3000 }).toBeLessThan(8);
 
   /* criar repetição desliga o Marcar e a marca passa a ser da linha */
   await repetir(page, 6, 7);

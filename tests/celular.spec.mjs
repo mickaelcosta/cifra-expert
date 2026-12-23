@@ -75,6 +75,16 @@ for (const [nome, viewport] of [['em pé', { width: 390, height: 844 }], ['peque
       await expect(page.locator('.pop')).toHaveCount(0);
     });
 
+    test('o menu do + aparece por cima da lista de cifras', async ({ page }) => {
+      await page.goto('/');
+      await page.locator('#pdfInput').setInputFiles({ name: 'Espelho.pdf', mimeType: 'application/pdf', buffer: pdf });
+      await expect(page.locator('.pg canvas').first()).toBeVisible();
+      await page.locator('#sideBtn').click();
+      await expect(page.locator('#side')).toBeVisible();
+      await page.locator('#pickBtn').click();
+      expect(await ruins(page, '#pickMenu')).toEqual([]);
+    });
+
     test('abas da música em uma linha', async ({ page }) => {
       await page.goto('/');
       expect(await page.locator('[role=tab]').evaluateAll(b => new Set(b.map(x => Math.round(x.getBoundingClientRect().top))).size)).toBe(1);

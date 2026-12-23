@@ -35,7 +35,12 @@ test.describe('quem já usa o app', () => {
 
   test('abas de música na ordem certa', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('[role=tab]')).toHaveText(['YouTube', 'Spotify Premium', 'Áudio (MP3)', 'Link Spotify']);
+    await expect(page.locator('[role=tab]')).toHaveText(['YouTube', 'Spotify', 'Áudio', 'Link Spotify']);
+    /* uma linha só, também com a coluna da música na largura mínima */
+    for (const w of [420, 280]) {
+      await page.evaluate(w => document.querySelector('.app').style.setProperty('--mw', w + 'px'), w);
+      expect(await page.locator('[role=tab]').evaluateAll(b => { const c = b[0].parentElement.getBoundingClientRect(); return b.every(x => { const r = x.getBoundingClientRect(); return r.left >= c.left && r.right <= c.right && Math.abs(r.top - b[0].getBoundingClientRect().top) < 1; }); })).toBe(true);
+    }
   });
 
   test('abre um arquivo PDF: páginas, título, zoom', async ({ page }) => {

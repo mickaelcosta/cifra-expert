@@ -928,7 +928,7 @@ export function rateUi() {
     $('rate').disabled = false;
     $('rateOut').textContent = (yReady && yId ? got : want) + '%';
     $('rateNote').textContent = yReady && yId && yPlaying && got !== want
-      ? `Este vídeo só aceita algumas velocidades: tocando a ${got}%. Para qualquer velocidade, use a aba “Áudio (MP3)”.`
+      ? `Este vídeo só aceita algumas velocidades: tocando a ${got}%. Para qualquer velocidade, use a aba “Áudio”.`
       : '';
     return;
   }
@@ -936,7 +936,7 @@ export function rateUi() {
   $('rateOut').textContent = file ? $('rate').value + '%' : '100%';
   $('rateNote').textContent = file
     ? (au.src ? '' : 'Escolha um arquivo de áudio acima para usar a velocidade.')
-    : 'O Spotify não permite mudar a velocidade da música. Para treinar mais devagar, use a aba “Áudio (MP3)” com o arquivo da música' + (au.src ? ' (já tem um carregado para esta cifra).' : '.');
+    : 'O Spotify não permite mudar a velocidade da música. Para treinar mais devagar, use a aba “Áudio” com o arquivo da música' + (au.src ? ' (já tem um carregado para esta cifra).' : '.');
 }
 $('rate').oninput = () => {
   au.defaultPlaybackRate = au.playbackRate = rate();
