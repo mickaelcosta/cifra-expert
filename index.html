@@ -68,7 +68,7 @@
       <input type="file" id="dirInput" webkitdirectory multiple hidden>
     </div>
     <div class="pdfbar" id="pdfbar" hidden>
-      <button class="ib" id="thumbBtn" aria-pressed="false" aria-label="Miniaturas das páginas" title="Miniaturas das páginas"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button>
+      <button class="ib" id="thumbBtn" aria-pressed="false" aria-label="Miniaturas das páginas" title="Miniaturas das páginas"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zm2 2v3h3V6zm7-2h7v7h-7zm2 2v3h3V6zM4 13h7v7H4zm2 2v3h3v-3zm7-2h7v7h-7zm2 2v3h3v-3z"/></svg></button>
       <span class="fn"></span>
       <div class="mid">
         <input type="text" id="pgIn" inputmode="numeric" aria-label="Página atual" value="1"><span class="of">/ <span id="pgN">1</span></span>
@@ -163,8 +163,8 @@
   <section class="music" aria-label="Spotify">
     <div class="tabs" role="tablist">
       <button role="tab" id="tabYt" aria-selected="false">YouTube</button>
-      <button role="tab" id="tabPrem" aria-selected="false">Spotify Premium</button>
-      <button role="tab" id="tabFile" aria-selected="false">Áudio (MP3)</button>
+      <button role="tab" id="tabPrem" aria-selected="false" aria-label="Spotify Premium">Spotify<span class="lg"> Premium</span></button>
+      <button role="tab" id="tabFile" aria-selected="false" aria-label="Áudio (MP3)">Áudio<span class="lg"> (MP3)</span></button>
       <button role="tab" id="tabLink" aria-selected="true">Link Spotify</button>
     </div>
 
@@ -187,6 +187,7 @@
         <input type="search" id="ytInput" placeholder="Buscar música ou colar link do YouTube" aria-label="Buscar no YouTube">
         <button class="go">Buscar</button>
       </form>
+      <div class="ytBox" id="ytBox" hidden><div id="yt"></div></div>
       <div class="now">
         <div>
           <p class="title" id="yTitle">Nenhum vídeo carregado</p>
@@ -203,7 +204,6 @@
         <div class="vol"><button class="ic" id="yMute" type="button" aria-label="Tirar o som" title="Tirar o som"></button><input type="range" id="yVol" min="0" max="100" step="1" aria-label="Volume do YouTube"><span id="yVolOut"></span></div>
         </div>
       </div>
-      <div class="ytBox" id="ytBox" hidden><div id="yt"></div></div>
       <!-- marca e link do YouTube junto dos resultados: exigência das regras da API -->
       <a class="ytLogo" id="yLogo" href="https://www.youtube.com/" target="_blank" rel="noopener"><img src="icones/youtube-logo.svg" alt="YouTube" width="89" height="20"><span>Ver no YouTube</span></a>
       <ul class="res" id="ytResults"></ul>
@@ -220,7 +220,11 @@
           <li>Cole a chave acima. Ela fica só neste navegador.</li>
         </ol>
       </details>
-      <small>Toca a música inteira, de graça, e dá para mudar a velocidade sem mudar o tom. O vídeo precisa ficar à vista (regra do YouTube). Alguns vídeos não deixam tocar fora do YouTube: aí escolha outro da lista.</small>
+      <details class="sob">
+        <summary>Sobre tocar pelo YouTube</summary>
+        <p class="hint">Toca a música inteira, de graça, e dá para mudar a velocidade sem mudar o tom. O vídeo precisa ficar à vista (regra do YouTube). Alguns vídeos não deixam tocar fora do YouTube: aí escolha outro da lista.</p>
+      </details>
+      <!-- os termos e a privacidade ficam fora do "Sobre": as regras da API pedem os links à vista -->
       <small>Ao usar esta aba você aceita os <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">Termos de Serviço do YouTube</a>. Veja também a <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Política de Privacidade do Google</a>.</small>
     </div>
 
@@ -314,19 +318,18 @@
 
     <section class="study" aria-labelledby="studyT">
       <h2 id="studyT">Treino</h2>
-      <div class="row" role="group" aria-label="Repetir um trecho">
-        <button class="ghost" id="lpA" title="Marca o início do trecho no ponto atual da música">Início A</button>
-        <button class="ghost nud" data-n="A" data-d="-500" aria-label="Início meio segundo antes">‹</button><span class="t" id="lpAt">—</span><button class="ghost nud" data-n="A" data-d="500" aria-label="Início meio segundo depois">›</button>
+      <div class="ab" role="group" aria-label="Repetir um trecho">
+        <button class="ghost cx" id="lpA" title="Marca o início do trecho no ponto atual da música">Início <span id="lpAt">—</span></button>
+        <button class="ghost cx" id="lpB" title="Marca o fim do trecho no ponto atual da música">Fim <span id="lpBt">—</span></button>
+        <button class="ghost" id="lpOn" aria-pressed="false" disabled>Repetir</button>
       </div>
-      <div class="row" role="group" aria-label="Fim do trecho">
-        <button class="ghost" id="lpB" title="Marca o fim do trecho no ponto atual da música">Fim B</button>
-        <button class="ghost nud" data-n="B" data-d="-500" aria-label="Fim meio segundo antes">‹</button><span class="t" id="lpBt">—</span><button class="ghost nud" data-n="B" data-d="500" aria-label="Fim meio segundo depois">›</button>
+      <div class="row" id="lpAj" role="group" hidden>
+        <b id="lpAjT"></b>
+        <button class="ghost nud" data-d="-500" aria-label="Meio segundo antes" title="Meio segundo antes">‹</button><button class="ghost nud" data-d="500" aria-label="Meio segundo depois" title="Meio segundo depois">›</button>
+        <button class="ghost" id="lpAqui" title="Marca no ponto atual da música">Marcar aqui</button>
+        <button class="ghost" id="lpClr" title="Apaga o início e o fim do trecho">Limpar</button>
       </div>
-      <div class="row">
-        <button class="ghost" id="lpOn" aria-pressed="false" disabled>Repetir trecho</button>
-        <button class="ghost" id="lpClr">Limpar</button>
-      </div>
-      <small id="lpMsg">Toque a música, clique em “Início A” no começo da parte difícil e em “Fim B” no final dela.</small>
+      <small id="lpMsg" role="status"></small>
       <div class="row" style="flex-wrap:nowrap">
         <label for="rate" style="font-weight:600;font-size:14px">Velocidade</label>
         <input type="range" id="rate" min="50" max="120" step="5" value="100">
@@ -336,6 +339,9 @@
     </section>
   </section>
 </div>
+
+<!-- menu ⋮ de uma linha da lista de cifras, no celular -->
+<div class="fxPop" id="fxPop" hidden><button type="button">Excluir da lista</button></div>
 
 <!-- Celular e tablet: convite para instalar o app (js/instalar.js escolhe o texto de cada aparelho) -->
 <aside class="inst" id="instalar" aria-labelledby="instT" hidden>
@@ -354,35 +360,21 @@
 <!-- Primeiro acesso: boas-vindas -->
 <dialog class="wl" id="welcome" aria-labelledby="wlT">
   <form method="dialog" class="in">
-    <h2 id="wlT">Bem-vindo ao Cifra Expert</h2>
-    <p class="muted">Abra a cifra, dê play na música e toque junto: a página rola sozinha no ritmo.</p>
-    <div class="demo">
-      <button type="button" id="wDemo">▶ Testar agora com a cifra de exemplo</button>
-      <small>“Chorinho de Boas-Vindas”, um choro com partitura, acordes e áudio prontos. Não precisa configurar nada.</small>
+    <h2 id="wlT">Toque junto com a música</h2>
+    <p class="muted">Abra a cifra, dê play e a página rola sozinha no ritmo.</p>
+    <button type="button" class="wDemo" id="wDemo">Testar com a cifra de exemplo</button>
+    <small class="wSob">Um choro com áudio, pronto para tocar.</small>
+    <div class="wq">
+      <b id="wqP">Você tem Spotify Premium?</b>
+      <div class="opts" role="group" aria-labelledby="wqP"><button type="button" id="wPremY" aria-pressed="false">Sim, tenho</button><button type="button" id="wPremN" aria-pressed="false">Não tenho</button></div>
+      <small>Sem Premium, a música toca pelo YouTube, de graça. Você também pode usar seus MP3.</small>
     </div>
-    <ol class="steps">
-      <li><i>1</i><div>
-        <b>Escolha de onde vem o som</b>
-        <p>Você tem Spotify Premium?</p>
-        <div class="opts" role="group" aria-label="Você tem Spotify Premium?"><button type="button" id="wPremY" aria-pressed="false">Sim, tenho Premium</button><button type="button" id="wPremN" aria-pressed="false">Não tenho</button></div>
-        <ul class="src3">
-          <li id="wsYt"><b>YouTube:</b> toca a música inteira de graça e encontra a música da cifra sozinho.</li>
-          <li id="wsPrem"><b>Spotify Premium:</b> toca a música inteira e encontra a música da cifra sozinho.</li>
-          <li id="wsFile"><b>Áudio (MP3):</b> seus próprios arquivos, com velocidade ajustável.</li>
-          <li id="wsLink"><b>Link Spotify:</b> cole o link da música no Spotify. Sem login no Spotify, toca só 30 segundos.</li>
-        </ul>
-      </div></li>
-      <li><i>2</i><div>
-        <b>Adicione suas cifras (PDF)</b>
-        <p>Ficam só no seu navegador. Com uma pasta, a cifra certa abre sozinha quando a música toca.</p>
-        <div class="opts"><button type="button" id="wFile">Arquivo PDF</button><button type="button" id="wDir">Pasta do computador</button><button type="button" id="wDrive">Google Drive</button></div>
-      </div></li>
-      <li><i>3</i><div>
-        <b>Toque</b>
-        <p style="margin:0">Dê play: o quadro azul acompanha a música. Se ficar adiantado ou atrasado, use “Marcar” (nas cifras com letra, dentro do “Roteiro”) e toque na linha que está tocando.</p>
-      </div></li>
-    </ol>
-    <div class="acts"><button class="sec" value="close" id="wClose">Começar sem o exemplo</button></div>
+    <div class="wq">
+      <b id="wqC">Onde estão suas cifras?</b>
+      <div class="opts" role="group" aria-labelledby="wqC"><button type="button" id="wFile">Arquivo</button><button type="button" id="wDir">Pasta</button><button type="button" id="wDrive">Google Drive</button></div>
+      <small>Ficam só no seu navegador.</small>
+    </div>
+    <button class="wFim" value="close" id="wClose">Começar sem escolher agora</button>
   </form>
 </dialog>
 

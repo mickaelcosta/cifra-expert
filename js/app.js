@@ -3,7 +3,7 @@
 // Mapa do código, estado compartilhado (S, cur()) e o que fica guardado: DOCUMENTACAO.md.
 import { $, PLAY, PAUSE, fmt, store, esc, stem, byName } from './util.js';
 import { avisarErro } from './erros.js';
-import { fold, hiName, tidyName, bestMatch, findSheetIn, clean, GENERIC, isPdf, isTab, isCifra, tipoDe, semExt, parDe } from './nomes.js';
+import { fold, hiName, tidyName, bestMatch, findSheetIn, clean, GENERIC, isPdf, isTab, isCifra, tipoDe, semExt, separaTom, parDe } from './nomes.js';
 import { yP, yReady, yPlaying, yMeta, yId, yVol, yMuted, yRate, yPosNow, yPlayingNow, yDurNow, yVolSet, ytEnsure, ytAuto, ytAbrir, yToggle, ySeek, iniciarYouTube } from './youtube.js';
 import { au, fUrl, fMeta, fName, loadAudio, aItems, aRender, audioForSheet, aPlay, iniciarAudio } from './audio.js';
 import { spAbrir, REDIRECT, login, tokenReq, api, VOL_ON, VOL_OFF, vol, volMuted, pVez, pNovaVez, volSet, sdk, deviceId, pPlaying, pPos, pDur, pAt, pMeta, pUri, setPendingAuto, spCid, playUri, startSdk, render, searchTracks, iniciarSpotifyPremium } from './spotify-premium.js';
@@ -336,6 +336,11 @@ function juntarEnviadas() {
 }
 const treeWords = () => fold($('treeFilter').value).split(' ').filter(Boolean);
 /* manter: a lista mudou sozinha (nuvem) ou por excluir; as pastas que estavam abertas continuam abertas */
+/* o tom do fim do nome ("Espelho - G") vira uma etiqueta à direita: assim ele não some quando o nome é comprido */
+const nomeETom = (arq, words) => {
+  const [nome, tom] = separaTom(semExt(arq));
+  return `<span class="nm">${hiName(nome, words)}</span>` + (tom ? `<span class="tom" title="Tom: ${esc(tom)}">${hiName(tom, words)}</span>` : '');
+};
 export function renderTree(manter) {
   const abertas = new Set(manter === true ? [...$('tree').querySelectorAll('details[open]')].map(d => d.dataset.p) : []);
   const words = treeWords(), f = words.length > 0;
@@ -360,9 +365,10 @@ export function renderTree(manter) {
       const abre = f || c || abertas.has(p) || env && !manter && (so || k === pastaNova);
       return `<li><details data-p="${esc(p)}"${abre ? ' open' : ''}><summary>${hiName(k, words)}${env ? `<button class="fx" data-pasta="${esc(k)}" aria-label="Excluir a pasta ${esc(k)}" title="Excluir a pasta">${LIXO}</button>` : ''}</summary>${html(n.d[k], nivel + 1, c, p)}</details></li>`;
     }).join('') +
-    n.f.sort((a, b) => byName(a.name, b.name)).map(x => { const i = treeItems.indexOf(x.it), nm = esc(semExt(x.name)), tb = isTab(x.it.file); return `<li class="fi"><button class="f${tb ? ' tab' : ''}${x.it.path === curPath ? ' on' : ''}" data-i="${i}" title="${esc(x.name)}">${tb ? ICO_TAB : ICO_PDF}${hiName(semExt(x.name), words)}</button><button class="fx" data-i="${i}" aria-label="Excluir ${nm}" title="Excluir da lista">${LIXO}</button></li>`; }).join('') +
+    n.f.sort((a, b) => byName(a.name, b.name)).map(x => { const i = treeItems.indexOf(x.it), nm = esc(semExt(x.name)), tb = isTab(x.it.file); return `<li class="fi"><button class="f${tb ? ' tab' : ''}${x.it.path === curPath ? ' on' : ''}" data-i="${i}" title="${esc(x.name)}">${tb ? ICO_TAB : ICO_PDF}${nomeETom(x.name, words)}</button><button class="fx" data-i="${i}" aria-label="Excluir ${nm}" title="Excluir da lista">${LIXO}</button></li>`; }).join('') +
     '</ul>';
   telaInicial();
+  if (!$('fxPop').hidden) fxFechar();
   $('tree').innerHTML = list.length ? html(root) : '<p class="empty">' + (treeItems.length ? `Nenhuma cifra com “${esc($('treeFilter').value.trim())}”.` : 'Nenhuma cifra nem tab nessa pasta.') + '</p>';
 }
 $('treeFilter').oninput = () => renderTree();
@@ -392,7 +398,8 @@ $('tree').addEventListener('keydown', e => {
 /* ícones da árvore: folha de cifra (PDF) e tablatura (Guitar Pro, MusicXML), para saber qual é qual */
 const ICO_PDF = '<svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H6zm7 1.5V8h4.5zM8.5 12v1.5h8V12zm0 3.5V17h8v-1.5zm0 3.5v1.5h5V19z"/></svg>';
 const ICO_TAB = '<svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v1.5H3zm0 4.5h18V11H3zM3 14h18v1.5H3zm0 4.5h18V20H3zM6.5 3.5h2.2v4.4H6.5zm6 4.5h2.2v4.4h-2.2zm-4 4.5h2.2v4.4H8.5zm8 4.5h2.2v4.4h-2.2z"/></svg>';
-const LIXO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7zm4 2v8h1.5v-8zm2.5 0v8H14v-8z"/></svg>';
+/* no celular (css) o ⋮ aparece no lugar da lixeira e o toque abre o menu #fxPop */
+const LIXO = '<svg class="mv" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a2 2 0 100 4 2 2 0 000-4zm0 7a2 2 0 100 4 2 2 0 000-4zm0 7a2 2 0 100 4 2 2 0 000-4z"/></svg><svg class="lx" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7zm4 2v8h1.5v-8zm2.5 0v8H14v-8z"/></svg>';
 const OCULTAS = 'ce_ocultas';
 let hidItems = [];
 function ocultas() { try { const a = JSON.parse(store.get(OCULTAS) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } }
@@ -414,6 +421,25 @@ $('treeHid').querySelector('button').onclick = () => {
 /* delIt = o que o diálogo vai excluir: uma cifra da árvore ou { pasta: nome } */
 let delIt = null;
 const ONDE = () => logado() ? 'deste aparelho e da sua conta (some dos outros aparelhos também)' : 'deste aparelho';
+const fxExcluir = x => x.dataset.pasta ? excluirPastaPedir(x.dataset.pasta) : excluirPedir(treeItems[+x.dataset.i]);
+/* menu ⋮ da lista no celular: excluir fica a dois toques, para o dedo não acertar a lixeira ao rolar */
+let fxDe = null;
+const fxFechar = () => { fxDe?.setAttribute('aria-expanded', 'false'); fxDe = null; $('fxPop').hidden = true; };
+function fxMenu(x) {
+  if (fxDe === x) return fxFechar();
+  fxFechar(); fxDe = x; x.setAttribute('aria-expanded', 'true');
+  const p = $('fxPop'), r = x.getBoundingClientRect();
+  p.firstElementChild.textContent = x.dataset.pasta ? 'Excluir a pasta' : 'Excluir da lista';
+  p.hidden = false;
+  p.style.left = Math.max(8, r.right - p.offsetWidth) + 'px';
+  p.style.top = (r.bottom + p.offsetHeight > innerHeight - 8 ? r.top - p.offsetHeight : r.bottom) + 'px';
+  p.firstElementChild.focus({ preventScroll: true });
+}
+$('fxPop').onclick = () => { const x = fxDe; fxFechar(); if (x) fxExcluir(x); };
+$('fxPop').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); const x = fxDe; fxFechar(); x?.focus(); } });
+document.addEventListener('pointerdown', e => { if (fxDe && !e.target.closest?.('#fxPop,.fx')) fxFechar(); });
+/* a lista rolou ou foi refeita: o menu ficaria solto, longe da linha dele */
+$('tree').addEventListener('scroll', fxFechar);
 function excluirPastaPedir(pasta) {
   const n = upItems.filter(u => pastaDe(u.name) === pasta).length, d = $('delConfirm');
   delIt = { pasta };
@@ -541,7 +567,7 @@ function redesenhar() {
 $('tree').onclick = e => {
   const x = e.target.closest('button.fx');
   /* a lixeira da pasta fica dentro do <summary>: sem o preventDefault, o clique também abriria/fecharia a pasta */
-  if (x) { e.preventDefault(); if (x.dataset.pasta) excluirPastaPedir(x.dataset.pasta); else excluirPedir(treeItems[+x.dataset.i]); return; }
+  if (x) { e.preventDefault(); if (telaPequena()) fxMenu(x); else fxExcluir(x); return; }
   const b = e.target.closest('button.f');
   if (!b) return;
   abrirItem(treeItems[+b.dataset.i]);
@@ -606,7 +632,15 @@ export function tab(which) {
   if (which !== 'file' && !au.paused) au.pause();
   if (which !== 'yt' && yPlaying) yP?.pauseVideo();
   if (which === 'yt') ytEnsure();
+  treinoLugar();
   rateUi();
+}
+/* no YouTube, o Treino fica logo abaixo do vídeo (antes dos resultados da busca e dos avisos); sem vídeo e nas
+   outras abas, no fim da coluna. Só o Treino muda de lugar: mover o iframe do vídeo faria ele recarregar. */
+export function treinoLugar() {
+  const t = document.querySelector('.study'), noVideo = curTab === 'yt' && !$('ytBox').hidden;
+  if (noVideo === !!t.closest('#paneYt')) return;
+  if (noVideo) $('yLogo').before(t); else document.querySelector('.music').append(t);
 }
 /* troca de aba feita pelo usuário (as trocas que o próprio app faz já cuidam da música) */
 function abaClicada(which) {
@@ -895,13 +929,13 @@ export function rateUi() {
     $('rateOut').textContent = (yReady && yId ? got : want) + '%';
     $('rateNote').textContent = yReady && yId && yPlaying && got !== want
       ? `Este vídeo só aceita algumas velocidades: tocando a ${got}%. Para qualquer velocidade, use a aba “Áudio (MP3)”.`
-      : 'Mais devagar ou mais rápido, sem mudar o tom. A rolagem da cifra acompanha.';
+      : '';
     return;
   }
   $('rate').disabled = !file;
   $('rateOut').textContent = file ? $('rate').value + '%' : '100%';
   $('rateNote').textContent = file
-    ? (au.src ? 'Mais devagar ou mais rápido, sem mudar o tom. A rolagem da cifra acompanha.' : 'Escolha um arquivo de áudio acima para usar a velocidade.')
+    ? (au.src ? '' : 'Escolha um arquivo de áudio acima para usar a velocidade.')
     : 'O Spotify não permite mudar a velocidade da música. Para treinar mais devagar, use a aba “Áudio (MP3)” com o arquivo da música' + (au.src ? ' (já tem um carregado para esta cifra).' : '.');
 }
 $('rate').oninput = () => {
@@ -920,38 +954,45 @@ function rateSet(r) {
 
 /* ---------- Loop A-B ---------- */
 export let lpA = null, lpB = null, lpOn = false, lpGuard = 0;
+let lpAj = ''; /* ponta em ajuste ('A' ou 'B'): mostra as setas, "Marcar aqui" e "Limpar" */
 function lpUi() {
   $('lpAt').textContent = lpA == null ? '—' : fmt(lpA);
   $('lpBt').textContent = lpB == null ? '—' : fmt(lpB);
   const ok = lpA != null && lpB != null && lpB > lpA;
   if (!ok) lpOn = false;
   if (S && ok) guardar(S.name, { lp: [Math.round(lpA), Math.round(lpB)] });
+  if ((lpAj === 'A' ? lpA : lpB) == null) lpAj = '';
+  $('lpAj').hidden = !lpAj;
+  $('lpAjT').textContent = lpAj === 'A' ? 'Início' : 'Fim';
+  $('lpAj').setAttribute('aria-label', 'Ajustar o ' + (lpAj === 'A' ? 'início' : 'fim') + ' do trecho');
+  for (const k of 'AB') $('lp' + k).classList.toggle('on', lpAj === k);
   $('lpOn').disabled = !ok;
   $('lpOn').setAttribute('aria-pressed', lpOn);
-  $('lpOn').textContent = lpOn ? 'Repetindo trecho' : 'Repetir trecho';
-  $('lpMsg').textContent = lpOn ? `Repetindo de ${fmt(lpA)} a ${fmt(lpB)}. Clique em “Repetindo trecho” para parar.`
-    : ok ? 'Trecho marcado. Clique em “Repetir trecho”.'
-    : lpA != null ? 'Agora clique em “Fim B” no final da parte difícil.'
-    : 'Toque a música, clique em “Início A” no começo da parte difícil e em “Fim B” no final dela.';
+  $('lpOn').textContent = lpOn ? 'Repetindo' : 'Repetir';
+  $('lpMsg').textContent = lpOn ? '' : ok ? 'Trecho marcado. Toque em “Repetir”.'
+    : lpA != null ? 'Agora toque em “Fim” no final da parte difícil.'
+    : 'Com a música tocando, toque em “Início” e em “Fim” para repetir uma parte difícil.';
 }
-function loopReset() { lpA = lpB = null; lpOn = false; lpUi(); }
-$('lpA').onclick = () => { lpA = cur().pos(); if (lpB != null && lpB <= lpA + 500) lpB = null; lpUi(); };
-$('lpB').onclick = () => {
+function loopReset() { lpA = lpB = null; lpOn = false; lpAj = ''; lpUi(); }
+function lpMarcar(k) {
   const p = cur().pos();
-  if (lpA == null) lpA = 0;
-  if (p > lpA + 500) { lpB = p; lpOn = true; lpGuard = 0; }
-  lpUi();
-};
+  if (k === 'A') { lpA = p; if (lpB != null && lpB <= lpA + 500) lpB = null; lpAj = 'A'; lpUi(); return; }
+  if (p <= (lpA ?? 0) + 500) { lpUi(); $('lpMsg').textContent = 'O fim precisa ficar depois do início: deixe a música andar e toque de novo.'; return; }
+  lpA ??= 0; lpB = p; lpOn = true; lpGuard = 0; lpAj = 'B'; lpUi();
+}
+/* o 1º toque marca; com a ponta já marcada, o toque abre (ou fecha) os ajustes dela, para não perder o ponto sem querer */
+for (const k of 'AB') $('lp' + k).onclick = () => { if ((k === 'A' ? lpA : lpB) == null) return lpMarcar(k); lpAj = lpAj === k ? '' : k; lpUi(); };
+$('lpAqui').onclick = () => lpMarcar(lpAj);
 $('lpOn').onclick = () => {
   lpOn = !lpOn; lpUi();
   if (lpOn) { const s = cur(), p = s.pos(); if (p < lpA - 300 || p >= lpB) { lpGuard = now() + 800; s.seek(lpA); } }
 };
 $('lpClr').onclick = () => { loopReset(); if (S) guardar(S.name, { lp: null }); };
-document.querySelector('.study').addEventListener('click', e => {
+$('lpAj').addEventListener('click', e => {
   const b = e.target.closest('.nud'); if (!b) return;
   const d = +b.dataset.d, dur = cur().dur() || Infinity;
-  if (b.dataset.n === 'A' && lpA != null) lpA = Math.max(0, Math.min(lpA + d, (lpB ?? dur) - 500));
-  if (b.dataset.n === 'B' && lpB != null) lpB = Math.min(dur, Math.max(lpB + d, (lpA ?? 0) + 500));
+  if (lpAj === 'A') lpA = Math.max(0, Math.min(lpA + d, (lpB ?? dur) - 500));
+  else lpB = Math.min(dur, Math.max(lpB + d, (lpA ?? 0) + 500));
   lpUi();
 });
 setInterval(() => {
@@ -1775,8 +1816,6 @@ async function demoOpen() {
 const premUi = () => {
   const v = store.get('ce_premium');
   $('wPremY').setAttribute('aria-pressed', v === 'sim'); $('wPremN').setAttribute('aria-pressed', v === 'nao');
-  $('wsPrem').classList.toggle('on', v === 'sim');
-  $('wsYt').classList.toggle('on', v === 'nao'); $('wsFile').classList.toggle('on', v === 'nao');
 };
 /* a resposta fica guardada (ce_premium) e escolhe a aba padrão; sem Premium, o YouTube */
 $('wPremY').onclick = () => { store.set('ce_premium', 'sim'); tab('prem'); premUi(); };

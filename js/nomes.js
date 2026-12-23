@@ -15,6 +15,12 @@ export const isCifra = f => isPdf(f) || isTab(f);
 export const tipoDe = nome => /\.pdf$/i.test(nome) ? 'application/pdf' : TAB_EXT.test(nome) ? 'application/octet-stream' : '';
 /* nome sem a extensão de cifra, para mostrar e para comparar */
 export const semExt = nome => String(nome).replace(/\.(pdf|gp|gp3|gp4|gp5|gpx|musicxml|mxl|xml)$/i, '');
+/* tom no fim do nome: "Espelho - G" → ['Espelho', 'G']; sem tom, ['nome', '']. Só com espaço em volta do traço e letra
+   maiúscula, para não pegar pedaço de nome ("AC-DC", "Lado - a"). */
+export function separaTom(nome) {
+  const m = /^(.*\S)\s+[-–|]\s+(?:[Tt]om\s+)?([A-G][#b♯♭]?m?)$/.exec(nome);
+  return m ? [m[1], m[2]] : [nome, ''];
+}
 /* a cifra e a tab da mesma música: mesmo nome de arquivo (sem extensão, acento, maiúsculas ou pontuação),
    uma PDF e a outra tab. Devolve o item da lista ({ path, file }) que faz par com `nome`, ou null. */
 export function parDe(lista, nome) {

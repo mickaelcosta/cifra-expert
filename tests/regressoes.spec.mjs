@@ -111,7 +111,7 @@ test.describe('sem Premium', () => {
     await page.locator('#lpA').click();
     await audio.irPara(page, 97);
     await page.locator('#lpB').click();
-    for (let i = 0; i < 8; i++) await page.locator('.nud[data-n=B][data-d="500"]').click();
+    for (let i = 0; i < 8; i++) await page.locator('#lpAj .nud[data-d="500"]').click();
     await audio.irPara(page, 96);
     await page.locator('#fPlay').click();
     await page.waitForTimeout(4000);
