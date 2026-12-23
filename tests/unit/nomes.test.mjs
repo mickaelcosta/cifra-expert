@@ -1,7 +1,7 @@
 // Testes unitários do pareamento por nome (js/nomes.js). Rodam no Node, sem navegador: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fold, hiName, tidyName, segCounts, nameScore, bestMatch, findSheetIn, clean, ytIdOf, isoMs, ytParse, norm, toks, isPdf, isTab, isCifra, tipoDe, semExt, separaTom, parDe } from '../../js/nomes.js';
+import { fold, hiName, tidyName, segCounts, nameScore, bestMatch, findSheetIn, clean, ytIdOf, isoMs, ytParse, norm, toks, isPdf, isTab, isCifra, tipoDe, semExt, separaTom, tomDaPasta, parDe } from '../../js/nomes.js';
 
 test('fold/norm: sem acento, sem maiúsculas, sem pontuação', () => {
   assert.equal(fold('Coração-Já'), 'coracao ja');
@@ -92,4 +92,13 @@ test('separaTom tira o tom do fim do nome, sem confundir com o resto', () => {
   assert.deepEqual(separaTom('As Rosas Não Falam - Cartola - Dm'), ['As Rosas Não Falam - Cartola', 'Dm']);
   assert.deepEqual(separaTom('Alvorada - tom F#'), ['Alvorada', 'F#']);
   for (const n of ['AC-DC', 'Lado - a', 'Espelho - João Nogueira', 'Bossa - Garota', 'G']) assert.deepEqual(separaTom(n), [n, '']);
+});
+
+test('tomDaPasta lê o tom do nome da pasta mais perto do arquivo', () => {
+  assert.equal(tomDaPasta(['Cifras', 'Tonalidade de A']), 'A');
+  assert.equal(tomDaPasta(['Cifras', 'Tonalidade de F#m']), 'F#m');
+  assert.equal(tomDaPasta(['Cifras', 'tonalidade de Eb']), 'Eb');
+  assert.equal(tomDaPasta(['Tom de C', 'Tom Dm']), 'Dm');
+  assert.equal(tomDaPasta(['Dm', 'Cartola']), 'Dm');
+  for (const p of [['Cifras'], ['a'], ['e'], ['Samba de A'], ['Tom Jobim'], ['Tom Zé'], ['ABC'], []]) assert.equal(tomDaPasta(p), '', String(p));
 });

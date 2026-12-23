@@ -21,6 +21,16 @@ export function separaTom(nome) {
   const m = /^(.*\S)\s+[-–|]\s+(?:[Tt]om\s+)?([A-G][#b♯♭]?m?)$/.exec(nome);
   return m ? [m[1], m[2]] : [nome, ''];
 }
+/* tom pela pasta, para quem organiza as cifras assim ("Tonalidade de A", "Tom de F#m", "Dm"): vale a pasta mais perto
+   do arquivo. `pastas` = nomes de fora para dentro. */
+export function tomDaPasta(pastas) {
+  for (const p of [...pastas].reverse()) {
+    const m = /^\s*(?:(?:tonalidade|tom)(?:\s+de)?\s+)?(\S{1,3})\s*$/i.exec(p);
+    /* o nome da nota é sempre maiúsculo; sozinha, uma pasta "a" ou "e" não é tom */
+    if (m && /^[A-G][#b♯♭]?m?$/.test(m[1])) return m[1];
+  }
+  return '';
+}
 /* a cifra e a tab da mesma música: mesmo nome de arquivo (sem extensão, acento, maiúsculas ou pontuação),
    uma PDF e a outra tab. Devolve o item da lista ({ path, file }) que faz par com `nome`, ou null. */
 export function parDe(lista, nome) {
