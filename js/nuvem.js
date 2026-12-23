@@ -182,7 +182,8 @@ export function sincronizar() {
       try { for (const [k, v] of escrever) store.set(k, v); } finally { aplicando = false; }
       if (primeira) {
         const naNuvem = new Set(linhas.map(l => l.chave));
-        for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (vaiParaNuvem(k) && !naNuvem.has(k)) fila.por(k); }
+        /* a lista é tirada antes: a fila também mora no localStorage, e escrever nele no meio da contagem muda a ordem das chaves */
+        fila.por(Object.keys(localStorage).filter(k => vaiParaNuvem(k) && !naNuvem.has(k)));
         /* só depois da migração: se ela parar antes, começa de novo na próxima vez */
         store.set('ce_nuvem_uid', c.id);
       }
@@ -194,6 +195,8 @@ export function sincronizar() {
       if (primeira) deps.flash('Pronto: suas cifras e o que o app lembra delas estão guardados na nuvem.');
     } catch (e) {
       console.warn('Cifra Expert: nuvem', e);
+      /* a sessão terminou (ou a pessoa saiu) no meio: quem saiu já foi avisado, e não há o que tentar de novo */
+      if (!logado()) { estado = ''; return; }
       estado = navigator.onLine ? 'erro' : '';
       /* a mensagem só tem o caminho da API e o status (ex.: "/rest/v1/dados 500"), nada de nome de cifra */
       if (navigator.onLine) deps.avisarErro?.('nuvem-sincronizar', e);

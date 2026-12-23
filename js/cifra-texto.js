@@ -1,13 +1,13 @@
 // Cifra em texto: junta o que foi lido do PDF, converte (conversor.js) e mostra num painel por cima da cifra, onde dá
 // para corrigir e mudar o tom (transpor.js). O texto corrigido (ce_texto:) e o tom (ce_tom:) ficam guardados por cifra e
 // nunca mudam o PDF.
-import { $, store } from './util.js';
+import { $, store, observarStore } from './util.js';
 import { avisarErro } from './erros.js';
 import { tomDaPasta, semExt } from './nomes.js';
 import { lembrar, guardar } from './memoria.js';
 import { grauDoAcorde } from './campo.js';
 import { pararAnotar } from './anotacoes.js';
-import { S, curPath, flash, memUi, now, setFollow, rolagemAMao } from './app.js';
+import { S, curPath, flash, memUi, now, setFollow, rolagemAMao, setMarking, setEditing } from './app.js';
 import { findStaves, scoreModel } from './partitura.js';
 import { converter } from './conversor.js';
 import { escreverChordPro, lerChordPro, htmlDaCifra, acordesDoModelo } from './chordpro.js';
@@ -90,13 +90,16 @@ const botao = () => {
 };
 
 const MODELO = n => '{title: ' + n + '}\n\n{comment: Intro}\n[C]Escreva a letra com os [G7]acordes entre colchetes\n';
-let tGuarda = 0;
+let tGuarda = 0, gravando = false; /* gravando = a mudança no store é deste painel, e não da conta */
+const gravar = (chave, v) => { gravando = true; try { store.set(chave, v); } finally { gravando = false; } return store.get(chave) === v; };
 /* guarda só o que foi mudado: texto igual ao convertido não ocupa espaço nem vai para a nuvem */
 function guardarJa() {
   if (!tGuarda || !P) return;
   clearTimeout(tGuarda); tGuarda = 0;
-  const t = P.area.value;
-  store.set(CHAVE + P.s.name, t.trim() && t !== P.base ? t : null);
+  const t = P.area.value, cabia = !P.cheio;
+  /* store.set não reclama quando falta espaço, e aqui a pessoa perderia o que escreveu sem saber */
+  P.cheio = !gravar(CHAVE + P.s.name, t.trim() && t !== P.base ? t : null);
+  if (P.cheio && cabia) flash('Este navegador está sem espaço: as mudanças no texto somem ao fechar a cifra.');
   memUi(); estado();
 }
 /* ---------- Tom ----------
@@ -113,7 +116,7 @@ const contar = n => (n = Math.abs(n)) + (n === 1 ? ' semitom' : ' semitons');
 function mudarTom(d) {
   /* 12 semitons dão os mesmos acordes: volta ao original */
   const n = d ? (semitons() + d) % 12 : 0;
-  store.set(CHAVE_TOM + P.s.name, n ? String(n) : null);
+  gravar(CHAVE_TOM + P.s.name, n ? String(n) : null);
   memUi(); pintar(); estado();
 }
 function tomUi() {
@@ -158,17 +161,22 @@ function estado() {
   if (!P) return;
   const meu = store.get(CHAVE + P.s.name) != null;
   P.volta.hidden = !meu;
-  P.info.textContent = P.editando ? (tGuarda ? 'Guardando…' : +store.get(CHAVE_TOM + P.s.name) ? 'Você edita no tom original. “Pronto” volta ao tom escolhido.' : meu ? 'Suas mudanças estão guardadas.' : 'O que você mudar fica guardado nesta cifra.')
+  P.info.textContent = P.cheio ? 'Navegador sem espaço: as suas mudanças somem ao fechar.' : P.editando ? (tGuarda ? 'Guardando…' : +store.get(CHAVE_TOM + P.s.name) ? 'Você edita no tom original. “Pronto” volta ao tom escolhido.' : meu ? 'Suas mudanças estão guardadas.' : 'O que você mudar fica guardado nesta cifra.')
     : meu ? 'Com as suas correções.' : P.vazia ? '' : P.imagem ? 'Acordes lidos da imagem. Confira com o PDF.' : 'Convertida do PDF. Confira com o original.';
 }
 function pintar() {
+  P.guia = P.on = null; /* os elementos são outros: a rolagem refaz a ligação com o PDF */
+  if (soModelo() && !P.editando) {
+    tomUi(); P.tom.hidden = P.av.hidden = true;
+    P.folha.innerHTML = '<p class="cxEsp">Não encontrei acordes escritos neste PDF. Toque em “Editar” para escrever a cifra.</p>';
+    return;
+  }
   const m = lerChordPro(noTom()), av = [...m.avisos.map(a => 'Linha ' + a.linha + ': ' + a.texto), ...(P.area.value === P.base ? P.avisos : [])];
   if (semitons() && m.blocos.some(b => b.tipo === 'tab')) av.unshift('A tablatura continua no tom original');
   tomUi();
   const tom = tomNaTela();
   if (m.tom) m.tom = tom;
   P.folha.innerHTML = htmlDaCifra(m, graus && tom ? a => grauDoAcorde(a, tom) : undefined);
-  P.guia = P.on = null; /* os elementos são outros: a rolagem refaz a ligação com o PDF */
   P.av.hidden = !av.length;
   P.av.textContent = av.slice(0, 4).join(' · ') + (av.length > 4 ? ' · e mais ' + (av.length - 4) : '');
 }
@@ -210,7 +218,8 @@ function editar(v) {
 }
 export async function abrirTexto() {
   if (!S || P) return;
-  pararAnotar();
+  /* Marcar e Roteiro funcionam tocando na página: com o texto por cima, ficariam ligados sem nada na tela */
+  pararAnotar(); setMarking(false); setEditing(false);
   const s = S, el = document.createElement('div');
   el.className = 'cxPainel'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Cifra em texto');
   el.innerHTML = `<div class="cxBar"><button type="button" data-a="fechar" aria-label="Voltar ao PDF" title="Volta para o PDF da cifra">PDF</button><button type="button" data-a="editar" aria-pressed="false" disabled>Editar</button>
@@ -235,7 +244,7 @@ export async function abrirTexto() {
       /* apaga o que a pessoa escreveu: pede um segundo toque */
       if (Date.now() - certeza > 4000) { certeza = Date.now(); P.volta.textContent = 'Apagar mesmo?'; setTimeout(() => { if (P === eu) P.volta.textContent = 'Desfazer correções'; }, 4000); return; }
       certeza = 0; P.volta.textContent = 'Desfazer correções';
-      clearTimeout(tGuarda); tGuarda = 0; store.set(CHAVE + s.name, null); memUi(); P.area.value = P.base; pintar(); estado();
+      clearTimeout(tGuarda); tGuarda = 0; P.cheio = false; gravar(CHAVE + s.name, null); memUi(); P.area.value = P.base; pintar(); estado();
     }
   };
   P.area.oninput = () => {
@@ -259,8 +268,7 @@ export async function abrirTexto() {
   const meu = store.get(CHAVE + s.name);
   P.area.value = meu ?? P.base; P.key = lerChordPro(P.area.value).tom; P.pronto = true;
   P.edit.disabled = false; q('[data-a=baixar]').disabled = false;
-  if (P.vazia && meu == null) P.folha.innerHTML = '<p class="cxEsp">Não encontrei acordes escritos neste PDF. Toque em “Editar” para escrever a cifra.</p>';
-  else pintar();
+  pintar();
   estado();
   /* com a música pausada no meio, o texto já abre no lugar em que ela está */
   setFollow(now() + 1500);
@@ -273,6 +281,13 @@ function baixar(nome, txt, tom) {
 export function iniciarCifraTexto() {
   botao();
   $('txtBtn').onclick = () => { if (P) fecharTexto(); else abrirTexto(); };
+  /* correção ou tom que chegou da conta (outro aparelho) com o painel aberto: sem isto, a próxima letra digitada aqui
+     apagaria a de lá. O que ainda está sendo escrito aqui vale mais. */
+  observarStore((k, v) => {
+    if (gravando || !P?.pronto || tGuarda || (k !== CHAVE + P.s.name && k !== CHAVE_TOM + P.s.name)) return;
+    if (k === CHAVE + P.s.name) { P.area.value = v ?? P.base; P.key = lerChordPro(P.area.value).tom; }
+    pintar(); estado(); memUi();
+  });
   addEventListener('pagehide', guardarJa);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') guardarJa(); });
 }

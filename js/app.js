@@ -84,11 +84,13 @@ export async function openPdf(file) {
   try { doc = await docP; } catch (err) {
     avisarErro('abrir-pdf', err);
     /* solta a cifra anterior: sem isso as barras dela ficavam na tela e a música desta era guardada nela */
-    if (tok === openTok) { soltarPdf(); $('view').innerHTML = '<div class="drop"><b>Não deu para abrir o PDF</b><span>' + esc(err.message || err) + '</span></div>'; }
+    if (tok === openTok) { soltarPdf(); $('view').innerHTML = '<div class="drop"><b>Não deu para abrir o PDF</b><span>' + esc(ERRO_PDF[err.name] || err.message || err) + '</span></div>'; }
     return;
   }
   if (tok === openTok) showDoc(doc, file.name, tok);
 }
+/* os motivos mais comuns, que o pdf.js diz em inglês */
+const ERRO_PDF = { InvalidPDFException: 'O arquivo está estragado ou não é um PDF.', PasswordException: 'O PDF tem senha. Salve uma cópia sem senha e abra de novo.' };
 export const isAudio = f => /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|oga|flac|opus)$/i.test(f.name);
 let audioByName = new Map();
 /* ---------- Memória por cifra (js/memoria.js) ---------- */
@@ -151,7 +153,8 @@ async function avulso(f) {
   openPdf(f);
   if (!await guardarNaArvore(f)) flash('Não deu para guardar a cifra no navegador; ela some da lista ao recarregar a página.');
 }
-$('pdfInput').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f && isCifra(f)) avulso(f); };
+const NAO_ABRE = 'O app não abre esse tipo de arquivo. Use PDF, Guitar Pro ou MusicXML.';
+$('pdfInput').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (isCifra(f)) avulso(f); else flash(NAO_ABRE); };
 $('dirInput').onchange = e => { const l = [...e.target.files].map(f => ({ path: f.webkitRelativePath || f.name, file: f })); e.target.value = ''; abrirPasta(l); };
 
 /* barra lateral. No celular ela cobre a cifra (css: .side em telas pequenas), então fecha sozinha ao abrir uma cifra */
@@ -235,7 +238,8 @@ async function abrirPasta(lista) {
   /* os áudios vão à parte: são grandes, e a falta de espaço para eles não pode impedir de guardar as cifras */
   const comAudio = !audios.length || await gravar(audios);
   arquivosMudaram(mudou.map(i => i.path));
-  flash((pasta ? 'Pasta “' + pasta + '” guardada' : 'Cifras guardadas') + (logado() ? ' aqui e indo para a sua conta.' : ' neste navegador.') + (comAudio ? '' : ' Os áudios dela não couberam.'));
+  const varias = new Set(cifras.map(i => i.path.split('/')[0])).size > 1; /* soltas juntas na tela */
+  flash((varias ? 'Pastas guardadas' : pasta ? 'Pasta “' + pasta + '” guardada' : 'Cifras guardadas') + (logado() ? ' aqui e indo para a sua conta.' : ' neste navegador.') + (comAudio ? '' : ' Os áudios dela não couberam.'));
 }
 /* tira cifras enviadas de vez: da lista, do navegador e da conta */
 async function apagarEnviadas(chaves) {
@@ -614,15 +618,18 @@ document.addEventListener('dragover', e => { e.preventDefault(); $('drop')?.clas
 document.addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop')?.classList.remove('on'); });
 document.addEventListener('drop', async e => {
   e.preventDefault(); $('drop')?.classList.remove('on');
-  const entry = e.dataTransfer.items?.[0]?.webkitGetAsEntry?.();
-  if (entry?.isDirectory) { const out = []; await walk(entry, out); abrirPasta(out); }
-  else {
-    const fs = [...e.dataTransfer.files], [primeira, ...outras] = fs.filter(isCifra), som = fs.find(isAudio);
-    /* várias de uma vez: todas entram na lista e a primeira abre (por último, para ficar marcada na árvore) */
-    for (const f of outras) await guardarNaArvore(f);
-    if (primeira) avulso(primeira);
-    else if (som) loadAudio(som);
-  }
+  /* pastas e arquivos podem vir juntos. Tudo é lido antes do primeiro await: depois dele o navegador esvazia o dataTransfer.
+     Nos arquivos (files) as pastas também aparecem, como um arquivo com o nome delas: ficam de fora pelo índice */
+  const itens = [...e.dataTransfer.items || []].map(i => ({ pasta: i.webkitGetAsEntry?.(), f: i.getAsFile?.() }));
+  const pastas = itens.filter(i => i.pasta?.isDirectory).map(i => i.pasta);
+  const fs = pastas.length ? itens.filter(i => !i.pasta?.isDirectory && i.f).map(i => i.f) : [...e.dataTransfer.files];
+  const [primeira, ...outras] = fs.filter(isCifra), som = fs.find(isAudio);
+  if (pastas.length) { const out = []; for (const p of pastas) await walk(p, out); await abrirPasta(out); }
+  /* várias de uma vez: todas entram na lista e a primeira abre (por último, para ficar marcada na árvore) */
+  for (const f of outras) await guardarNaArvore(f);
+  if (primeira) avulso(primeira);
+  else if (som) loadAudio(som);
+  else if (fs.length && !pastas.length) flash(NAO_ABRE);
 });
 
 iniciarDrive();
@@ -1309,7 +1316,7 @@ export function drawMarks() {
 }
 export function setMarking(v) {
   /* a marca é feita no tempo da música, e com o metrônomo ela está parada */
-  if (v) { sairDoMetronomo(); pararAnotar(); }
+  if (v) { sairDoMetronomo(); pararAnotar(); fecharTexto(); }
   marking = v;
   /* na partitura, Marcar e Roteiro não ficam ligados juntos; na cifra com letra, Marcar é uma função do Roteiro */
   if (v && editing) { if (comLetra()) { cancelarRepeticao(); closePop(); } else setEditing(false); }
@@ -1324,7 +1331,7 @@ export let editing = false, popId = null;
 export const setPopId = v => { popId = v; };
 export function setEditing(v) {
   if (v && rot) { flash('Desgire a página para ver o roteiro.'); return; }
-  if (v) pararAnotar();
+  if (v) { pararAnotar(); fecharTexto(); }
   editing = v;
   S?.el.classList.toggle('roteirizando', v);
   if (v) fecharPop();
@@ -1672,6 +1679,14 @@ const maisOpen = v => { $('maisPop').hidden = !v; $('maisBtn').setAttribute('ari
 $('maisBtn').onclick = () => maisOpen($('maisPop').hidden);
 document.addEventListener('click', e => { if (!$('maisPop').hidden && !e.target.closest('#maisBtn,#rotBtn,.memWrap')) maisOpen(false); });
 document.addEventListener('click', () => { if (!$('memPop').hidden) memOpen(false); });
+/* Esc fecha primeiro o menu aberto, e só na vez seguinte sai do que está por baixo (Marcar, anotações, modo estudo).
+   No modo estudo o #ritmoPop fica sempre à vista, dentro do menu flutuante: ali não há o que fechar */
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+  const m = [['memPop', memOpen, 'memBtn'], ['maisPop', maisOpen, 'maisBtn'], ['ritmoPop', ritmoOpen, 'ritmoBtn'], ['pickMenu', menuOpen, 'pickBtn'], ['tabMixPop', () => $('tabMix').click(), 'tabMix']].find(([p]) => !$(p).hidden && !(p === 'ritmoPop' && zOn));
+  if (!m) return;
+  e.stopPropagation(); m[1](false); $(m[2]).focus();
+}, true);
 /* "Esquecer" pergunta antes, para um toque sem querer não apagar marcas e Roteiro */
 $('memForget').onclick = () => {
   if (!S) return;
