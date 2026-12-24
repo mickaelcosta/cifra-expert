@@ -157,8 +157,9 @@ export const audio = {
 };
 
 /* PDF de uma página com uma linha de texto por item (Helvetica, sem acento): cifra com letra para os testes */
-export function pdfDeTexto(linhas) {
-  const txt = 'BT /F1 13 Tf 60 780 Td ' + linhas.map(l => '(' + l.replace(/[\\()]/g, '\\$&') + ') Tj 0 -' + (/^[A-G][^ ]*( +[A-G][^ ]*)*$/.test(l) ? 16 : 34) + ' Td').join(' ') + ' ET';
+/* `depois`: textos soltos [x, y a partir do pé da página, tamanho, texto], para o que não é linha de música */
+export function pdfDeTexto(linhas, depois = []) {
+  const txt = 'BT /F1 13 Tf 60 780 Td ' + linhas.map(l => '(' + l.replace(/[\\()]/g, '\\$&') + ') Tj 0 -' + (/^[A-G][^ ]*( +[A-G][^ ]*)*$/.test(l) ? 16 : 34) + ' Td').join(' ') + depois.map(([x, y, h, t]) => ` /F1 ${h} Tf 1 0 0 1 ${x} ${y} Tm (${t}) Tj`).join('') + ' ET';
   const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>',
     '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
     `<</Length ${txt.length}>>stream\n${txt}\nendstream`, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'];
