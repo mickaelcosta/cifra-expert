@@ -118,7 +118,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/metronomo.js` | metrônomo e contagem de entrada das cifras em PDF (ver [Metrônomo e contagem de entrada](#metrônomo-e-contagem-de-entrada-jsmetronomojs)); as tabs usam o metrônomo do alphaTab |
 | `js/batidas.js` | funções puras do metrônomo: cliques e tempo forte de cada fórmula (`cliquesDe`, `forca`) e de onde a música sai para cair no "1" (`entrada`) |
 | `js/roteiro-letra.js` | Roteiro das cifras com letra (sem compassos): linhas, pulos, a barra `#rotBar` (Marcar e repetições A, B, C…) e o mapa tempo → linha (`lineMap`) |
-| `js/repeticoes.js` | funções puras das repetições do Roteiro da letra: ordem tocada (`ordemTocada`), letras e a passagem do formato antigo (`migrar`) |
+| `js/repeticoes.js` | funções puras das repetições do Roteiro da letra, guardadas em árvore: criar, mudar, mover e apagar, ordem tocada (`ordemTocada`), letras e a passagem do formato antigo (`migrar`) |
 
 ### Como os módulos conversam
 
@@ -152,7 +152,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `rows[]`, `items[]`, `lyric[]` | linhas de texto do PDF (`{ pf, fx, text }`), palavras soltas e as linhas que parecem letra (`readRows()`) |
 | `lyr`, `lyrLines`, `lyrKey`, `lyrState` | letra sincronizada alinhada (`[{ t, pf }]`) e o estado da busca (`busca`, `ok`, `nao-casou`, `sem-letra`) |
 | `marks[]` | marcas de sincronia do usuário: `{ t, pf }` (cifra), `{ t, li }` (linha do Roteiro da letra) ou `{ t, mi }` (compasso) |
-| `edits`, `ledits` | ajustes à mão do Roteiro da partitura (por id de compasso) e da letra (por id de linha, mais `reps`, a lista de repetições); `comRoteiro` diz se `ledits` tem algum ajuste |
+| `edits`, `ledits` | ajustes à mão do Roteiro da partitura (por id de compasso) e da letra (por id de linha, mais `reps`, a árvore de repetições); `comRoteiro` diz se `ledits` tem algum ajuste |
 | `bpm`, `sig` | BPM e fórmula de compasso digitados pelo usuário (0/'' = automático) |
 | `ver` | contador de versão: sobe sempre que algo que muda os modelos muda (texto lido, pautas, marcas, edições, letra) |
 | `score`/`scoreVer`, `line`/`lineVer` | cache de `scoreModel()` e `lineModel()`; são recalculados só quando `ver` muda |
@@ -410,12 +410,20 @@ Vale para PDF com letra e sem compassos (`comLetra()` em `app.js`). O botão **R
    ligado a cifra acompanha a música; só com o Roteiro aberto ela fica parada para edição.
 2. **+ Repetição** (`#rotAdd`): clicar na primeira e na última linha do trecho cria uma repetição de 2 vezes. Cada uma
    ganha uma letra, uma cor (na barra e na margem da cifra) e campos para início, fim e vezes (2 a 12). A letra é a
-   posição na lista: criar uma repetição reordena a lista pela primeira linha; mudar os campos não reordena.
+   posição na lista, que segue a árvore de cima para baixo.
    A barra é refeita a cada desenho da cifra; o campo em que a pessoa está digitando (`data-digitando`) fica como está.
-3. **Clicar numa linha** abre o quadro dela: ignorar, pular para outra linha, terminar a música, começar uma repetição ali.
+3. **Quando acontece** (a lista de cada repetição, `data-k="lugar"`; opções em `lugares()`): "na ordem das linhas",
+   "dentro da A" (toca inteira a cada volta da A) ou "depois da A" (quando a A termina, a música volta para esse trecho
+   e depois segue de onde estava; aí 1 vez já vale). Um trecho dentro de outro entra nele sozinho ao ser criado; a barra
+   mostra com recuo. Criar de novo um trecho que já repete põe a nova depois da última repetição, 1 vez.
+4. **Clicar numa linha** abre o quadro dela: ignorar, pular para outra linha, terminar a música, começar uma repetição ali.
 
-`ordemTocada` monta a sequência: uma repetição dentro de outra toca inteira a cada volta da de fora; duas que só se
-cruzam não se refazem. As marcas são `{ t, pf }` enquanto não há ajuste no Roteiro e `{ t, li }` depois; `salvar()`
+Cada repetição guardada é `{ a, b, n, dentro?, depois? }`, e as duas listas têm repetições no mesmo formato. Mudar ou
+apagar uma não muda o trecho nem as vezes das outras, só o lugar: a que não cabe mais sai para o lado, a que passou a
+caber entra, e quem vinha depois de uma apagada vira comum. A lista simples de antes vira árvore em `migrar()`.
+
+`ordemTocada` desdobra a árvore: uma repetição dentro de outra toca inteira a cada volta da de fora; duas que só se
+cruzam não se refazem. Pulo e fim esperam as repetições que terminam na linha deles, inclusive as que vêm depois. As marcas são `{ t, pf }` enquanto não há ajuste no Roteiro e `{ t, li }` depois; `salvar()`
 converte de um tipo para o outro, para nenhuma marca sumir ao criar a primeira repetição ou apagar a última.
 Com todas as linhas ignoradas não há ordem para seguir: `lineOn()` devolve `null` e a cifra rola pela duração da música.
 

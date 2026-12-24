@@ -32,7 +32,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `rolagem.spec.mjs` | rolagem automática, liga/desliga, BPM, “Toque”, Marcar |
 | `metronomo.spec.mjs` | metrônomo e contagem de entrada: tempo entre os cliques, tempo forte, a hora em que a música entra, desistir da contagem, velocidade do metrônomo, clicar num compasso ou linha, cifra com letra, sem BPM |
 | `roteiro.spec.mjs` | compassos numerados, ordem com ritornelos e casas, ajuste à mão |
-| `roteiro-letra.spec.mjs` | Roteiro das cifras com letra: várias repetições (início, fim, vezes), guardadas ao reabrir, formato antigo convertido, Marcar dentro do Roteiro, a barra no modo estudo. A cifra é um PDF feito na hora (`pdfDeTexto` de `fixtures.mjs`) |
+| `roteiro-letra.spec.mjs` | Roteiro das cifras com letra: várias repetições (início, fim, vezes), uma dentro ou depois da outra, guardadas ao reabrir, formato antigo convertido, Marcar dentro do Roteiro, a barra no modo estudo. A cifra é um PDF feito na hora (`pdfDeTexto` de `fixtures.mjs`) |
 | `cifra-texto.spec.mjs` | cifra em texto: converter cifra com letra, partitura e grade escaneada, corrigir e reabrir, avisos de digitação, mudar o tom, rolar com a música (compasso e linha em destaque), desfazer correções, baixar em ChordPro, PDF sem acordes, “Esquecer”, tamanho da letra, imprimir no tom escolhido e o aviso de PDF em outro tom. A grade escaneada é desenhada na hora por `grade-em-imagem.mjs` |
 | `anotacoes.spec.mjs` | anotações por cima da cifra: caneta, marca-texto, texto (mudar e mover), borracha, desfazer, reabrir, “Esquecer”, zoom e giro, um e dois dedos, caneta do tablet com a mão apoiada, rolagem parada enquanto se anota, trocar de cifra no meio de um texto e a barra em cada tamanho de tela |
 | `dicionario.spec.mjs` | dicionário de acordes: acordes da cifra aberta, busca, nota e tipo, instrumento guardado; o diagrama na página do PDF e na cifra em texto ao passar o mouse, clicar e tocar (tablet e celular), trocar a posição, Esc, página girada e Marcar, que continua com o clique; a janelinha menor só no PC |
@@ -63,7 +63,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `unit/guia-texto.test.mjs` | ligação entre o PDF e a cifra em texto, com linhas corrigidas, incluídas e apagadas |
 | `unit/conversor.test.mjs`, `unit/leitor.test.mjs` | conversão de PDF para texto com cifras inventadas (letra, grade, escaneada, sinais desenhados, # e b do LilyPond) e a leitura de acordes numa imagem com as linhas da pauta por trás |
 | `unit/afinacao.test.mjs` | afinador: notas, cents, corda mais perto e a detecção da frequência em sons de corda sintéticos (todas as cordas, 44,1 e 48 kHz, menos de 2 cents de erro), silêncio e ruído, a suavização das leituras (ignora saltos de mais de 10 cents) e a mola da agulha |
-| `unit/repeticoes.test.mjs` | repetições do Roteiro da letra: ordem tocada (separadas, encaixadas, cruzadas, com pulo e fim) e a passagem do formato antigo |
+| `unit/repeticoes.test.mjs` | repetições do Roteiro da letra: ordem tocada (separadas, encaixadas, cruzadas, uma depois da outra, com pulo e fim), a árvore (criar, mudar, mover, apagar) e a passagem do formato antigo |
 | `unit/memoria.test.mjs` | memória por cifra: guardar, esquecer, resumo do que está guardado |
 | `unit/nuvem.test.mjs` | nuvem: quais chaves sobem, a fila, como o que vem da nuvem entra no aparelho (e as anotações de dois aparelhos são juntadas), configuração do projeto |
 
