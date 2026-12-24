@@ -55,6 +55,7 @@ Os logins do Spotify e do Google só aceitam os endereços cadastrados nos apps 
 | Caminho | O que é |
 | --- | --- |
 | `index.html` | a página inteira: cabeçalho, coluna da cifra, barra lateral, coluna da música (abas), diálogos (boas-vindas, Google Drive, "Esquecer") |
+| `privacidade.html`, `termos.html`, `sobre.html` | páginas de texto, com estilo próprio (`css/paginas.css`); ver [Privacidade, termos e Sobre](#privacidade-termos-e-sobre) |
 | `css/app.css` | todo o estilo, incluindo o modo estudo (`html.estudo`) e o layout de celular/tablet |
 | `js/*.js` | o app, em módulos ES (ver abaixo) |
 | `manifest.webmanifest` | manifesto do app instalável (PWA): nome, ícones, cores, abre em tela cheia (`standalone`) |
@@ -80,6 +81,9 @@ registra o service worker (fica separado para a instalação e as atualizações
 | --- | --- |
 | `js/app.js` | o núcleo: abrir PDF, árvore de cifras (pasta, Drive, cifras enviadas), abas, playlist do Spotify, busca automática da música, velocidade, loop A–B, visualizador (zoom, giro, páginas, miniaturas), marcas, Roteiro da partitura, atalhos de teclado, modo estudo, tela acesa enquanto toca, ajuda no canto, laço de rolagem `frame()`, colunas ajustáveis, boas-vindas e volta do login do Spotify |
 | `js/erros.js` | monitoramento de erros com o Sentry (ver [Monitoramento de erros](#monitoramento-de-erros-sentry)); exporta `avisarErro(onde, err, extra)` para as falhas que o app trata e mostra na tela |
+| `js/metricas.js` | métricas de uso (ver [Métricas de uso](#métricas-de-uso-jsmetricasjs)): `contar(evento, detalhe)` e `contarAbertura()` |
+| `js/termos.js` | aceite dos termos: a versão em vigor (`VERSAO`), `aceitou()`, `aceitar()` e o aviso `#termosAviso` para quem já usava o app |
+| `js/privacidade.js` | só na `privacidade.html`: botão que liga e desliga a contagem de uso |
 | `js/instalar.js` | registra o `sw.js` (e manda para ele a lista dos arquivos já carregados, para a primeira visita já ficar guardada) e mostra o convite para instalar no celular/tablet (`#instalar`) |
 | `js/util.js` | utilidades sem estado: `$` (getElementById), `fmt` (ms → m:ss), `esc` (HTML), `store` (localStorage que não quebra em modo privado), `stem`, `byName`, `trackId` |
 | `js/nomes.js` | funções puras sobre nomes: tipos de arquivo da árvore (`isPdf`, `isTab`, `isCifra`, `tipoDe`, `semExt`), tom no fim do nome (`separaTom`) ou da pasta (`tomDaPasta`), busca sem acento da árvore (`fold`, `hiName`), limpeza de nomes de arquivo (`tidyName`, `clean`), pareamento cifra ↔ música (`nameScore`, `bestMatch`, `findSheetIn`), YouTube (`ytIdOf`, `ytParse`, `isoMs`) |
@@ -347,6 +351,11 @@ Projeto Supabase do app: `APP_SUPA_URL`/`APP_SUPA_KEY` no `nuvem.js` ("Cifra Exp
 6. **Sair**: não apaga nada do aparelho; na próxima entrada a junção do passo 5 acontece de novo. Sessão recusada pelo
    Supabase (refresh inválido) sai sozinha e avisa.
 
+7. **Apagar a conta** (`#contaApagar`, com confirmação): `apagarConta()` chama a função `apagar_conta` do banco, que recusa (400)
+   enquanto houver arquivo. Aí o app apaga os arquivos pela API do Storage e chama de novo; as linhas de `dados` saem junto com a conta.
+   A função é chamada antes de tudo para, se ela não existir ou o servidor falhar, nada ser apagado pela metade. O que está no
+   aparelho continua. Nos outros aparelhos a sessão cai em até 1 h; até lá `conta_existe()` barra o envio de arquivos.
+
 Avisos sem cifra aberta: `flash()` mostra no `#aviso` (mesmo canto do `#status`, que só existe com uma cifra aberta).
 
 ### Cabeçalho, tela inicial e ajuda
@@ -610,6 +619,36 @@ toque e ele cobriria botões), menos em `tests/instalar.spec.mjs`. O service wor
   repetiria a cada quadro e gastaria a cota do mês.
 - Para mandar uma falha nova: `import { avisarErro } from './erros.js';` e chamar no `catch`, sem nada pessoal.
 
+### Métricas de uso (`js/metricas.js`)
+
+`contar(evento, detalhe)` soma 1 num total do dia, na tabela `metricas` do Supabase, pela função `contar` do `esquema.sql`.
+
+| Evento | Detalhes | Quando |
+| --- | --- | --- |
+| `app` | `computador`, `tablet`, `celular` | uma vez por dia em cada aparelho (`ce_dia`) |
+| `cifra` | `pdf`, `tab`, `exemplo` | cifra aberta |
+| `musica` | `yt`, `prem`, `link`, `file` | a música tocou 5 s com a cifra aberta |
+| `roteiro` | `partitura`, `letra` | Roteiro ligado, uma vez por cifra aberta |
+
+- **Ver os números**: no painel do Supabase, Table Editor → `metricas`. A chave pública do app não lê a tabela.
+- **Ninguém é identificado**: não vai nome de cifra ou de música, nem a sessão da conta, nem código do aparelho.
+- **Não conta**: antes do aceite dos termos, com a contagem desligada em `privacidade.html` (`ce_metricas`), com o Global Privacy
+  Control do navegador, sem internet e no localhost (só com `ce_supa`).
+- **Limite**: a chave é pública, então alguém mal-intencionado pode inflar os totais. A lista fechada de eventos impede guardar outra coisa.
+- **Evento novo** entra em quatro lugares: a chamada, a lista da função `contar` (rodar o `esquema.sql` de novo), a política e esta tabela.
+
+### Privacidade, termos e Sobre
+
+As três páginas ficam na raiz do site e abrem em outra aba, para não parar a música. Os links estão na tela inicial, no menu de abrir
+(`#pickMenu`), nas boas-vindas e na janela da conta, porque as regras do YouTube e do Spotify pedem a política à mão antes do uso.
+
+- **Aceite**: quem chega aceita ao fechar as boas-vindas; quem já usava vê `#termosAviso` uma vez. A versão aceita fica em `ce_termos`.
+- **Mudança importante no texto**: trocar a data nas páginas e a `VERSAO` em `termos.js` (e o texto do aviso), para todos verem de novo.
+- **A política descreve o que o código faz.** Serviço novo, dado novo guardado ou enviado, ou permissão nova muda a `privacidade.html` no mesmo PR.
+- **Trechos obrigatórios**: a lista de condições do Spotify em `termos.html` e os links do Google e do YouTube em `privacidade.html`
+  são exigidos pelas regras deles.
+- **Contato**: por escolha do dono, é a página de issues do GitHub, sem e-mail. Como ela é pública, os textos pedem para não escrever dados pessoais.
+
 ### Tela acesa enquanto a música toca
 
 Com cifra aberta e música tocando, o `app.js` pede o Wake Lock da tela (`navigator.wakeLock`) e solta na
@@ -694,6 +733,9 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_premium` | resposta das boas-vindas: `sim` / `nao` (sem Premium o YouTube é o padrão) |
 | `ce_welcome` | boas-vindas já vistas |
 | `ce_ytmig` | migração única para o YouTube de quem tinha respondido "não tenho Premium" antes da aba existir |
+| `ce_termos` | versão dos termos que a pessoa aceitou (data) |
+| `ce_metricas` | `off` = contagem de uso desligada neste navegador |
+| `ce_dia` | dia da última abertura contada nas métricas (`AAAA-MM-DD`) |
 | `ce_help` | `off` = ajuda fixa do canto fechada |
 | `ce_instalar` | convite para instalar: `ok` = instalado (não mostra mais); um número = data do "Agora não" (volta depois de 30 dias) |
 | `ce_side`, `ce_sw`, `ce_mw` | barra lateral aberta; largura da barra lateral e da coluna da música |
@@ -760,7 +802,7 @@ Uma chave nova por cifra que deve ser apagada por "Esquecer" entra em `CHAVES` (
 | Google Identity Services + Drive API v3 (`drive.readonly`) | pasta de cifras no Drive (ID `APP_GOOGLE_CID`) | `drive.js` |
 | LRCLIB | letra sincronizada | `letra.js` |
 | Deezer (JSONP) | BPM público da música | `audio.js` |
-| Supabase (Auth, PostgREST e Storage, por `fetch`) | conta (Google ou link por e-mail) e nuvem: tabela `dados` e bucket `cifras`, com regras por usuário em `supabase/esquema.sql` | `nuvem.js` |
+| Supabase (Auth, PostgREST e Storage, por `fetch`) | conta (Google ou link por e-mail) e nuvem: tabela `dados` e bucket `cifras`, com regras por usuário em `supabase/esquema.sql`; totais de uso na tabela `metricas` | `nuvem.js`, `metricas.js` |
 | Google Fonts | fonte Schibsted Grotesk | `index.html` |
 | Sentry (SDK 11.27.0 de `browser.sentry-cdn.com`, envio para `*.ingest.sentry.io`) | monitoramento de erros do app publicado (DSN `APP_SENTRY_DSN`) | `erros.js` |
 
@@ -840,6 +882,7 @@ A cada PR, antes de abrir, confira:
 - [ ] Chave nova no localStorage, sessionStorage ou IndexedDB: tabela de
       [O que fica guardado](#o-que-fica-guardado-no-navegador).
 - [ ] Serviço externo novo: tabela de [Serviços externos](#serviços-externos).
+- [ ] Serviço novo, permissão nova ou dado novo guardado ou enviado: `privacidade.html`.
 - [ ] Arquivo novo que o app carrega de outro site e precisa funcionar sem internet: `sw.js` e
       [App instalável](#app-instalável-pwa).
 - [ ] Trecho com regra que não é óbvia pelo código: comentário curto em cima dele, dizendo o porquê.

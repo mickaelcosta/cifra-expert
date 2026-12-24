@@ -4,6 +4,7 @@
 // com marcas de sincronia para o cursor seguir a gravação.
 // Quem decide abrir é o openPdf() do app.js (pelo nome do arquivo, ver isTab em nomes.js).
 import { $, esc, fmt, store, PLAY, PAUSE } from './util.js';
+import { contar } from './metricas.js';
 import { avisarErro } from './erros.js';
 import { semExt } from './nomes.js';
 import { lembrar, guardar } from './memoria.js';
@@ -87,6 +88,7 @@ export async function abrirTab(file, tok, atual) {
   });
   T = { name: file.name, file, api, score, el, faixa, som: 'arquivo', sinc, marcando: false, at, mudas, vols };
   const t = T;
+  contar('cifra', 'tab');
   api.error.on(err => { if (T === t) aviso(lerErro(err)); });
   api.renderFinished.on(() => {
     if (T !== t) return;

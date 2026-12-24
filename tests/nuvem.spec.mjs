@@ -33,6 +33,15 @@ function supabaseFalso() {
       }
       return resp({ status: 201 });
     }
+    /* apagar a conta: como no esquema.sql, recusa enquanto houver arquivo */
+    if (p === '/rest/v1/rpc/apagar_conta') {
+      if (sb.semFuncao) return resp({ status: 404, json: {} });
+      if (sb.arquivos.size) return resp({ status: 400, json: { code: 'P0001' } });
+      sb.dados.clear(); sb.apagada = true;
+      return resp({ status: 204 });
+    }
+    if (p === '/storage/v1/object/list/cifras') return resp({ json: [...sb.arquivos.keys()].filter(k => k.startsWith(q.postDataJSON().prefix + '/')).slice(0, 1).map(k => ({ name: k.split('/')[1] })) });
+    if (p === '/storage/v1/object/cifras' && m === 'DELETE') { for (const k of q.postDataJSON().prefixes) sb.arquivos.delete(k); return resp({ json: [] }); }
     const arq = p.match(/^\/storage\/v1\/object\/(?:authenticated\/)?cifras\/(.+)$/)?.[1];
     if (arq) {
       if (!arq.startsWith(USER.id + '/')) return resp({ status: 403, json: {} });
@@ -207,6 +216,37 @@ test.describe('com a nuvem', () => {
     await a.locator('.cxPainel [data-a=editar]').click();
     await expect(a.getByLabel('Texto da cifra')).toHaveValue('{title: Do tablet}\n[Am]oi');
     await a.context().close();
+  });
+
+  test('apagar conta: pergunta, apaga arquivos e dados da nuvem, sai e deixa as cifras no aparelho', async ({ browser }) => {
+    const sb = supabaseFalso();
+    const p = await outroAparelho(browser, sb);
+    await p.goto('/');
+    await enviar(p, 'Um.pdf'); await enviar(p, 'Dois.pdf');
+    await expect.poll(() => sb.arquivos.size).toBe(2);
+    await p.locator('#contaBtn').click();
+
+    /* cancelar não faz nada */
+    await p.locator('#contaApagar').click();
+    await p.locator('#contaApagaPede button', { hasText: 'Cancelar' }).click();
+    expect(sb.arquivos.size).toBe(2);
+
+    /* o servidor sem a função (esquema.sql antigo): avisa e não apaga nada */
+    sb.semFuncao = true;
+    await p.locator('#contaApagar').click();
+    await p.locator('#contaApagaOk').click();
+    await expect(p.locator('#contaMsg')).toContainText('Não deu para apagar');
+    expect(sb.arquivos.size).toBe(2);
+    await expect(p.locator('#contaBtn')).toHaveText('Nuvem');
+
+    sb.semFuncao = false;
+    await p.locator('#contaApagar').click();
+    await p.locator('#contaApagaOk').click();
+    await expect(p.locator('#contaBtn')).toHaveText('Entrar');
+    expect(sb.apagada).toBe(true);
+    expect(sb.arquivos.size).toBe(0);
+    await expect(p.locator('#tree button.f')).toHaveCount(2);
+    await p.context().close();
   });
 
   test('sessão recusada pelo Supabase: sai da conta e avisa, sem apagar nada', async ({ browser }) => {

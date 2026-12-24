@@ -92,6 +92,7 @@
           <button id="pickDrive">Pasta do Google Drive…</button>
           <button id="pickDemo">Cifra de exemplo (choro)</button>
           <button id="pickHelp">Como começar…</button>
+          <span class="legal"><a href="sobre.html" target="_blank" rel="noopener">Sobre</a><a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a><a href="termos.html" target="_blank" rel="noopener">Termos</a></span>
         </div>
       </span>
       <input type="file" id="pdfInput" accept="application/pdf,.pdf,.gp,.gp3,.gp4,.gp5,.gpx,.musicxml,.mxl,.xml" hidden>
@@ -196,12 +197,14 @@
     <div class="view" id="view">
       <div class="drop" id="drop">
         <b>Abra sua primeira cifra</b>
-        <span>PDF, Guitar Pro ou MusicXML. Os arquivos ficam só no seu navegador.</span>
+        <span>PDF, Guitar Pro ou MusicXML. Os arquivos ficam no seu navegador e, se você entrar, na sua conta.</span>
         <button class="p" type="button" id="dropFile">Escolher arquivo</button>
         <button type="button" id="dropDir">Abrir uma pasta de cifras</button>
         <button type="button" id="dropDrive">Abrir do Google Drive</button>
         <button class="demoBtn" type="button" id="dropDemo">Experimentar a cifra de exemplo</button>
         <small>Ou arraste para cá a cifra, uma pasta inteira ou o áudio da música.</small>
+        <!-- as regras do YouTube e do Spotify pedem a política sempre à mão: aqui, no menu de abrir e na janela da conta -->
+        <span class="legal"><a href="sobre.html" target="_blank" rel="noopener">Sobre</a><a href="privacidade.html" target="_blank" rel="noopener">Privacidade</a><a href="termos.html" target="_blank" rel="noopener">Termos</a></span>
       </div>
     </div>
     </div>
@@ -413,6 +416,15 @@
   </div>
 </aside>
 
+<!-- quem já usava o app antes dos termos, ou depois de uma mudança neles (js/termos.js) -->
+<aside class="inst termos" id="termosAviso" aria-labelledby="termosT" hidden>
+  <div class="txt">
+    <b id="termosT">Termos e privacidade</b>
+    <p>O app agora tem <a href="termos.html" target="_blank" rel="noopener">Termos de uso</a> e <a href="privacidade.html" target="_blank" rel="noopener">Política de privacidade</a>. Ao continuar usando, você concorda com eles.</p>
+  </div>
+  <div class="acts"><button type="button" class="pri" id="termosOk">Entendi</button></div>
+</aside>
+
 <!-- Primeiro acesso: boas-vindas -->
 <dialog class="wl" id="welcome" aria-labelledby="wlT">
   <form method="dialog" class="in">
@@ -431,6 +443,7 @@
       <small>Ficam só no seu navegador.</small>
     </div>
     <button class="wFim" value="close" id="wClose">Começar sem escolher agora</button>
+    <small class="wTermos">Ao usar o app, você concorda com os <a href="termos.html" target="_blank" rel="noopener">Termos de uso</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Política de privacidade</a>.</small>
   </form>
 </dialog>
 
@@ -492,6 +505,7 @@
       <button class="pri" id="contaGoogle" type="button">Entrar com Google</button>
       <p class="ou">ou receba um link de entrada por e-mail, sem senha:</p>
       <div class="linha"><input type="email" id="contaEmailIn" placeholder="seu@email.com" aria-label="Seu e-mail" autocomplete="email"><button class="sec" value="email">Receber link</button></div>
+      <p class="muted">Ao entrar, você concorda com os <a href="termos.html" target="_blank" rel="noopener">Termos de uso</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Política de privacidade</a>.</p>
     </div>
     <div id="contaDentro" hidden>
       <h2>Sua conta</h2>
@@ -499,6 +513,7 @@
       <p class="muted" id="contaEstado"></p>
       <p class="muted">As cifras e pastas que você envia vão para a sua conta (os MP3 não). As do Google Drive não sobem: só o que o app lembra delas. Abra a mesma cifra em outro aparelho e tudo volta.</p>
       <div class="acts"><button class="sec" id="contaSair" type="button">Sair</button><button class="sec" id="contaSync" type="button">Sincronizar agora</button></div>
+      <button class="lk" id="contaApagar" type="button">Apagar conta…</button>
     </div>
     <p class="muted" id="contaMsg" role="status"></p>
     <div class="acts"><button class="sec" value="cancel" formnovalidate>Fechar</button></div>
@@ -511,6 +526,15 @@
     <p>Este link entra no app como <b id="contaPedeEmail"></b>.</p>
     <p class="muted">Se você continuar, as cifras deste aparelho vão para essa conta. Se não foi você que pediu para entrar, ou se o e-mail não é seu, cancele.</p>
     <div class="acts"><button class="sec" value="cancel" autofocus>Cancelar</button><button class="pri" id="contaPedeOk" value="ok">É a minha conta</button></div>
+  </form>
+</dialog>
+
+<dialog class="gd memAsk" id="contaApagaPede" aria-labelledby="contaApagaT">
+  <form method="dialog" class="in">
+    <h2 id="contaApagaT">Apagar a conta?</h2>
+    <p>O e-mail <b id="contaApagaEmail"></b>, as cifras e os ajustes guardados na nuvem serão apagados de vez. Não dá para desfazer.</p>
+    <p class="muted">As cópias que já estão nos seus aparelhos continuam neles.</p>
+    <div class="acts"><button class="sec" value="cancel" autofocus>Cancelar</button><button class="pri danger" id="contaApagaOk" value="ok">Apagar conta</button></div>
   </form>
 </dialog>
 
