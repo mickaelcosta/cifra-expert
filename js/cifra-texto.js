@@ -7,7 +7,7 @@ import { tomDaPasta, semExt } from './nomes.js';
 import { lembrar, guardar } from './memoria.js';
 import { grauDoAcorde } from './campo.js';
 import { pararAnotar } from './anotacoes.js';
-import { S, curPath, flash, memUi, now, setFollow, rolagemAMao, setMarking, setEditing } from './app.js';
+import { S, curPath, flash, memUi, now, setFollow, rolagemAMao, setMarking, setEditing, zoomUi } from './app.js';
 import { findStaves, scoreModel } from './partitura.js';
 import { converter } from './conversor.js';
 import { escreverChordPro, lerChordPro, htmlDaCifra, acordesDoModelo } from './chordpro.js';
@@ -81,16 +81,66 @@ export async function lerCifra(s, andamento = () => {}) {
 /* ---------- Painel ---------- */
 let P = null; /* { s, el, base: texto convertido, avisos, editando } enquanto o painel está aberto */
 export const textoAberto = () => !!P;
-export function fecharTexto() { if (!P) return; guardarJa(); P.el.remove(); P = null; botao(); }
+export function fecharTexto() { if (!P) return; guardarJa(); clearTimeout(tInfo); P.el.remove(); P = null; botao(); }
 /* o botão diz para onde vai, não onde está: por isso não tem aria-pressed nem cor de ligado ("PDF" aceso pareceria o contrário) */
 const botao = () => {
   $('txtBtn').querySelector('span').textContent = P ? 'PDF' : 'TEXTO';
   $('txtBtn').setAttribute('aria-label', P ? 'Ver o PDF' : 'Ver em texto');
   $('txtBtn').title = P ? 'Volta para o PDF da cifra' : 'Mostra a cifra convertida em texto, que dá para corrigir e mudar de tom';
+  zoomUi(); avisoTom();
 };
+/* ---------- Tamanho da letra ----------
+   Vale para todas as cifras e fica só neste aparelho (não vai para a conta): a letra boa no celular é grande demais no
+   computador. O css multiplica por --lt; os tamanhos lá dentro são em em, e as colunas da grade diminuem junto. */
+const LETRAS = [70, 80, 90, 100, 110, 125, 150, 175, 200, 250];
+export const letraPct = () => { const v = +store.get('ce_letra'); return v >= LETRAS[0] && v <= LETRAS.at(-1) ? v : 100; };
+/* d = 1 ou -1 anda um passo; d = 0 usa a porcentagem digitada */
+export function mudarLetra(d, pct = 0) {
+  if (!P) return;
+  const c = letraPct(), v = d > 0 ? LETRAS.find(x => x > c) ?? LETRAS.at(-1) : d < 0 ? LETRAS.findLast(x => x < c) ?? LETRAS[0] : pct > 0 ? Math.max(LETRAS[0], Math.min(LETRAS.at(-1), Math.round(pct))) : c;
+  /* a linha que está no topo continua no topo: senão a pessoa perde o lugar a cada toque */
+  const topo = P.folha.getBoundingClientRect().top, el = P.folha.scrollTop > 0 && [...P.folha.querySelectorAll('h3,.cxTab,.cxL,.cxC')].find(e => e.getBoundingClientRect().bottom > topo), y = el && el.getBoundingClientRect().top;
+  store.set('ce_letra', v === 100 ? null : String(v));
+  P.el.style.setProperty('--lt', v / 100);
+  if (el) P.folha.scrollTop += el.getBoundingClientRect().top - y;
+  zoomUi();
+}
+/* ---------- Aviso do tom ----------
+   Quem mudou o tom no texto e voltou para o PDF tocaria no tom errado sem perceber: o PDF nunca muda. */
+export function avisoTom() {
+  const n = S && !P ? +store.get(CHAVE_TOM + S.name) || 0 : 0;
+  $('avTom').hidden = !n;
+  if (!n) return;
+  const { tom } = cifraNoTom();
+  const b = document.createElement('b'); b.textContent = tom;
+  $('avTomTx').replaceChildren('PDF no tom original', ...tom ? [', ', b] : []);
+  $('avTomIr').textContent = 'Ver ' + (tom ? 'em ' + tomMudado(tom, n) : contar(n) + (n > 0 ? ' acima' : ' abaixo'));
+}
+/* ---------- Imprimir ----------
+   Uma cópia limpa da cifra, no tom escolhido e com as correções, que só existe na impressão (css: .cxPapel). Devolve false
+   quando não há cifra em texto para imprimir, e aí o app imprime o PDF. */
+export function imprimirTexto() {
+  if (!P) return false;
+  if (!P.pronto) { P.imprimir = true; return true; } /* ainda convertendo: imprime quando terminar */
+  if (soModelo()) return false;
+  document.querySelector('.cxPapel')?.remove();
+  /* não usa semitons(): com o editor aberto ele diz 0, e no papel vale o tom escolhido */
+  const n = +store.get(CHAVE_TOM + P.s.name) || 0, orig = tomDe(P.s.name, P.area.value).tom, tom = tomMudado(orig, n), m = lerChordPro(transpor(P.area.value, n, lembrar(P.s.name).tom));
+  if (tom) m.tom = tom + (n ? ' (original: ' + orig + ')' : '');
+  const el = document.createElement('div'), titulo = document.title;
+  el.className = 'cxFolha cxPapel'; el.innerHTML = htmlDaCifra(m, graus && tom ? a => grauDoAcorde(a, tom) : undefined);
+  document.body.append(el);
+  /* o navegador sugere o título da página como nome do PDF */
+  document.title = semExt(P.s.name) + (n && tom ? ' (tom ' + tom + ')' : '');
+  document.documentElement.classList.add('imprimindo');
+  addEventListener('afterprint', () => { document.documentElement.classList.remove('imprimindo'); document.title = titulo; el.remove(); }, { once: true });
+  window.print();
+  return true;
+}
+export function baixarTexto() { if (P?.pronto) baixar(P.s.name, noTom(), semitons() && tomNaTela()); }
 
 const MODELO = n => '{title: ' + n + '}\n\n{comment: Intro}\n[C]Escreva a letra com os [G7]acordes entre colchetes\n';
-let tGuarda = 0, gravando = false; /* gravando = a mudança no store é deste painel, e não da conta */
+let tInfo = 0, tGuarda = 0, gravando = false; /* gravando = a mudança no store é deste painel, e não da conta */
 const gravar = (chave, v) => { gravando = true; try { store.set(chave, v); } finally { gravando = false; } return store.get(chave) === v; };
 /* guarda só o que foi mudado: texto igual ao convertido não ocupa espaço nem vai para a nuvem */
 function guardarJa() {
@@ -156,6 +206,7 @@ export function escolherTom(tom) {
   guardar(S.name, { tom: tom ? tomMudado(tom, P?.pronto ? -semitons() : 0) : null });
   memUi();
   if (P?.pronto && !soModelo()) { pintar(); estado(); }
+  avisoTom();
 }
 function estado() {
   if (!P) return;
@@ -163,6 +214,9 @@ function estado() {
   P.volta.hidden = !meu;
   P.info.textContent = P.cheio ? 'Navegador sem espaço: as suas mudanças somem ao fechar.' : P.editando ? (tGuarda ? 'Guardando…' : +store.get(CHAVE_TOM + P.s.name) ? 'Você edita no tom original. “Pronto” volta ao tom escolhido.' : meu ? 'Suas mudanças estão guardadas.' : 'O que você mudar fica guardado nesta cifra.')
     : meu ? 'Com as suas correções.' : P.vazia ? '' : P.imagem ? 'Acordes lidos da imagem. Confira com o PDF.' : 'Convertida do PDF. Confira com o original.';
+  /* no celular o recado aparece por alguns segundos, para a cifra ficar com a altura (css: .cxBar small.on) */
+  P.info.classList.add('on'); clearTimeout(tInfo);
+  if (!P.cheio) tInfo = setTimeout(() => P?.info.classList.remove('on'), 5000);
 }
 function pintar() {
   P.guia = P.on = null; /* os elementos são outros: a rolagem refaz a ligação com o PDF */
@@ -231,6 +285,7 @@ export async function abrirTexto() {
       <small>Acorde entre colchetes, antes da sílaba: <code>[G7]letra</code>. Nos compassos: <code>| C | G7 |</code>, <code>%</code> repete o anterior, <code>|:</code> e <code>:|</code> são o ritornelo.</small></div>
       <div class="cxFolha" tabindex="0" aria-label="Cifra"><p class="cxEsp">Convertendo a cifra…</p></div></div>`;
   const q = x => el.querySelector(x), eu = P = { s, el, base: '', avisos: [], editando: false, area: q('textarea'), lado: q('.cxLado'), folha: q('.cxFolha'), info: q('[role=status]'), av: q('.cxAv'), edit: q('[data-a=editar]'), volta: q('[data-a=volta]'), tom: q('.cxTom'), graus: q('[data-a=graus]'), tomNome: q('[data-a=original]') };
+  el.style.setProperty('--lt', letraPct() / 100);
   $('view').append(el); botao(); rolagemAMao(P.folha);
   let certeza = 0;
   el.onclick = e => {
@@ -238,7 +293,7 @@ export async function abrirTexto() {
     if (a === 'fechar') fecharTexto();
     else if (a === 'editar') { editar(!P.editando); if (P.editando) P.area.focus({ preventScroll: true }); }
     else if (a === 'graus') mudarGraus(!graus);
-    else if (a === 'baixar') baixar(s.name, noTom(), semitons() && tomNaTela());
+    else if (a === 'baixar') baixarTexto();
     else if (a === 'desce' || a === 'sobe' || a === 'original') mudarTom({ desce: -1, sobe: 1, original: 0 }[a]);
     else if (a === 'volta') {
       /* apaga o que a pessoa escreveu: pede um segundo toque */
@@ -272,6 +327,7 @@ export async function abrirTexto() {
   estado();
   /* com a música pausada no meio, o texto já abre no lugar em que ela está */
   setFollow(now() + 1500);
+  if (P.imprimir) imprimirTexto();
 }
 function baixar(nome, txt, tom) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
@@ -281,9 +337,11 @@ function baixar(nome, txt, tom) {
 export function iniciarCifraTexto() {
   botao();
   $('txtBtn').onclick = () => { if (P) fecharTexto(); else abrirTexto(); };
+  $('vPdf').onclick = fecharTexto; $('avTomIr').onclick = abrirTexto;
   /* correção ou tom que chegou da conta (outro aparelho) com o painel aberto: sem isto, a próxima letra digitada aqui
      apagaria a de lá. O que ainda está sendo escrito aqui vale mais. */
   observarStore((k, v) => {
+    if (S && !P && (k === CHAVE + S.name || k === CHAVE_TOM + S.name)) avisoTom();
     if (gravando || !P?.pronto || tGuarda || (k !== CHAVE + P.s.name && k !== CHAVE_TOM + P.s.name)) return;
     if (k === CHAVE + P.s.name) { P.area.value = v ?? P.base; P.key = lerChordPro(P.area.value).tom; }
     pintar(); estado(); memUi();

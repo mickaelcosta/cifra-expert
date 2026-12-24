@@ -2,7 +2,7 @@
 // passar o mouse ou tocar (js/dicionario.js). É a mesma leitura da cifra em texto, então vale também para cifra escaneada.
 import { avisarErro } from './erros.js';
 import { S } from './app.js';
-import { lerCifra } from './cifra-texto.js';
+import { lerCifra, avisoTom } from './cifra-texto.js';
 import { converter } from './conversor.js';
 import { acordesProntos } from './dicionario.js';
 import { campoPronto } from './campo-harmonico.js';
@@ -25,7 +25,7 @@ export async function acharAcordesDaPagina(s, rot) {
     } catch (e) { avisarErro('acordes-pdf', e); }
     if (S !== s) return;
     s.acordes = pontos;
-    s.texto = texto; /* a mesma conversão de TEXTO: o Campo harmônico tira daqui o tom e os acordes em ordem */
+    s.texto = texto; avisoTom(); /* a mesma conversão de TEXTO: o Campo harmônico tira daqui o tom e os acordes em ordem */
     porAreas(s, s.acRot ?? rot);
     acordesProntos(); campoPronto();
   } else porAreas(s, rot);

@@ -353,11 +353,14 @@ Avisos sem cifra aberta: `flash()` mostra no `#aviso` (mesmo canto do `#status`,
 
 - **Título**: `nomeTopo()` mostra em `#pdfName` o nome da cifra sem a extensão (o nome do arquivo fica no `title`).
   A chave da memória por cifra continua sendo o nome do arquivo, com a extensão.
-- **Botão do andamento** (`#ritmoBtn`): mostra o BPM em uso e abre `#ritmoPop`, com Marcar, BPM, compasso, Toque, Metrônomo e Contagem. BPM e compasso valem
+- **Botão do andamento** (`#ritmoBtn`): mostra o BPM em uso e abre `#ritmoPop`, com uma linha (`.rl`) para cada função:
+  Andamento (BPM e Toque), Compasso, Metrônomo, Contagem e Marcar. O nome da linha é o `<label>` do controle, então tocar nele também liga. BPM e compasso valem
   para toda cifra em PDF: na que só tem letra eles não mudam a rolagem, servem ao metrônomo e à contagem.
-  Com o Marcar ligado ele vira "Marcando" e um toque desliga. No modo estudo os mesmos controles ficam soltos no menu.
+  Com o Marcar ligado ele vira "Marcando" e um toque desliga. No modo estudo os mesmos controles ficam soltos no menu, sem as linhas (`display:contents`).
 - **No celular** cada barra ocupa uma linha: o "+" abre arquivos e o ⋮ (`#maisBtn`) guarda o que não cabe na barra do PDF
   (ajustar, girar, baixar, imprimir, memória). No computador o `#maisPop` é a própria barra (`display:contents`).
+  As ferramentas (Afinador, Acordes, Campo e conta) ficam atrás de `#ferBtn`, com o nome inteiro (`data-nome`); no computador
+  o `#ferPop` também some como caixa e os botões ficam soltos no cabeçalho.
 - **Abas da música** (`.tabs`): um seletor em uma linha, igual no celular, no tablet e no computador. O nome é curto
   ("Spotify", "Áudio"); o completo ("Spotify Premium", "Áudio (MP3)") fica no `aria-label`.
 - **Tela inicial** (`#drop`): botões para arquivo, pasta, Google Drive e exemplo, ouvidos em `#view` porque a tela é
@@ -410,7 +413,7 @@ Com todas as linhas ignoradas não há ordem para seguir: `lineOn()` devolve `nu
 ### Cifra em texto (`js/cifra-texto.js`)
 
 O botão **TEXTO** (`#txtBtn`, na barra do PDF; no celular, dentro do ⋮) cobre o PDF com a cifra convertida, e passa a se chamar
-**PDF**, que volta. O PDF nunca muda. Quando esse botão não está à vista (celular, modo estudo), o painel mostra o seu próprio **PDF**.
+**PDF**, que volta. O PDF nunca muda. No celular quem volta é o `#vPdf`, na barra do PDF; no modo estudo, o **PDF** do painel.
 
 1. `lerCifra(S)` espera o texto (`S.read`) e as pautas, e monta a entrada do conversor: `S.items`, os compassos de `scoreModel()`
    (com os ajustes do Roteiro), Segno e Coda desenhados, tom da pasta, BPM e fórmula de compasso.
@@ -446,6 +449,14 @@ O botão **TEXTO** (`#txtBtn`, na barra do PDF; no celular, dentro do ⋮) cobre
      não tiram as outras do lugar. A ligação é refeita quando a cifra é redesenhada.
    - Texto escrito à mão, de um PDF sem acordes: rola pela fração da música, sem destaque.
    - Editando, o texto não rola.
+8. **Tamanho da letra**: com o painel aberto, o − e o + do zoom (e os do modo estudo) chamam `mudarLetra()`; o zoom do PDF não muda.
+   Vale para todas as cifras (`ce_letra`, só neste aparelho). O css multiplica por `--lt` e a grade passa de 8 para 4 e 2 colunas.
+9. **Imprimir**: com o painel aberto, `imprimirTexto()` põe no papel uma cópia limpa (`.cxPapel`, só visível na impressão), no tom
+   escolhido, mesmo editando, e com as correções. Para imprimir o original, volte ao PDF.
+10. **Aviso do tom** (`avisoTom()`, faixa `#avTom`): aparece sobre o PDF, também no modo estudo, quando o tom foi mudado no texto,
+    e o botão dela abre a cifra transposta.
+11. **No celular** a barra do painel é uma linha: "Baixar" vai para o ⋮ (`#txtBaixar`), "Desfazer correções" aparece dentro do
+    "Editar", o recado some depois de 5 s e a barra do PDF esconde o que não serve ao texto (página, miniaturas, ajustar, girar).
 
 Os modelos de `leitor-modelos.js` são das letras das grades impressas mais comuns (Times negrito e sinais de música); outra
 letra é lida com menos certeza.
@@ -455,6 +466,7 @@ letra é lida com menos certeza.
 O botão ANOTAR (`#anotBtn`, na barra do PDF; `#zAnot`, o lápis do menu do modo estudo) liga o modo e abre a barra `#anotBar`:
 caneta, marca-texto, texto, borracha, quatro cores, tamanho da letra, ↓ e ↑ (batidas da levada, difíceis de digitar), desfazer,
 refazer, limpar e Pronto. As anotações aparecem sempre, também no modo estudo; só mudam com o modo ligado.
+No celular, começar a anotar recolhe o menu do modo estudo (`recolherMenu`), que cobriria a parte de baixo da cifra.
 
 - **Desenho.** Cada página tem um `<svg class="anots">` com o `viewBox` nas medidas do PDF, então o zoom não muda nada. O giro é
   uma matriz no `<g>`. As posições guardadas são as da página sem giro; o texto lembra o giro em que foi escrito (`g`) para
@@ -686,6 +698,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_instalar` | convite para instalar: `ok` = instalado (não mostra mais); um número = data do "Agora não" (volta depois de 30 dias) |
 | `ce_side`, `ce_sw`, `ce_mw` | barra lateral aberta; largura da barra lateral e da coluna da música |
 | `ce_zoom2`, `ce_thumbs`, `ce_scroll`, `ce_rate` | zoom padrão, miniaturas, rolagem automática ligada, velocidade padrão |
+| `ce_letra` | tamanho da letra da cifra em texto, em % (70 a 250; sem ela, 100). Não vai para a nuvem: cada tela pede um tamanho |
 | `ce_vol`, `ce_mute` | volume do Spotify Premium |
 | `ce_yvol`, `ce_ymute` | volume do YouTube |
 | `ce_fvol` | volume do Áudio (MP3) |

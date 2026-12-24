@@ -82,6 +82,7 @@ export function tempoUi() {
   $('bpmIn').placeholder = a ? String(tp.bpm) : 'BPM';
   $('bpmIn').title = a ? `BPM automático (${tp.auto}): ${tp.bpm}. Digite outro valor para trocar.` : 'Andamento da música em batidas por minuto. ' + (sc ? 'Define a velocidade do quadro azul.' : 'Vale para o metrônomo e a contagem.');
   $('bpmUnit').textContent = a ? 'BPM auto' : 'BPM';
+  $('bpmDe').textContent = a ? 'BPM automático' : 'Batidas por minuto';
   const sa = sc?.sigAuto || (tp?.sigSrc === 'duração' ? tp.sig : '');
   $('sigIn').options[0].textContent = 'Auto' + (sa ? ' (' + sa + ')' : ' (4/4)');
   $('sigIn').value = S.sig || '';

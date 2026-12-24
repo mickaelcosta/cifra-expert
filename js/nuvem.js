@@ -316,6 +316,7 @@ function ui() {
   b.classList.toggle('on', !!c);
   b.classList.toggle('erro', estado === 'erro');
   b.innerHTML = NUVEM + '<span>' + (c ? 'Nuvem' : 'Entrar') + '</span>';
+  b.dataset.nome = c ? 'Conta e nuvem' : 'Entrar na conta';
   b.title = c ? 'Conta: ' + c.email + (estado === 'indo' ? ' · guardando…' : estado === 'erro' ? ' · não deu para guardar, tenta de novo sozinho' : '') : 'Entrar para guardar suas cifras na nuvem';
   $('contaFora').hidden = !!c; $('contaDentro').hidden = !c;
   if (c) {

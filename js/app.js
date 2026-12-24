@@ -17,7 +17,7 @@ import { readRows, findStaves, orderText } from './partitura.js';
 import { gTok, gExp, gFolder, setGFolder, driveSrc, driveOpen, driveStart, iniciarDrive } from './drive.js';
 import { abrirTab, fecharTab, iniciarTab, T, tabTocando, tabPlayPause, tabZoom } from './tab.js';
 import { iniciarAfinador } from './afinador.js';
-import { iniciarCifraTexto, fecharTexto, textoAberto, seguirTexto, pararTexto } from './cifra-texto.js';
+import { iniciarCifraTexto, fecharTexto, textoAberto, seguirTexto, pararTexto, letraPct, mudarLetra, imprimirTexto, baixarTexto, avisoTom } from './cifra-texto.js';
 import { iniciarDicionario, fecharPop } from './dicionario.js';
 import { iniciarCampo } from './campo-harmonico.js';
 import { iniciarAnotacoes, desenharAnotacoes, pararAnotar, anotando } from './anotacoes.js';
@@ -525,7 +525,7 @@ function soltarPdf() {
   S = null; docP = null; cifraArq = null; musKey = '';
   if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
   $('pdfbar').hidden = $('toggles').hidden = $('status').hidden = $('helpBtn').hidden = true;
-  $('thumbs').hidden = true; $('thumbs').dataset.tok = '';
+  $('thumbs').hidden = true; $('thumbs').dataset.tok = ''; avisoTom();
 }
 /* abre uma tab (js/tab.js) no lugar do PDF. A música da coluna fica como está: nesta primeira etapa a tab
    toca com o som do próprio arquivo, e a rolagem, as marcas e o Roteiro do PDF não valem para ela. */
@@ -1061,7 +1061,7 @@ async function showDoc(doc, name, tok) {
     box.insertBefore(pe, cursor);
     S.pages.push({ page, el: pe, w: vp.width, h: vp.height, staves: null });
   }
-  $('pdfbar').hidden = false; $('toggles').hidden = false; $('status').hidden = false;
+  $('pdfbar').hidden = false; $('toggles').hidden = false; $('status').hidden = false; avisoTom();
   $('pgN').textContent = S.pages.length;
   $('pgIn').value = 1;
   el.scrollTop = 0; infoMsgUntil = 0; follow = 0; lastPos = 0;
@@ -1086,6 +1086,14 @@ function scaleNow() {
   if (zoomMode === 'page') return Math.min(fitW, (S.el.clientHeight - 24) / mh);
   return zoomMode / 100 * PT;
 }
+/* com a cifra em texto por cima, o − e o + são da letra dela: o PDF está escondido e mudar o zoom dele não faria nada */
+export function zoomUi() {
+  const t = textoAberto();
+  if (document.activeElement !== $('zoomPct')) $('zoomPct').value = (t ? letraPct() : pctNow()) + '%';
+  $('zoomPct').setAttribute('aria-label', t ? 'Tamanho da letra' : 'Zoom');
+  for (const [id, n] of [['zoomIn', t ? 'Aumentar a letra' : 'Aumentar zoom'], ['zoomOut', t ? 'Diminuir a letra' : 'Diminuir zoom'], ['zIn', t ? 'Aumentar a letra' : 'Aumentar zoom'], ['zOut', t ? 'Diminuir a letra' : 'Diminuir zoom'],
+    ['printBtn', t ? 'Imprimir a cifra em texto' : 'Imprimir']]) { $(id).setAttribute('aria-label', n); $(id).title = n; }
+}
 function sizePages() {
   const s = scaleNow();
   for (const p of S.pages) {
@@ -1093,7 +1101,7 @@ function sizePages() {
     p.el.style.width = Math.round(w * s) + 'px';
     p.el.style.aspectRatio = w + ' / ' + h;
   }
-  if (document.activeElement !== $('zoomPct')) $('zoomPct').value = Math.round(s / PT * 100) + '%';
+  zoomUi();
   $('fitBtn').setAttribute('aria-label', zoomMode === 'page' ? 'Ajustar à largura' : 'Ajustar à página');
   $('fitBtn').title = $('fitBtn').getAttribute('aria-label');
   return s;
@@ -1151,15 +1159,16 @@ function setZoom(z) {
   keepPlace(() => { zoomMode = z === 'width' || z === 'page' ? z : Math.max(25, Math.min(400, Math.round(z))); store.set('ce_zoom2', String(zoomMode)); if (S) guardar(S.name, { zoom: zoomMode }); });
 }
 const pctNow = () => !S ? 100 : Math.round(scaleNow() / PT * 100);
-$('zoomIn').onclick = () => { const c = pctNow(); setZoom(STEPS.find(x => x > c) ?? 400); };
-$('zoomOut').onclick = () => { const c = pctNow(); setZoom([...STEPS].reverse().find(x => x < c) ?? 25); };
-$('zoomPct').onchange = () => { const v = parseFloat($('zoomPct').value); $('zoomPct').blur(); if (v > 0) setZoom(v); else sizePages(); };
+$('zoomIn').onclick = () => { if (textoAberto()) { mudarLetra(1); return; } const c = pctNow(); setZoom(STEPS.find(x => x > c) ?? 400); };
+$('zoomOut').onclick = () => { if (textoAberto()) { mudarLetra(-1); return; } const c = pctNow(); setZoom([...STEPS].reverse().find(x => x < c) ?? 25); };
+$('zoomPct').onchange = () => { const v = parseFloat($('zoomPct').value); $('zoomPct').blur(); if (textoAberto()) mudarLetra(0, v); else if (v > 0) setZoom(v); else sizePages(); };
 $('zoomPct').onfocus = () => $('zoomPct').select();
 $('fitBtn').onclick = () => setZoom(zoomMode === 'page' ? 'width' : 'page');
 $('rotBtn').onclick = () => keepPlace(() => { rot = (rot + 270) % 360; guardar(S.name, { rot: rot || null }); });
 $('dlBtn').onclick = () => { if (!pdfUrl || !S) return; const a = document.createElement('a'); a.href = pdfUrl; a.download = S.name; document.body.append(a); a.click(); a.remove(); };
+$('txtBaixar').onclick = baixarTexto;
 $('printBtn').onclick = () => {
-  if (!pdfUrl) return;
+  if (!pdfUrl || imprimirTexto()) return;
   const f = document.createElement('iframe');
   f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
   f.src = pdfUrl;
@@ -1506,6 +1515,8 @@ function zSet(on, byUser) {
   if (on) { /* celular deitado: aberto, o menu cobriria metade da cifra */ zMin(matchMedia('(max-width:820px),(max-height:500px)').matches); zSize(); zWake(); if (matchMedia('(max-width:820px)').matches) document.querySelector('.score').scrollIntoView({ block: 'start' }); }
 }
 function zMin(v) { $('zbar').classList.toggle('min', v); $('zMore').setAttribute('aria-expanded', !v); zSize(); }
+/* as anotações (anotacoes.js) chamam ao começar: aberto, o menu cobre a parte de baixo da cifra em que se desenha */
+export const recolherMenu = () => { if (zOn && matchMedia('(max-width:820px),(max-height:500px)').matches) zMin(true); };
 $('zMore').onclick = () => zMin(!$('zbar').classList.contains('min'));
 function zSize() { if (zOn) document.documentElement.style.setProperty('--zh', $('zbar').offsetHeight + 20 + 'px'); }
 function zWake() { $('zbar').classList.remove('idle'); clearTimeout(zIdle); zIdle = setTimeout(() => $('zbar').classList.add('idle'), 3000); }
@@ -1679,11 +1690,15 @@ const maisOpen = v => { $('maisPop').hidden = !v; $('maisBtn').setAttribute('ari
 $('maisBtn').onclick = () => maisOpen($('maisPop').hidden);
 document.addEventListener('click', e => { if (!$('maisPop').hidden && !e.target.closest('#maisBtn,#rotBtn,.memWrap')) maisOpen(false); });
 document.addEventListener('click', () => { if (!$('memPop').hidden) memOpen(false); });
+/* celular: as ferramentas do cabeçalho (afinador, acordes, campo, conta) ficam atrás de um botão, com o nome inteiro */
+const ferOpen = v => { $('ferPop').hidden = !v; $('ferBtn').setAttribute('aria-expanded', v); };
+$('ferBtn').onclick = () => ferOpen($('ferPop').hidden);
+document.addEventListener('click', e => { if (!$('ferPop').hidden && !e.target.closest('#ferBtn')) ferOpen(false); });
 /* Esc fecha primeiro o menu aberto, e só na vez seguinte sai do que está por baixo (Marcar, anotações, modo estudo).
    No modo estudo o #ritmoPop fica sempre à vista, dentro do menu flutuante: ali não há o que fechar */
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
-  const m = [['memPop', memOpen, 'memBtn'], ['maisPop', maisOpen, 'maisBtn'], ['ritmoPop', ritmoOpen, 'ritmoBtn'], ['pickMenu', menuOpen, 'pickBtn'], ['tabMixPop', () => $('tabMix').click(), 'tabMix']].find(([p]) => !$(p).hidden && !(p === 'ritmoPop' && zOn));
+  const m = [['memPop', memOpen, 'memBtn'], ['maisPop', maisOpen, 'maisBtn'], ['ritmoPop', ritmoOpen, 'ritmoBtn'], ['ferPop', ferOpen, 'ferBtn'], ['pickMenu', menuOpen, 'pickBtn'], ['tabMixPop', () => $('tabMix').click(), 'tabMix']].find(([p]) => !$(p).hidden && !(p === 'ritmoPop' && zOn));
   if (!m) return;
   e.stopPropagation(); m[1](false); $(m[2]).focus();
 }, true);

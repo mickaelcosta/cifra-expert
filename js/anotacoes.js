@@ -2,7 +2,7 @@
 // <svg class="anots"> nas medidas do PDF, então as anotações acompanham o zoom e o giro. As contas estão em js/tracos.js.
 // Ficam em ce_anot:<nome> (por cifra, e na conta pela nuvem) e nunca mudam o arquivo PDF.
 import { $, store, observarStore } from './util.js';
-import { S, flash, memUi, setMarking, setEditing } from './app.js';
+import { S, flash, memUi, setMarking, setEditing, recolherMenu } from './app.js';
 import { fecharTexto } from './cifra-texto.js';
 import { fecharPop } from './dicionario.js';
 import { LARGURA, novoId, lerAnotacoes, escreverAnotacoes, trocar, simplificar, codificar, decodificar, caminho, toca, daTela, paraTela, matriz, quebrar } from './tracos.js';
@@ -222,7 +222,7 @@ function comecar() {
   if (!S?.anot || on) return;
   fecharTexto(); setMarking(false); setEditing(false); fecharPop();
   on = true; S.el.classList.add('anotando'); S.el.dataset.anot = modo;
-  barra();
+  barra(); recolherMenu();
   if (!avisou && navigator.maxTouchPoints) { avisou = true; flash('Um dedo desenha e dois dedos rolam a cifra. Com caneta, o dedo só rola.'); }
 }
 export function pararAnotar() {
