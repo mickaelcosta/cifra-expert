@@ -4,6 +4,7 @@ import { $, store, esc } from './util.js';
 import { ehAcorde, arrumarAcorde, lerAcorde } from './acordes.js';
 import { INSTRUMENTOS, notasDoAcorde, posicoes } from './diagramas.js';
 import { S, marking, editing } from './app.js';
+import { anotando } from './anotacoes.js';
 import { acordesDaPagina } from './acordes-na-pagina.js';
 import { textoAberto } from './cifra-texto.js';
 import { lerChordPro, acordesDoModelo } from './chordpro.js';
@@ -116,7 +117,9 @@ export function abrirDicionario(nome = '') {
 let alvo = null, presa = false, tAbre = 0, tFecha = 0, dedo = false;
 const ESPERA = 180, FOLGA = 260;
 const pop = () => $('acPop');
-const podeAbrir = () => !(marking || editing); /* em Marcar e no Roteiro o clique na cifra é deles */
+/* em Marcar, no Roteiro e nas anotações o toque na cifra é deles. Nas anotações o css já tira o toque dos acordes, mas o
+   pertoDoDedo procura o acorde pela distância e abria o diagrama por cima do que se desenhava */
+const podeAbrir = () => !(marking || editing || anotando());
 
 function abrirPop(el, fixa) {
   clearTimeout(tAbre); clearTimeout(tFecha);

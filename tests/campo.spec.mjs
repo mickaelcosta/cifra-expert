@@ -108,6 +108,7 @@ test.describe('celular', () => {
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true });
   test('o campo e a cifra em graus cabem na largura da tela', async ({ page }) => {
     await abrirLetra(page);
+    await page.locator('#ferBtn').tap();
     await page.locator('#chBtn').tap();
     /* a letra do aparelho pode ser mais larga que a daqui: no GitHub é, e o cartão estourava */
     for (const [t, letra] of [['F#', ''], ['G#m', ''], ['F#', 'Verdana, DejaVu Sans'], ['G#m', 'Verdana, DejaVu Sans']]) {

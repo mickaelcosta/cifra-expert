@@ -264,7 +264,26 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .ritmo{position:relative}
 .ritmo[hidden],.rpop[hidden]{display:none}
 .rpop{position:absolute;left:0;top:calc(100% + 6px);z-index:8;display:flex;flex-wrap:wrap;gap:8px;width:max-content;max-width:min(420px,calc(100vw - 24px));background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 8px 24px #0003}
-.rpop .tempo{flex-wrap:wrap}
+/* cada função em uma linha: o nome e uma frase à esquerda, o controle à direita, sempre no mesmo lugar */
+.bar .rpop{display:block;width:min(370px,calc(100vw - 24px));max-width:none;padding:4px 14px}
+.bar .rpop .tempo,.bar .rpop .metro{display:block}
+.bar .rpop[hidden],.bar .rpop [hidden]{display:none}
+.bar .rl{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:54px;padding:6px 0;border-bottom:1px solid var(--line)}
+.bar .rl:has(#markBtn),.bar .rpop:has(#markBtn[hidden]) .metro .rl:last-child{border-bottom:0}
+.rl:has(#markBtn[hidden]){display:none}
+.rt b{display:block;font-size:15px;line-height:1.3}
+.rt small{display:block;color:var(--mute);font-size:12.5px;line-height:1.25}
+.rt:has(+.rv button[aria-pressed]){cursor:pointer;flex:1}
+.bar .rv{display:flex;align-items:center;gap:6px;flex:none}
+.bar .rv #tapBtn,.bar .rv #metroVel{order:-1}
+/* a linha já diz o nome: do botão fica só a chave (o texto continua valendo no modo estudo e para o leitor de tela) */
+.bar .rv button[aria-pressed]{border-color:transparent;padding:0 4px;gap:0}
+.bar .rv button[aria-pressed] span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.bar .rv #bpmUnit{display:none}
+/* no modo estudo as peças ficam soltas no menu, sem as linhas */
+.zbar .rl:not(:has(#markBtn[hidden])),.zbar .rv{display:contents}
+.zbar .rt{display:none}
+.zbar #scrollOn{order:-2}.zbar #markBtn{order:-1}.zbar .tempo #tapBtn{order:1}
 .tg #ritmoBtn::before{content:none}
 .tg #ritmoBtn::after{content:"";border:4px solid transparent;border-top-color:currentColor;border-bottom:0;opacity:.6}
 .tg #ritmoBtn.marca{background:var(--acc);border-color:var(--acc);color:#000}
@@ -498,7 +517,7 @@ body.dragging iframe{pointer-events:none}
   /* a janelinha do andamento usa a largura da tela, e não a posição do botão: senão saía pela direita */
   .study #lpAj b{display:none}
   .bar .ritmo{position:static}
-  .bar .rpop{left:12px;right:12px;width:auto;max-width:none;top:calc(100% - 4px)}
+  .bar .rpop{left:12px;right:12px;width:auto;top:calc(100% - 4px)}
   .bar:has(.name:not(.nada)) h1{display:none}
   .bar .name{border:0;padding:0}
   .bar .name.nada{flex-basis:0}
@@ -541,7 +560,7 @@ body.dragging iframe{pointer-events:none}
 @media(min-height:501px){.pop .acts button:last-child:nth-child(odd){grid-column:1/-1}}
 @media(max-height:500px){.pop,.pop .acts{grid-template-columns:repeat(4,1fr)}}
 /* celular estreito (360 px): as quatro peças da linha de botões ainda cabem */
-@media(max-width:380px){.zbar .metro button{font-size:13px}.bar .tg{gap:5px}.bar>.tg>button,.bar #ritmoBtn{padding:0 7px;font-size:13px;gap:5px}}
+@media(max-width:380px){.zbar #bpmUnit{display:none}.zbar .metro button{font-size:13px}.bar .tg{gap:5px}.bar>.tg>button,.bar #ritmoBtn{padding:0 7px;font-size:13px;gap:5px}}
 /* celular deitado: as barras tomam quase toda a altura, então a coluna da cifra rola inteira e a ajuda aberta rola em vez de crescer */
 @media(max-height:500px){
   html:not(.estudo) .score{overflow-y:auto}
@@ -583,23 +602,24 @@ body.dragging iframe{pointer-events:none}
 /* largura fixa: o + não foge do dedo enquanto o nome do tom muda */
 .cxTom [data-a=original]{min-width:116px;padding:0 8px}
 .cxTom [data-a=original]:disabled{opacity:1}
-/* o botão da barra do PDF, logo acima, já faz isto; o do painel é para quando ele está no menu ⋮ ou escondido (modo estudo) */
-@media(min-width:521px) and (min-height:501px){html:not(.estudo) .cxBar [data-a=fechar]{display:none}}
+/* fora do modo estudo, quem volta ao PDF é a barra do PDF (#txtBtn; no celular, #vPdf) */
+html:not(.estudo) .cxBar [data-a=fechar]{display:none}
 .cxTom i{font-style:normal;color:var(--acl)}
 .cxBar small{color:var(--mute);font-size:13px;margin-left:4px}
 .cxAv{margin:0;padding:6px 12px;font-size:13px;line-height:1.35;background:color-mix(in srgb,var(--warn) 18%,var(--paper));border-bottom:1px solid var(--line)}
 .cxCorpo{flex:1;min-height:0;display:flex}
 .cxLado{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;border-right:1px solid var(--line)}
 .cxLado[hidden]{display:none}
-.cxLado textarea{flex:1;min-height:0;width:100%;resize:none;border:0;border-radius:0;padding:14px;background:var(--bg);color:var(--ink);font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;tab-size:4}
+.cxLado textarea{flex:1;min-height:0;width:100%;resize:none;border:0;border-radius:0;padding:14px;background:var(--bg);color:var(--ink);font:calc(14px*var(--lt,1))/1.5 ui-monospace,Menlo,Consolas,monospace;tab-size:4}
 .cxLado textarea:focus-visible{outline:2px solid var(--acl);outline-offset:-2px}
 .cxLado small{padding:6px 12px;color:var(--mute);font-size:12px;line-height:1.5;border-top:1px solid var(--line)}
 .cxLado code{font-size:12px;color:var(--ink);background:none;padding:0;white-space:nowrap}
-.cxFolha{flex:1 1 0;min-width:0;overflow:auto;padding:18px 22px 90px;font-size:17px;line-height:1.3;outline-offset:-2px;overscroll-behavior:contain;container:folha/inline-size}
+.cxFolha{flex:1 1 0;min-width:0;overflow:auto;padding:18px 22px 90px;font-size:calc(17px*var(--lt,1));line-height:1.3;outline-offset:-2px;overscroll-behavior:contain;container:folha/inline-size}
 .cxEsp{color:var(--mute);text-align:center;margin:40px 12px}
-.cxFolha h2{font-size:24px;line-height:1.2;margin:0 0 2px}
-.cxFolha h3{font-size:14px;margin:18px 0 6px;color:var(--mute)}
-.cxSub,.cxInf{margin:0 0 4px;color:var(--mute);font-size:14px}
+/* daqui para baixo os tamanhos são em em, para crescerem com a letra escolhida (--lt, js/cifra-texto.js) */
+.cxFolha h2{font-size:1.41em;line-height:1.2;margin:0 0 2px}
+.cxFolha h3{font-size:.825em;margin:18px 0 6px;color:var(--mute)}
+.cxSub,.cxInf{margin:0 0 4px;color:var(--mute);font-size:.825em}
 .cxInf{margin-bottom:14px}
 .cxInf b{color:var(--ink)}
 .cxVz{height:16px}
@@ -610,22 +630,22 @@ body.dragging iframe{pointer-events:none}
 .cxS b,.cxS i{display:block;font-style:normal;min-height:1.25em}
 .cxS b{color:var(--acl);font-weight:700;padding-right:.3em}
 .cxSo .cxS b,.cxSo .cxS i{display:inline}
-.cxTab{margin:8px 0;overflow-x:auto;font:13px/1.35 ui-monospace,Menlo,Consolas,monospace}
+.cxTab{margin:8px 0;overflow-x:auto;font:.765em/1.35 ui-monospace,Menlo,Consolas,monospace}
 /* grade de compassos: colunas iguais, que quebram em 4 ou 2 por linha quando a tela aperta */
 .cxGL{margin:0 0 10px}
-.cxGL small{display:block;font-size:13px;font-weight:700;color:var(--mute);margin:8px 0 3px}
+.cxGL small{display:block;font-size:.765em;font-weight:700;color:var(--mute);margin:8px 0 3px}
 .cxGL .cxDp{text-align:right;margin:3px 0 8px}
 .cxCs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
-.cxC{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-evenly;gap:0 10px;min-height:44px;padding:6px 10px;margin-left:-1px;border:solid var(--mute);border-width:0 1px;color:var(--acl);font-size:16px}
+.cxC{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-evenly;gap:0 10px;min-height:2.75em;padding:6px 10px;margin-left:-1px;border:solid var(--mute);border-width:0 1px;color:var(--acl);font-size:.941em}
 .cxC b{white-space:nowrap}
-.cxC em{position:absolute;top:-1px;left:-1px;right:30%;border-top:1px solid var(--ink);padding-left:4px;font:italic 11px/1.2 inherit;font-size:11px;color:var(--ink)}
+.cxC em{position:absolute;top:-1px;left:-1px;right:30%;border-top:1px solid var(--ink);padding-left:4px;font-style:italic;line-height:1.2;font-size:.69em;color:var(--ink)}
 .cxIg{color:var(--mute)}
 /* o que está tocando: no compasso, uma barrinha (--p) mostra quanto dele já passou */
 .cxL.cxOn,.cxTab.cxOn{--luz:color-mix(in srgb,var(--acl) 16%,var(--paper));background:var(--luz);border-radius:4px;box-shadow:-8px 0 0 var(--luz),-11px 0 0 var(--acl)}
 .cxC.cxOn{background:linear-gradient(var(--acl),var(--acl)) var(--p,0) 0/3px 100% no-repeat,color-mix(in srgb,var(--acl) 20%,transparent);box-shadow:inset 0 0 0 2px var(--acl)}
 .cxDu{border-left:3px double var(--ink)}.cxDf{border-right:3px double var(--ink)}
 .cxAb{border-left:4px solid var(--ink)}.cxFe,.cxFim{border-right:4px solid var(--ink)}
-.cxAb::before,.cxFe::after{content:':';position:absolute;top:50%;transform:translateY(-54%);color:var(--ink);font-weight:800;font-size:20px;line-height:1}
+.cxAb::before,.cxFe::after{content:':';position:absolute;top:50%;transform:translateY(-54%);color:var(--ink);font-weight:800;font-size:1.25em;line-height:1}
 .cxAb::before{left:3px}.cxFe::after{right:3px}
 @container painel (max-width:760px){.cxCorpo{flex-direction:column}.cxLado{border-right:0;border-bottom:1px solid var(--line)}}
 /* no celular o editor ocupa tudo; "Pronto" mostra o resultado */
@@ -633,8 +653,41 @@ body.dragging iframe{pointer-events:none}
 /* celular: os botões cabem em uma linha, para sobrar altura para a cifra */
 @container painel (max-width:520px){.cxBar{gap:6px 4px;padding:6px}.cxBar small{flex:1 1 0;min-width:120px;font-size:12px;line-height:1.25}.cxBar button{padding:0 9px;font-size:13px}.cxTom button{min-width:34px;padding:0}.cxTom [data-a=original]{min-width:82px;padding:0 4px}}
 @container painel (max-width:380px){.cxTom [data-a=original]{min-width:58px}.cxTom [data-a=original] span{display:none}}
-@container folha (max-width:700px){.cxCs{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@container folha (max-width:430px){.cxL{font-size:16px}.cxC{padding:6px;gap:0 6px;font-size:14px}}
+/* celular em pé ou deitado: uma linha só. Baixar vai para o menu ⋮, o recado (small) aparece por alguns segundos por cima da
+   cifra, e no editor saem o tom e os graus, que não valem ali. Na barra do PDF ficam só os botões que servem ao texto */
+#vPdf,.mpop #txtBaixar{display:none}
+@media(max-width:520px),(max-height:500px){
+  .cxBar{position:relative;z-index:1;flex-wrap:nowrap}
+  .cxBar [data-a=fechar]{order:-2}.cxBar .cxTom{order:-1}
+  .cxBar [data-a=editar]{margin-left:auto}
+  .cxBar [data-a=baixar],.cxPainel:not(.edit) [data-a=volta],.cxPainel.edit .cxTom,.cxPainel.edit [data-a=graus]{display:none}
+  .cxPainel.edit [data-a=editar]{margin:0}
+  .cxPainel:not(.edit) .cxBar small{display:none}
+  .cxPainel:not(.edit) .cxBar small.on:not(:empty){display:block;position:absolute;top:calc(100% + 6px);left:12px;margin:0;padding:6px 12px;border-radius:10px;background:var(--ink);color:var(--bg);pointer-events:none}
+  .score:has(.cxPainel) #pdfbar :is(#thumbBtn,#pgIn,.of,#txtBtn,#fitBtn,#rotBtn){display:none}
+  .score:has(.cxPainel) #pdfbar #vPdf{display:block;min-height:36px;height:36px;padding:0 16px;flex:none}
+  .score:has(.cxPainel) #pdfbar #txtBaixar{display:flex}
+}
+/* PDF aberto com o tom mudado no texto (avisoTom, js/cifra-texto.js) */
+.avTom{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;padding:5px 10px 5px 14px;background:color-mix(in srgb,var(--acl) 14%,var(--paper));border-bottom:1px solid var(--line);font-size:14px;line-height:1.25}
+.avTom[hidden]{display:none}
+.avTom button{flex:none;min-height:36px;padding:0 14px;font-size:14px;background:var(--ink);color:var(--bg)}
+/* em em (17px na letra normal): com a letra maior, a folha "encolhe" e as colunas diminuem antes de os acordes se tocarem */
+@container folha (max-width:41.2em){.cxCs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* este é em px de propósito: em em, um toque no + faria a letra encolher ao passar do limite */
+@container folha (max-width:430px){.cxL{font-size:.941em}.cxC{padding:6px;gap:0 6px;font-size:.825em;min-height:3.14em}}
+@container folha (max-width:14.5em){.cxCs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* impressão da cifra em texto: a cópia .cxPapel é a única coisa da página que vai para o papel */
+.cxPapel{display:none}
+@media print{
+  html.imprimindo,html.imprimindo body{height:auto;overflow:visible;background:#fff}
+  html.imprimindo body>:not(.cxPapel){display:none!important}
+  html.imprimindo .cxPapel{--ink:#111;--mute:#555;--acl:#111;--paper:#fff;color-scheme:light;display:block;overflow:visible;padding:0 2px;color:#111}
+  html.imprimindo .cxPapel .cxCs{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cxPapel .cxL,.cxPapel .cxC,.cxPapel .cxTab{break-inside:avoid}
+  .cxPapel h3,.cxPapel .cxGL small{break-after:avoid}
+  .cxPapel .cxTab{white-space:pre-wrap}
+}
 /* modo estudo: a cifra ocupa toda a coluna, com um menu flutuante */
 .tg #zHead{margin-left:auto;border-color:var(--acl);color:var(--ink)}
 .tg #zHead::before{content:none}
@@ -858,6 +911,23 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 /* com o botão Campo: o "Abrir arquivo ou pasta" vira o + (como no celular), e o nome da cifra não some com a lista aberta */
 @media(max-width:1290px){.pick{width:44px;padding:0;display:grid;place-content:center}.pick span{display:none}.pick svg{display:block}}
 @media(max-width:1440px){.bar:has(.name:not(.nada)) h1{display:none}.bar:has(.name:not(.nada)) .name{border:0;padding:0}}
+/* ferramentas: soltas no cabeçalho em tela larga; no celular, uma lista com os nomes atrás de um botão */
+.ferr,.ferPop{display:contents}
+.ferBtn{display:none}
+@media(max-width:520px),(max-height:500px){
+  .ferr{display:block;position:relative;flex:none;margin-left:auto}
+  .ferBtn{display:grid;place-content:center;position:relative;width:40px;height:40px;min-height:40px;padding:0;background:transparent;color:var(--ink)}
+  .ferBtn[aria-expanded=true]{background:var(--line)}
+  .ferBtn svg{width:21px;height:21px;fill:currentColor}
+  /* a conta com problema mostra o sinal também no botão fechado */
+  .ferr:has(.conta.erro) .ferBtn::after{content:"";position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:#c0392b}
+  .ferPop{position:absolute;right:0;top:calc(100% + 6px);z-index:9;display:grid;width:min(270px,86vw);padding:6px;background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px #0003}
+  .ferPop[hidden]{display:none}
+  .bar .ferPop .afBtn{display:flex;width:100%;height:48px;min-height:48px;padding:0 12px;border-radius:8px;justify-content:flex-start;gap:14px;font-size:16px}
+  .bar .ferPop .afBtn[hidden]{display:none}
+  .bar .ferPop .afBtn::after{content:attr(data-nome)}
+  .bar .ferPop .conta{order:1}
+}
 /* ---------- Campo harmônico (js/campo-harmonico.js): usa a caixa do dicionário (.acor) ---------- */
 .chTopo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
 .chTom{display:flex;align-items:center;gap:8px;font-weight:700}
@@ -926,3 +996,5 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 @media(max-width:520px),(max-height:500px){.anotbar{gap:4px 6px;padding:4px 6px}}
 /* celular deitado: uma linha só, que rola para o lado, porque duas tomariam um quarto da tela. Desfazer e Pronto ficam à vista */
 @media(max-height:500px){.anotbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.anotbar .anG{flex:none}.anotbar .anFim{position:sticky;right:0;background:var(--paper);box-shadow:-8px 0 8px var(--paper)}}
+/* "Entrar com o Spotify" não fica colado no campo do Client ID */
+#appLogin{margin-bottom:14px}

@@ -195,6 +195,20 @@ test.describe('com a nuvem', () => {
     await expect.poll(() => sb.dados.get('ce_bpm:X.pdf')?.valor).toBe('70');
   });
 
+  test('correção da cifra em texto feita em outro aparelho aparece com o painel aberto, e o que se escreve depois não a apaga', async ({ browser }) => {
+    const sb = supabaseFalso(), a = await outroAparelho(browser, sb);
+    await a.goto('/'); await enviar(a, 'X.pdf');
+    await a.locator('#txtBtn').click();
+    await expect(a.locator('.cxPainel [data-a=editar]')).toBeEnabled({ timeout: 30_000 });
+    await expect.poll(() => a.evaluate(() => localStorage.getItem('ce_nuvem_fila'))).toBeNull();
+    sb.dados.set('ce_texto:X.pdf', { valor: '{title: Do tablet}\n[Am]oi', atualizado: new Date(sb.relogio += 60000).toISOString() });
+    await a.evaluate(() => dispatchEvent(new Event('online')));
+    await expect(a.locator('.cxFolha h2')).toHaveText('Do tablet');
+    await a.locator('.cxPainel [data-a=editar]').click();
+    await expect(a.getByLabel('Texto da cifra')).toHaveValue('{title: Do tablet}\n[Am]oi');
+    await a.context().close();
+  });
+
   test('sessão recusada pelo Supabase: sai da conta e avisa, sem apagar nada', async ({ browser }) => {
     const sb = supabaseFalso();
     const b = await outroAparelho(browser, sb, { ce_conta: JSON.stringify({ a: 'velho', r: 'R0', x: 0, email: USER.email, id: USER.id }), 'ce_bpm:X.pdf': '70' });
@@ -202,6 +216,8 @@ test.describe('com a nuvem', () => {
     await b.goto('/');
     await expect(b.locator('#contaBtn')).toHaveText('Entrar');
     await expect(b.locator('#aviso')).toContainText('Sua sessão na nuvem terminou');
+    /* sair não é um erro: o botão não pode ficar com a borda vermelha de "não deu para guardar" */
+    await expect(b.locator('#contaBtn')).not.toHaveClass(/erro/);
     expect(await b.evaluate(() => localStorage.getItem('ce_bpm:X.pdf'))).toBe('70');
     await b.context().close();
   });

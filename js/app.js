@@ -17,7 +17,7 @@ import { readRows, findStaves, orderText } from './partitura.js';
 import { gTok, gExp, gFolder, setGFolder, driveSrc, driveOpen, driveStart, iniciarDrive } from './drive.js';
 import { abrirTab, fecharTab, iniciarTab, T, tabTocando, tabPlayPause, tabZoom } from './tab.js';
 import { iniciarAfinador } from './afinador.js';
-import { iniciarCifraTexto, fecharTexto, textoAberto, seguirTexto, pararTexto } from './cifra-texto.js';
+import { iniciarCifraTexto, fecharTexto, textoAberto, seguirTexto, pararTexto, letraPct, mudarLetra, imprimirTexto, baixarTexto, avisoTom } from './cifra-texto.js';
 import { iniciarDicionario, fecharPop } from './dicionario.js';
 import { iniciarCampo } from './campo-harmonico.js';
 import { iniciarAnotacoes, desenharAnotacoes, pararAnotar, anotando } from './anotacoes.js';
@@ -84,11 +84,13 @@ export async function openPdf(file) {
   try { doc = await docP; } catch (err) {
     avisarErro('abrir-pdf', err);
     /* solta a cifra anterior: sem isso as barras dela ficavam na tela e a música desta era guardada nela */
-    if (tok === openTok) { soltarPdf(); $('view').innerHTML = '<div class="drop"><b>Não deu para abrir o PDF</b><span>' + esc(err.message || err) + '</span></div>'; }
+    if (tok === openTok) { soltarPdf(); $('view').innerHTML = '<div class="drop"><b>Não deu para abrir o PDF</b><span>' + esc(ERRO_PDF[err.name] || err.message || err) + '</span></div>'; }
     return;
   }
   if (tok === openTok) showDoc(doc, file.name, tok);
 }
+/* os motivos mais comuns, que o pdf.js diz em inglês */
+const ERRO_PDF = { InvalidPDFException: 'O arquivo está estragado ou não é um PDF.', PasswordException: 'O PDF tem senha. Salve uma cópia sem senha e abra de novo.' };
 export const isAudio = f => /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav|ogg|oga|flac|opus)$/i.test(f.name);
 let audioByName = new Map();
 /* ---------- Memória por cifra (js/memoria.js) ---------- */
@@ -151,7 +153,8 @@ async function avulso(f) {
   openPdf(f);
   if (!await guardarNaArvore(f)) flash('Não deu para guardar a cifra no navegador; ela some da lista ao recarregar a página.');
 }
-$('pdfInput').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f && isCifra(f)) avulso(f); };
+const NAO_ABRE = 'O app não abre esse tipo de arquivo. Use PDF, Guitar Pro ou MusicXML.';
+$('pdfInput').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (isCifra(f)) avulso(f); else flash(NAO_ABRE); };
 $('dirInput').onchange = e => { const l = [...e.target.files].map(f => ({ path: f.webkitRelativePath || f.name, file: f })); e.target.value = ''; abrirPasta(l); };
 
 /* barra lateral. No celular ela cobre a cifra (css: .side em telas pequenas), então fecha sozinha ao abrir uma cifra */
@@ -235,7 +238,8 @@ async function abrirPasta(lista) {
   /* os áudios vão à parte: são grandes, e a falta de espaço para eles não pode impedir de guardar as cifras */
   const comAudio = !audios.length || await gravar(audios);
   arquivosMudaram(mudou.map(i => i.path));
-  flash((pasta ? 'Pasta “' + pasta + '” guardada' : 'Cifras guardadas') + (logado() ? ' aqui e indo para a sua conta.' : ' neste navegador.') + (comAudio ? '' : ' Os áudios dela não couberam.'));
+  const varias = new Set(cifras.map(i => i.path.split('/')[0])).size > 1; /* soltas juntas na tela */
+  flash((varias ? 'Pastas guardadas' : pasta ? 'Pasta “' + pasta + '” guardada' : 'Cifras guardadas') + (logado() ? ' aqui e indo para a sua conta.' : ' neste navegador.') + (comAudio ? '' : ' Os áudios dela não couberam.'));
 }
 /* tira cifras enviadas de vez: da lista, do navegador e da conta */
 async function apagarEnviadas(chaves) {
@@ -521,7 +525,7 @@ function soltarPdf() {
   S = null; docP = null; cifraArq = null; musKey = '';
   if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
   $('pdfbar').hidden = $('toggles').hidden = $('status').hidden = $('helpBtn').hidden = true;
-  $('thumbs').hidden = true; $('thumbs').dataset.tok = '';
+  $('thumbs').hidden = true; $('thumbs').dataset.tok = ''; avisoTom();
 }
 /* abre uma tab (js/tab.js) no lugar do PDF. A música da coluna fica como está: nesta primeira etapa a tab
    toca com o som do próprio arquivo, e a rolagem, as marcas e o Roteiro do PDF não valem para ela. */
@@ -614,15 +618,18 @@ document.addEventListener('dragover', e => { e.preventDefault(); $('drop')?.clas
 document.addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop')?.classList.remove('on'); });
 document.addEventListener('drop', async e => {
   e.preventDefault(); $('drop')?.classList.remove('on');
-  const entry = e.dataTransfer.items?.[0]?.webkitGetAsEntry?.();
-  if (entry?.isDirectory) { const out = []; await walk(entry, out); abrirPasta(out); }
-  else {
-    const fs = [...e.dataTransfer.files], [primeira, ...outras] = fs.filter(isCifra), som = fs.find(isAudio);
-    /* várias de uma vez: todas entram na lista e a primeira abre (por último, para ficar marcada na árvore) */
-    for (const f of outras) await guardarNaArvore(f);
-    if (primeira) avulso(primeira);
-    else if (som) loadAudio(som);
-  }
+  /* pastas e arquivos podem vir juntos. Tudo é lido antes do primeiro await: depois dele o navegador esvazia o dataTransfer.
+     Nos arquivos (files) as pastas também aparecem, como um arquivo com o nome delas: ficam de fora pelo índice */
+  const itens = [...e.dataTransfer.items || []].map(i => ({ pasta: i.webkitGetAsEntry?.(), f: i.getAsFile?.() }));
+  const pastas = itens.filter(i => i.pasta?.isDirectory).map(i => i.pasta);
+  const fs = pastas.length ? itens.filter(i => !i.pasta?.isDirectory && i.f).map(i => i.f) : [...e.dataTransfer.files];
+  const [primeira, ...outras] = fs.filter(isCifra), som = fs.find(isAudio);
+  if (pastas.length) { const out = []; for (const p of pastas) await walk(p, out); await abrirPasta(out); }
+  /* várias de uma vez: todas entram na lista e a primeira abre (por último, para ficar marcada na árvore) */
+  for (const f of outras) await guardarNaArvore(f);
+  if (primeira) avulso(primeira);
+  else if (som) loadAudio(som);
+  else if (fs.length && !pastas.length) flash(NAO_ABRE);
 });
 
 iniciarDrive();
@@ -1054,7 +1061,7 @@ async function showDoc(doc, name, tok) {
     box.insertBefore(pe, cursor);
     S.pages.push({ page, el: pe, w: vp.width, h: vp.height, staves: null });
   }
-  $('pdfbar').hidden = false; $('toggles').hidden = false; $('status').hidden = false;
+  $('pdfbar').hidden = false; $('toggles').hidden = false; $('status').hidden = false; avisoTom();
   $('pgN').textContent = S.pages.length;
   $('pgIn').value = 1;
   el.scrollTop = 0; infoMsgUntil = 0; follow = 0; lastPos = 0;
@@ -1079,6 +1086,14 @@ function scaleNow() {
   if (zoomMode === 'page') return Math.min(fitW, (S.el.clientHeight - 24) / mh);
   return zoomMode / 100 * PT;
 }
+/* com a cifra em texto por cima, o − e o + são da letra dela: o PDF está escondido e mudar o zoom dele não faria nada */
+export function zoomUi() {
+  const t = textoAberto();
+  if (document.activeElement !== $('zoomPct')) $('zoomPct').value = (t ? letraPct() : pctNow()) + '%';
+  $('zoomPct').setAttribute('aria-label', t ? 'Tamanho da letra' : 'Zoom');
+  for (const [id, n] of [['zoomIn', t ? 'Aumentar a letra' : 'Aumentar zoom'], ['zoomOut', t ? 'Diminuir a letra' : 'Diminuir zoom'], ['zIn', t ? 'Aumentar a letra' : 'Aumentar zoom'], ['zOut', t ? 'Diminuir a letra' : 'Diminuir zoom'],
+    ['printBtn', t ? 'Imprimir a cifra em texto' : 'Imprimir']]) { $(id).setAttribute('aria-label', n); $(id).title = n; }
+}
 function sizePages() {
   const s = scaleNow();
   for (const p of S.pages) {
@@ -1086,7 +1101,7 @@ function sizePages() {
     p.el.style.width = Math.round(w * s) + 'px';
     p.el.style.aspectRatio = w + ' / ' + h;
   }
-  if (document.activeElement !== $('zoomPct')) $('zoomPct').value = Math.round(s / PT * 100) + '%';
+  zoomUi();
   $('fitBtn').setAttribute('aria-label', zoomMode === 'page' ? 'Ajustar à largura' : 'Ajustar à página');
   $('fitBtn').title = $('fitBtn').getAttribute('aria-label');
   return s;
@@ -1144,15 +1159,16 @@ function setZoom(z) {
   keepPlace(() => { zoomMode = z === 'width' || z === 'page' ? z : Math.max(25, Math.min(400, Math.round(z))); store.set('ce_zoom2', String(zoomMode)); if (S) guardar(S.name, { zoom: zoomMode }); });
 }
 const pctNow = () => !S ? 100 : Math.round(scaleNow() / PT * 100);
-$('zoomIn').onclick = () => { const c = pctNow(); setZoom(STEPS.find(x => x > c) ?? 400); };
-$('zoomOut').onclick = () => { const c = pctNow(); setZoom([...STEPS].reverse().find(x => x < c) ?? 25); };
-$('zoomPct').onchange = () => { const v = parseFloat($('zoomPct').value); $('zoomPct').blur(); if (v > 0) setZoom(v); else sizePages(); };
+$('zoomIn').onclick = () => { if (textoAberto()) { mudarLetra(1); return; } const c = pctNow(); setZoom(STEPS.find(x => x > c) ?? 400); };
+$('zoomOut').onclick = () => { if (textoAberto()) { mudarLetra(-1); return; } const c = pctNow(); setZoom([...STEPS].reverse().find(x => x < c) ?? 25); };
+$('zoomPct').onchange = () => { const v = parseFloat($('zoomPct').value); $('zoomPct').blur(); if (textoAberto()) mudarLetra(0, v); else if (v > 0) setZoom(v); else sizePages(); };
 $('zoomPct').onfocus = () => $('zoomPct').select();
 $('fitBtn').onclick = () => setZoom(zoomMode === 'page' ? 'width' : 'page');
 $('rotBtn').onclick = () => keepPlace(() => { rot = (rot + 270) % 360; guardar(S.name, { rot: rot || null }); });
 $('dlBtn').onclick = () => { if (!pdfUrl || !S) return; const a = document.createElement('a'); a.href = pdfUrl; a.download = S.name; document.body.append(a); a.click(); a.remove(); };
+$('txtBaixar').onclick = baixarTexto;
 $('printBtn').onclick = () => {
-  if (!pdfUrl) return;
+  if (!pdfUrl || imprimirTexto()) return;
   const f = document.createElement('iframe');
   f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
   f.src = pdfUrl;
@@ -1309,7 +1325,7 @@ export function drawMarks() {
 }
 export function setMarking(v) {
   /* a marca é feita no tempo da música, e com o metrônomo ela está parada */
-  if (v) { sairDoMetronomo(); pararAnotar(); }
+  if (v) { sairDoMetronomo(); pararAnotar(); fecharTexto(); }
   marking = v;
   /* na partitura, Marcar e Roteiro não ficam ligados juntos; na cifra com letra, Marcar é uma função do Roteiro */
   if (v && editing) { if (comLetra()) { cancelarRepeticao(); closePop(); } else setEditing(false); }
@@ -1324,7 +1340,7 @@ export let editing = false, popId = null;
 export const setPopId = v => { popId = v; };
 export function setEditing(v) {
   if (v && rot) { flash('Desgire a página para ver o roteiro.'); return; }
-  if (v) pararAnotar();
+  if (v) { pararAnotar(); fecharTexto(); }
   editing = v;
   S?.el.classList.toggle('roteirizando', v);
   if (v) fecharPop();
@@ -1499,6 +1515,8 @@ function zSet(on, byUser) {
   if (on) { /* celular deitado: aberto, o menu cobriria metade da cifra */ zMin(matchMedia('(max-width:820px),(max-height:500px)').matches); zSize(); zWake(); if (matchMedia('(max-width:820px)').matches) document.querySelector('.score').scrollIntoView({ block: 'start' }); }
 }
 function zMin(v) { $('zbar').classList.toggle('min', v); $('zMore').setAttribute('aria-expanded', !v); zSize(); }
+/* as anotações (anotacoes.js) chamam ao começar: aberto, o menu cobre a parte de baixo da cifra em que se desenha */
+export const recolherMenu = () => { if (zOn && matchMedia('(max-width:820px),(max-height:500px)').matches) zMin(true); };
 $('zMore').onclick = () => zMin(!$('zbar').classList.contains('min'));
 function zSize() { if (zOn) document.documentElement.style.setProperty('--zh', $('zbar').offsetHeight + 20 + 'px'); }
 function zWake() { $('zbar').classList.remove('idle'); clearTimeout(zIdle); zIdle = setTimeout(() => $('zbar').classList.add('idle'), 3000); }
@@ -1672,6 +1690,18 @@ const maisOpen = v => { $('maisPop').hidden = !v; $('maisBtn').setAttribute('ari
 $('maisBtn').onclick = () => maisOpen($('maisPop').hidden);
 document.addEventListener('click', e => { if (!$('maisPop').hidden && !e.target.closest('#maisBtn,#rotBtn,.memWrap')) maisOpen(false); });
 document.addEventListener('click', () => { if (!$('memPop').hidden) memOpen(false); });
+/* celular: as ferramentas do cabeçalho (afinador, acordes, campo, conta) ficam atrás de um botão, com o nome inteiro */
+const ferOpen = v => { $('ferPop').hidden = !v; $('ferBtn').setAttribute('aria-expanded', v); };
+$('ferBtn').onclick = () => ferOpen($('ferPop').hidden);
+document.addEventListener('click', e => { if (!$('ferPop').hidden && !e.target.closest('#ferBtn')) ferOpen(false); });
+/* Esc fecha primeiro o menu aberto, e só na vez seguinte sai do que está por baixo (Marcar, anotações, modo estudo).
+   No modo estudo o #ritmoPop fica sempre à vista, dentro do menu flutuante: ali não há o que fechar */
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+  const m = [['memPop', memOpen, 'memBtn'], ['maisPop', maisOpen, 'maisBtn'], ['ritmoPop', ritmoOpen, 'ritmoBtn'], ['ferPop', ferOpen, 'ferBtn'], ['pickMenu', menuOpen, 'pickBtn'], ['tabMixPop', () => $('tabMix').click(), 'tabMix']].find(([p]) => !$(p).hidden && !(p === 'ritmoPop' && zOn));
+  if (!m) return;
+  e.stopPropagation(); m[1](false); $(m[2]).focus();
+}, true);
 /* "Esquecer" pergunta antes, para um toque sem querer não apagar marcas e Roteiro */
 $('memForget').onclick = () => {
   if (!S) return;

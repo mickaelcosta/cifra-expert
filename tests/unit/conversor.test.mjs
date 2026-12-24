@@ -48,3 +48,9 @@ test('sinais desenhados: o levantado é da extensão, o grande é da nota', () =
 test('sem acordes: tipo vazio, para o app oferecer a edição à mão', () => {
   assert.equal(converter({ paginas, itens: [linha(100, 'Uma carta sem acorde nenhum')], compassos: null, nome: 'x' }).tipo, '');
 });
+
+test('grade: o andamento escrito com o desenho da nota não deixa "( = 80)" no nome do trecho', () => {
+  const nome = (s, x = 102) => converter({ paginas, nome: 'Grade', compassos: [comp(0), comp(1)], itens: [{ pi: 0, x: 250, y: 60, h: 20, w: 120, s: 'Minha Musica', f: 'texto' }, ac(0, 'Dm7'), ac(1, 'G7'), { pi: 0, x, y: 190, h: 10, w: 60, s, f: 'texto' }] });
+  assert.match(escreverChordPro(nome('Choro ( = 80)').modelo), /^Choro \| Dm7/m);
+  assert.doesNotMatch(escreverChordPro(nome('= 80').modelo), /= 80/);
+});

@@ -55,7 +55,38 @@ for (const [nome, viewport] of [['em pé', { width: 390, height: 844 }], ['peque
       expect(await page.evaluate(() => document.getElementById('view').getBoundingClientRect().top - document.querySelector('.score').getBoundingClientRect().top)).toBeLessThan(155);
       expect(await ruins(page, '.bar')).toEqual([]);
       await page.locator('#ritmoBtn').click();
+      await page.locator('#metroBtn').click();
       expect(await ruins(page, '#ritmoPop')).toEqual([]);
+      /* o rótulo da linha também liga: é um alvo bem maior que a chave */
+      await page.locator('label[for=entradaBtn]').click();
+      await expect(page.locator('#entradaBtn')).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    test('ferramentas: um botão abre a lista com os nomes', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.locator('#afBtn')).toBeHidden();
+      await page.locator('#ferBtn').click();
+      expect(await ruins(page, '#ferPop')).toEqual([]);
+      expect(await page.locator('#ferPop button').evaluateAll(b => b.filter(x => x.checkVisibility()).map(x => getComputedStyle(x, '::after').content))).toEqual(expect.arrayContaining(['"Afinador"', '"Dicionário de acordes"', '"Campo harmônico"']));
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#ferPop')).toBeHidden();
+      await expect(page.locator('#ferBtn')).toBeFocused();
+      await page.locator('#ferBtn').click();
+      await page.locator('#chBtn').click();
+      await expect(page.locator('#campo')).toBeVisible();
+      await expect(page.locator('#ferPop')).toBeHidden();
+    });
+
+    test('anotar no modo estudo recolhe o menu', async ({ page }) => {
+      await page.goto('/');
+      await abrirExemplo(page);
+      await expect(page.locator('#zbar')).toBeVisible();
+      if (await page.locator('#zbar.min').count()) await page.locator('#zMore').click();
+      await page.locator('#zAnot').click();
+      await expect(page.locator('#anotBar')).toBeVisible();
+      await expect(page.locator('#zbar')).toHaveClass(/min/);
+      await page.locator('#zMore').click();
+      await expect(page.locator('#zAnot')).toHaveAttribute('aria-pressed', 'true');
     });
 
     test('menu do modo estudo com o metrônomo ligado: todos os botões dão para tocar', async ({ page }) => {
@@ -83,8 +114,20 @@ for (const [nome, viewport] of [['em pé', { width: 390, height: 844 }], ['peque
       /* a fonte muda de aparelho para aparelho: vale também com letra mais larga */
       await page.addStyleTag({ content: '.cxBar *{letter-spacing:.6px}' });
       expect(await ruins(page, '.cxBar')).toEqual([]);
-      /* sobra lugar para a cifra: os botões e o aviso ficam em duas fileiras */
-      expect((await page.locator('.cxBar').boundingBox()).height).toBeLessThan(95);
+      expect(await ruins(page, '#pdfbar')).toEqual([]);
+      /* sobra lugar para a cifra: uma linha só, e o recado some sozinho */
+      expect((await page.locator('.cxBar').boundingBox()).height).toBeLessThan(56);
+      await expect(page.locator('.cxBar small')).toBeHidden({ timeout: 8000 });
+      for (const id of ['pgIn', 'thumbBtn', 'txtBtn']) await expect(page.locator('#' + id)).toBeHidden();
+      await page.locator('#maisBtn').click();
+      expect(await ruins(page, '#maisPop')).toEqual([]);
+      const [arq] = await Promise.all([page.waitForEvent('download'), page.locator('#txtBaixar').click()]);
+      expect(arq.suggestedFilename()).toMatch(/\.cho$/);
+      /* editando, os botões que não valem ali saem, e continua uma linha */
+      await page.locator('.cxPainel [data-a=editar]').click();
+      expect(await ruins(page, '.cxBar')).toEqual([]);
+      expect((await page.locator('.cxBar').boundingBox()).height).toBeLessThan(56);
+      await page.locator('.cxPainel [data-a=editar]').click();
       await page.locator('#zHead').click();
       await expect(page.locator('.cxOn')).toBeInViewport({ ratio: 1 });
       expect(await ruins(page, '.cxBar')).toEqual([]);

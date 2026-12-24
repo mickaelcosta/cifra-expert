@@ -190,7 +190,7 @@ cur().meta()     // { title, artist } da música
 2. `showDoc()` monta as páginas, aplica a memória da cifra (giro, zoom, velocidade, trecho A–B), cria `S`,
    começa a leitura do texto (`readRows`) e desenha as páginas (`renderPages`, que também roda
    `findStaves` numa imagem de 1400 px de largura).
-   Se o PDF não abrir, `soltarPdf()` fecha a cifra anterior com as barras dela antes de mostrar o erro. O zoom é o
+   Se o PDF não abrir, `soltarPdf()` fecha a cifra anterior com as barras dela antes de mostrar o motivo (`ERRO_PDF`: estragado ou com senha). O zoom é o
    guardado para a cifra ou, sem ele, o último escolhido (`ce_zoom2`).
 3. A música que toca 5 s com a cifra aberta vira a música dela naquela aba (`guardarMusica`). A que **já tocava
    antes** de a cifra ser aberta à mão (`musAntes`) não conta, porque é da cifra anterior: só passa a valer se for
@@ -209,7 +209,8 @@ cur().meta()     // { title, artist } da música
   (`button.f.tab`). Busca, lixeira, "Enviadas pelo app" e o salvamento para o login do Spotify valem igual para os dois;
   ao recriar um arquivo guardado, o tipo vem de `tipoDe(nome)`.
 - Origem: Google Drive (`drive.js`) ou cifras enviadas, guardadas no IndexedDB (store `up`): avulsas (pasta virtual
-  "Enviadas pelo app") e pastas do aparelho (`#dirInput` ou arrastar). As enviadas aparecem junto da pasta do Drive aberta.
+  "Enviadas pelo app") e pastas do aparelho (`#dirInput` ou arrastar; várias pastas e arquivos podem ser soltos juntos, e um
+  tipo que o app não abre ganha um aviso). As enviadas aparecem junto da pasta do Drive aberta.
 - **Pasta enviada** (`abrirPasta`): aparece na hora e é gravada no store `up` com o caminho como chave
   (`Samba/G/Espelho.pdf`; a chave sem barra é de avulsa). Várias pastas convivem, cada uma com o nome dela na árvore.
   Reenviar a mesma pasta acrescenta as cifras novas e troca as que mudaram (comparadas byte a byte, para as iguais não
@@ -327,7 +328,7 @@ Projeto Supabase do app: `APP_SUPA_URL`/`APP_SUPA_KEY` no `nuvem.js` ("Cifra Exp
    Se o login não foi pedido neste navegador (`ce_entrando`, conferido por `loginEsperado`), o diálogo `#contaPede` mostra a
    conta e pergunta antes: um link com a sessão de outra pessoa mandaria as cifras deste aparelho para a conta dela.
 2. **O que sobe** (`vaiParaNuvem`): as chaves por cifra (`ce_cifra:`, `ce_marks:`, `ce_score:`, `ce_lscore:`, `ce_bpm:`,
-   `ce_sig:`, `ce_texto:`, `ce_tom:`; o OCR não) e as preferências `ce_ocultas`, `ce_afin`, `ce_acordes`, `ce_premium`, `ce_zoom2`, `ce_rate`, `ce_scroll`, `ce_entrada`.
+   `ce_sig:`, `ce_texto:`, `ce_tom:`, `ce_anot:`; o OCR não) e as preferências `ce_ocultas`, `ce_afin`, `ce_acordes`, `ce_premium`, `ce_zoom2`, `ce_rate`, `ce_scroll`, `ce_entrada`.
    Tokens, volumes e larguras são de cada aparelho. Cifras do Drive não sobem: a memória delas vai pelo
    nome do arquivo, então volta ao abrir a mesma cifra em outro aparelho. As enviadas (PDFs e tabs, avulsas e das pastas) sobem
    para o Storage (até 50 MB cada); o MP3 não sobe.
@@ -352,11 +353,14 @@ Avisos sem cifra aberta: `flash()` mostra no `#aviso` (mesmo canto do `#status`,
 
 - **Título**: `nomeTopo()` mostra em `#pdfName` o nome da cifra sem a extensão (o nome do arquivo fica no `title`).
   A chave da memória por cifra continua sendo o nome do arquivo, com a extensão.
-- **Botão do andamento** (`#ritmoBtn`): mostra o BPM em uso e abre `#ritmoPop`, com Marcar, BPM, compasso, Toque, Metrônomo e Contagem. BPM e compasso valem
+- **Botão do andamento** (`#ritmoBtn`): mostra o BPM em uso e abre `#ritmoPop`, com uma linha (`.rl`) para cada função:
+  Andamento (BPM e Toque), Compasso, Metrônomo, Contagem e Marcar. O nome da linha é o `<label>` do controle, então tocar nele também liga. BPM e compasso valem
   para toda cifra em PDF: na que só tem letra eles não mudam a rolagem, servem ao metrônomo e à contagem.
-  Com o Marcar ligado ele vira "Marcando" e um toque desliga. No modo estudo os mesmos controles ficam soltos no menu.
+  Com o Marcar ligado ele vira "Marcando" e um toque desliga. No modo estudo os mesmos controles ficam soltos no menu, sem as linhas (`display:contents`).
 - **No celular** cada barra ocupa uma linha: o "+" abre arquivos e o ⋮ (`#maisBtn`) guarda o que não cabe na barra do PDF
   (ajustar, girar, baixar, imprimir, memória). No computador o `#maisPop` é a própria barra (`display:contents`).
+  As ferramentas (Afinador, Acordes, Campo e conta) ficam atrás de `#ferBtn`, com o nome inteiro (`data-nome`); no computador
+  o `#ferPop` também some como caixa e os botões ficam soltos no cabeçalho.
 - **Abas da música** (`.tabs`): um seletor em uma linha, igual no celular, no tablet e no computador. O nome é curto
   ("Spotify", "Áudio"); o completo ("Spotify Premium", "Áudio (MP3)") fica no `aria-label`.
 - **Tela inicial** (`#drop`): botões para arquivo, pasta, Google Drive e exemplo, ouvidos em `#view` porque a tela é
@@ -409,7 +413,7 @@ Com todas as linhas ignoradas não há ordem para seguir: `lineOn()` devolve `nu
 ### Cifra em texto (`js/cifra-texto.js`)
 
 O botão **TEXTO** (`#txtBtn`, na barra do PDF; no celular, dentro do ⋮) cobre o PDF com a cifra convertida, e passa a se chamar
-**PDF**, que volta. O PDF nunca muda. Quando esse botão não está à vista (celular, modo estudo), o painel mostra o seu próprio **PDF**.
+**PDF**, que volta. O PDF nunca muda. No celular quem volta é o `#vPdf`, na barra do PDF; no modo estudo, o **PDF** do painel.
 
 1. `lerCifra(S)` espera o texto (`S.read`) e as pautas, e monta a entrada do conversor: `S.items`, os compassos de `scoreModel()`
    (com os ajustes do Roteiro), Segno e Coda desenhados, tom da pasta, BPM e fórmula de compasso.
@@ -423,7 +427,8 @@ O botão **TEXTO** (`#txtBtn`, na barra do PDF; no celular, dentro do ⋮) cobre
    Segno e Coda); sem compassos, a cifra com letra (`[C]` antes da sílaba que está embaixo do acorde no papel).
 3. O painel mostra o resultado (`htmlDaCifra`) e o que parece errado (`avisos`). "Editar" abre o texto em ChordPro; a tela
    muda enquanto se digita e as correções ficam em `ce_texto:<nome>`, que vai para a nuvem e sai com "Esquecer".
-   "Desfazer correções" (dois toques) volta ao texto convertido. "Baixar" gera um arquivo `.cho`.
+   Sem espaço no navegador, o painel avisa. Correção ou tom que chega da conta com o painel aberto aparece na hora (`observarStore`),
+   menos enquanto se digita. "Desfazer correções" (dois toques) volta ao texto convertido. "Baixar" gera um arquivo `.cho`.
 4. Sem acordes no PDF (só melodia, ou foto torta em que as pautas não aparecem), o painel avisa e deixa escrever à mão.
 5. **Tom**: − e + sobem e descem meio tom; tocar no nome do tom volta ao original. Só o número de semitons fica guardado
    (`ce_tom:<nome>`): o texto continua no tom original e `transpor()` é aplicado na hora de mostrar e de baixar. Por isso
@@ -438,12 +443,20 @@ O botão **TEXTO** (`#txtBtn`, na barra do PDF; no celular, dentro do ⋮) cobre
    diagrama abre igual. Vale para todas as cifras até fechar o app; "Baixar" e "Editar" continuam com os acordes.
 7. **Rolagem com a música**: com o painel aberto, `frame()` (app.js) calcula o lugar no PDF como sempre e `seguirTexto()` acha o
    mesmo lugar no texto, que rola e destaca (`.cxOn`) o compasso ou a linha. Valem as marcas, o Roteiro, o BPM e a letra
-   sincronizada; Marcar e Roteiro continuam sendo feitos no PDF.
+   sincronizada. Marcar e Roteiro são feitos no PDF: ligar um deles fecha o painel, e abrir o painel desliga os dois.
    - O conversor anota em cada bloco e compasso de onde ele veio (`pf`, `id`). O ChordPro não guarda isso, então
      `montarGuia()` (`guia-texto.js`) casa o que foi convertido com o que está na tela; linhas corrigidas, incluídas ou apagadas
      não tiram as outras do lugar. A ligação é refeita quando a cifra é redesenhada.
    - Texto escrito à mão, de um PDF sem acordes: rola pela fração da música, sem destaque.
    - Editando, o texto não rola.
+8. **Tamanho da letra**: com o painel aberto, o − e o + do zoom (e os do modo estudo) chamam `mudarLetra()`; o zoom do PDF não muda.
+   Vale para todas as cifras (`ce_letra`, só neste aparelho). O css multiplica por `--lt` e a grade passa de 8 para 4 e 2 colunas.
+9. **Imprimir**: com o painel aberto, `imprimirTexto()` põe no papel uma cópia limpa (`.cxPapel`, só visível na impressão), no tom
+   escolhido, mesmo editando, e com as correções. Para imprimir o original, volte ao PDF.
+10. **Aviso do tom** (`avisoTom()`, faixa `#avTom`): aparece sobre o PDF, também no modo estudo, quando o tom foi mudado no texto,
+    e o botão dela abre a cifra transposta.
+11. **No celular** a barra do painel é uma linha: "Baixar" vai para o ⋮ (`#txtBaixar`), "Desfazer correções" aparece dentro do
+    "Editar", o recado some depois de 5 s e a barra do PDF esconde o que não serve ao texto (página, miniaturas, ajustar, girar).
 
 Os modelos de `leitor-modelos.js` são das letras das grades impressas mais comuns (Times negrito e sinais de música); outra
 letra é lida com menos certeza.
@@ -453,6 +466,7 @@ letra é lida com menos certeza.
 O botão ANOTAR (`#anotBtn`, na barra do PDF; `#zAnot`, o lápis do menu do modo estudo) liga o modo e abre a barra `#anotBar`:
 caneta, marca-texto, texto, borracha, quatro cores, tamanho da letra, ↓ e ↑ (batidas da levada, difíceis de digitar), desfazer,
 refazer, limpar e Pronto. As anotações aparecem sempre, também no modo estudo; só mudam com o modo ligado.
+No celular, começar a anotar recolhe o menu do modo estudo (`recolherMenu`), que cobriria a parte de baixo da cifra.
 
 - **Desenho.** Cada página tem um `<svg class="anots">` com o `viewBox` nas medidas do PDF, então o zoom não muda nada. O giro é
   uma matriz no `<g>`. As posições guardadas são as da página sem giro; o texto lembra o giro em que foi escrito (`g`) para
@@ -548,7 +562,7 @@ toque e ele cobriria botões), menos em `tests/instalar.spec.mjs`. O service wor
    por cima do PDF. Mouse: passar por cima abre (180 ms) e sair fecha; clicar deixa aberta. Toque: um toque abre, no acorde
    mais perto do dedo (até 18 px). Fecha com ×, Esc ou clique fora. No celular ela sobe da borda de baixo;
    no PC (mouse) ela é uns 20% menor que no tablet, para cobrir menos a cifra.
-   Em Marcar e no Roteiro as áreas ficam desligadas, porque ali o clique é do compasso ou da linha.
+   Em Marcar, no Roteiro e nas anotações os acordes não abrem (`podeAbrir`), porque ali o toque é do compasso, da linha ou do desenho.
 3. **Onde estão os acordes do PDF** (`acordes-na-pagina.js`): depois de desenhar as páginas, `lerCifra()` e `converter()`
    leem a cifra como em TEXTO, e `pontos` diz o lugar de cada acorde. Por isso vale também para cifra escaneada
    (a leitura da imagem fica em `p.lidos`, para não ser feita duas vezes). As áreas são em % da página e seguem zoom e giro.
@@ -603,6 +617,9 @@ pausa, para o celular não apagar a tela no meio da música. O laço que confere
 novo quando a aba volta para a tela (o navegador solta sozinho ao esconder). Sem suporte, não faz nada.
 
 ### Atalhos de teclado do player
+
+O Esc fecha primeiro o menu aberto (andamento, "+", ⋮, relógio, trilhas da tab) e só depois sai do que está por baixo: Marcar, Roteiro,
+anotações e modo estudo.
 
 Valem depois de um clique na coluna da música (ou no menu do modo estudo de uma cifra PDF): Espaço toca/pausa,
 ← → pulam 10 s, ↑ ↓ mudam o volume em 5%. Um clique na cifra devolve as teclas para a rolagem da cifra; com uma
@@ -681,6 +698,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_instalar` | convite para instalar: `ok` = instalado (não mostra mais); um número = data do "Agora não" (volta depois de 30 dias) |
 | `ce_side`, `ce_sw`, `ce_mw` | barra lateral aberta; largura da barra lateral e da coluna da música |
 | `ce_zoom2`, `ce_thumbs`, `ce_scroll`, `ce_rate` | zoom padrão, miniaturas, rolagem automática ligada, velocidade padrão |
+| `ce_letra` | tamanho da letra da cifra em texto, em % (70 a 250; sem ela, 100). Não vai para a nuvem: cada tela pede um tamanho |
 | `ce_vol`, `ce_mute` | volume do Spotify Premium |
 | `ce_yvol`, `ce_ymute` | volume do YouTube |
 | `ce_fvol` | volume do Áudio (MP3) |

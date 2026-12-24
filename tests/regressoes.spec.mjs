@@ -292,3 +292,99 @@ test.describe('Spotify Premium', () => {
     });
   });
 });
+
+/* ---------- segundo teste geral (depois da cifra em texto, do dicionário, do metrônomo e das anotações) ---------- */
+test.describe('funções novas juntas', () => {
+  test.use({ storage: VOLTOU, hasTouch: true });
+  const CIFRA = pdfDeTexto(['Musica de Teste', ...['Abro a janela devagar', 'Vejo a rua clarear', 'Pego o meu violao', 'Canto junto o refrao', 'Passa o dia sem parar', 'Volta a noite pra ficar'].flatMap(v => ['C            G7', v])]);
+  const texto = async page => { await page.locator('#txtBtn').click(); await expect(page.locator('.cxPainel [data-a=editar]')).toBeEnabled({ timeout: 30_000 }); };
+  const aberta = async (page, nome = 'Teste.pdf', buffer = CIFRA) => { await page.goto('/'); await abrir(page, nome, buffer); await expect(page.locator('#pdfName')).toHaveText(nome.replace('.pdf', '')); };
+  const area = page => page.getByLabel('Texto da cifra');
+
+  test('anotar com o dedo perto de um acorde não abre o diagrama por cima', async ({ page }) => {
+    await aberta(page);
+    const ac = page.locator('.acs [data-ac]').first();
+    await expect(ac).toBeAttached({ timeout: 30_000 });
+    await page.locator('#anotBtn').tap();
+    const r = await ac.boundingBox();
+    for (const [m, n] of [['Caneta', 1], ['Marca-texto', 2]]) {
+      await page.locator('#anotBar').getByRole('button', { name: m, exact: true }).tap();
+      await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+      await expect(page.locator('.anots path')).toHaveCount(n);
+      await expect(page.locator('#acPop')).toBeHidden();
+    }
+    await page.locator('#anFim').tap();
+    await page.touchscreen.tap(r.x + r.width / 2, (await ac.boundingBox()).y + r.height / 2);
+    await expect(page.locator('#acPop')).toBeVisible(); /* sem anotar, continua abrindo */
+  });
+
+  test('Roteiro e Marcar com a cifra em texto aberta voltam para o PDF, onde eles funcionam', async ({ page }) => {
+    await page.goto('/'); await abrirExemplo(page); await audio.pausar(page);
+    await expect(page.locator('#roteiro')).toBeVisible({ timeout: 30_000 });
+    if (await page.locator('html.estudo').count()) await page.locator('#zExit').click();
+    await texto(page);
+    await page.locator('#roteiro').click();
+    await expect(page.locator('.cxPainel')).toHaveCount(0);
+    await expect(page.locator('#roteiro')).toHaveAttribute('aria-pressed', 'true');
+    await texto(page); /* e abrir o texto desliga o Roteiro, em vez de deixar o botão aceso sem nada na tela */
+    await expect(page.locator('#roteiro')).toHaveAttribute('aria-pressed', 'false');
+    await page.locator('#ritmoBtn').click(); await page.locator('#markBtn').click();
+    await expect(page.locator('.cxPainel')).toHaveCount(0);
+    await expect(page.locator('#ritmoBtn')).toHaveText('Marcando');
+  });
+
+  test('desfazer correções num PDF sem acordes volta ao aviso, e não ao modelo de exemplo', async ({ page }) => {
+    await aberta(page, 'Sem.pdf', pdfDeTexto(['Titulo', 'so letra aqui', 'mais letra aqui sem acorde']));
+    await texto(page);
+    await page.locator('.cxPainel [data-a=editar]').click(); await area(page).fill('[C]oi');
+    await page.locator('.cxPainel [data-a=editar]').click();
+    await page.locator('.cxPainel [data-a=volta]').click(); await page.locator('.cxPainel [data-a=volta]').click();
+    await expect(page.locator('.cxFolha')).toContainText('Não encontrei acordes escritos neste PDF');
+    await expect(page.locator('.cxFolha')).not.toContainText('Escreva');
+  });
+
+  test('navegador sem espaço: avisa que a correção do texto não foi guardada', async ({ page }) => {
+    await aberta(page); await texto(page);
+    await page.evaluate(() => { let s = 'x'.repeat(1 << 20), i = 0; while (s.length) try { localStorage.setItem('lixo' + i++, s); } catch { s = s.slice(0, s.length >> 1); } });
+    await page.locator('.cxPainel [data-a=editar]').click();
+    await area(page).fill('[C]' + 'minha versao '.repeat(20));
+    await expect(page.locator('.cxBar small')).toContainText('sem espaço');
+    await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('lixo')) localStorage.removeItem(k); });
+    await area(page).press('End'); await area(page).pressSequentially('!');
+    await expect(page.locator('.cxBar small')).toHaveText('Suas mudanças estão guardadas.');
+  });
+
+  test('Esc fecha os menus abertos, sem sair do que está por baixo', async ({ page }) => {
+    await page.goto('/'); await abrirExemplo(page); await audio.pausar(page);
+    if (await page.locator('html.estudo').count()) await page.locator('#zExit').click();
+    for (const [b, p] of [['#ritmoBtn', '#ritmoPop'], ['#memBtn', '#memPop'], ['#pickBtn', '#pickMenu']]) {
+      await page.locator(b).click(); await expect(page.locator(p)).toBeVisible();
+      await page.keyboard.press('Escape'); await expect(page.locator(p)).toBeHidden();
+      await expect(page.locator(b)).toBeFocused();
+    }
+  });
+
+  test('soltar arquivo que o app não abre avisa; soltar duas pastas e um PDF guarda tudo', async ({ page }) => {
+    await page.goto('/');
+    const soltar = arqs => page.evaluate(([arqs, b]) => {
+      const arq = n => new File([new Uint8Array(b)], n.split('/').pop(), { type: /pdf$/.test(n) ? 'application/pdf' : 'image/jpeg' });
+      const items = Object.entries(arqs).map(([nome, dentro]) => dentro
+        ? { getAsFile: () => null, webkitGetAsEntry: () => ({ isDirectory: true, createReader: () => { let l = dentro.map(n => ({ isFile: true, fullPath: '/' + nome + '/' + n, file: ok => ok(arq(n)) })); return { readEntries: ok => { ok(l); l = []; } }; } }) }
+        : { getAsFile: () => arq(nome), webkitGetAsEntry: () => ({ isFile: true, isDirectory: false }) });
+      const e = new DragEvent('drop', { bubbles: true, cancelable: true });
+      Object.defineProperty(e, 'dataTransfer', { value: { items, files: items.map(i => i.getAsFile()).filter(Boolean) } });
+      document.dispatchEvent(e);
+    }, [arqs, [...pdf]]);
+    await soltar({ 'foto.jpg': null });
+    await expect(page.locator('#aviso')).toContainText('não abre esse tipo de arquivo');
+    await soltar({ Sambas: ['Um.pdf'], Choros: ['Dois.pdf'], 'Solta.pdf': null });
+    await expect(page.locator('#pdfName')).toHaveText('Solta');
+    await page.locator('#treeFilter').fill('o');
+    await expect(page.locator('#side')).toContainText('3 cifras');
+  });
+
+  test('PDF estragado: o motivo aparece em português', async ({ page }) => {
+    await page.goto('/'); await abrir(page, 'ruim.pdf', Buffer.from('nada'));
+    await expect(page.locator('#view')).toContainText('O arquivo está estragado ou não é um PDF.');
+  });
+});

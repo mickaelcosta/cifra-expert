@@ -20,7 +20,7 @@ async function verTexto(page) {
   await expect(page.locator('.cxPainel [data-a=editar]')).toBeEnabled({ timeout: 30_000 });
 }
 /* volta pelo botão que está na tela: o da barra do PDF ou, no celular e no modo estudo, o do painel */
-const verPdf = page => page.locator('#txtBtn:visible, .cxPainel [data-a=fechar]:visible').first().click();
+const verPdf = page => page.locator('#txtBtn:visible, #vPdf:visible, .cxPainel [data-a=fechar]:visible').first().click();
 const area = page => page.getByLabel('Texto da cifra');
 
 test('cifra com letra vira texto, a correção fica guardada e volta ao reabrir', async ({ page }) => {
@@ -227,4 +227,79 @@ test('"Esquecer" apaga também a cifra em texto, mesmo com o painel aberto', asy
   await page.locator('#memConfirm button[value=ok]').click();
   await expect(page.locator('.cxPainel')).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('ce_texto:Teste.pdf'))).toBeNull();
+});
+
+test.describe('letra, impressão e aviso do tom', () => {
+  const pct = page => page.locator('#zoomPct');
+  const letra = page => page.locator('.cxFolha .cxS b').first().evaluate(e => parseFloat(getComputedStyle(e).fontSize));
+
+  test('com o texto aberto, − e + mudam a letra, que fica guardada, e o zoom do PDF não muda', async ({ page }) => {
+    await abrirLetra(page);
+    /* antes de a página ser desenhada a caixa ainda tem o valor inicial */
+    await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
+    const zoom = await pct(page).inputValue(), guardado = await page.evaluate(() => localStorage.getItem('ce_zoom2'));
+    await verTexto(page);
+    await expect(pct(page)).toHaveValue('100%');
+    const antes = await letra(page);
+    await page.getByRole('button', { name: 'Aumentar a letra' }).click();
+    await page.getByRole('button', { name: 'Aumentar a letra' }).click();
+    await expect(pct(page)).toHaveValue('125%');
+    expect(await letra(page) / antes).toBeCloseTo(1.25, 1);
+    await pct(page).fill('999'); await pct(page).press('Enter'); await pct(page).blur();
+    await expect(pct(page)).toHaveValue('250%');
+    expect(await page.evaluate(() => document.querySelector('.cxFolha').scrollWidth <= document.querySelector('.cxFolha').clientWidth)).toBe(true);
+    await verPdf(page);
+    await expect(pct(page)).toHaveValue(zoom);
+    expect(await page.evaluate(() => localStorage.getItem('ce_zoom2'))).toBe(guardado);
+    await expect(page.getByRole('button', { name: 'Aumentar zoom' })).toBeVisible();
+    await page.reload();
+    await abrirLetra(page);
+    await verTexto(page);
+    await expect(pct(page)).toHaveValue('250%');
+  });
+
+  test('imprimir com o texto aberto leva para o papel só a cifra, no tom escolhido', async ({ page }) => {
+    await abrirLetra(page);
+    await verTexto(page);
+    await page.locator('[data-a=sobe]').click(); await page.locator('[data-a=sobe]').click();
+    /* com o editor aberto a tela volta ao tom original, mas o papel não */
+    await page.locator('.cxPainel [data-a=editar]').click();
+    await page.evaluate(() => { window.print = () => { window.impresso = document.title; }; });
+    if (await page.locator('#maisBtn').isVisible()) await page.locator('#maisBtn').click();
+    await page.locator('#printBtn').click();
+    expect(await page.evaluate(() => window.impresso)).toBe('Teste (tom D)');
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('.cxPapel')).toBeVisible();
+    await expect(page.locator('.app')).toBeHidden();
+    await expect(page.locator('.cxPapel .cxInf')).toHaveText('Tom: D (original: C)');
+    await expect(page.locator('.cxPapel .cxA').first()).toContainText('A7');
+    await page.emulateMedia({ media: null });
+    await page.evaluate(() => dispatchEvent(new Event('afterprint')));
+    await expect(page.locator('.cxPapel')).toHaveCount(0);
+    await expect(page.locator('.app')).toBeVisible();
+    /* de volta ao PDF, imprime o original */
+    await verPdf(page);
+    if (await page.locator('#maisBtn').isVisible()) await page.locator('#maisBtn').click();
+    await page.locator('#printBtn').click();
+    await expect(page.locator('body > iframe[src^=blob]')).toHaveCount(1);
+    await expect(page.locator('.cxPapel')).toHaveCount(0);
+  });
+
+  test('o PDF avisa que está em outro tom e leva de volta para a cifra transposta', async ({ page }) => {
+    await abrirLetra(page);
+    const aviso = page.locator('#avTom');
+    await expect(aviso).toBeHidden();
+    await verTexto(page);
+    await page.locator('[data-a=sobe]').click();
+    await expect(aviso).toBeHidden();
+    await verPdf(page);
+    await expect(aviso).toContainText('PDF no tom original, C');
+    await page.reload();
+    await abrirLetra(page);
+    await aviso.getByRole('button', { name: 'Ver em ' }).click();
+    await expect(page.locator('.cxPainel [data-a=original]')).toContainText('+1');
+    await page.locator('.cxPainel [data-a=original]').click();
+    await verPdf(page);
+    await expect(aviso).toBeHidden();
+  });
 });

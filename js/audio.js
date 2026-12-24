@@ -134,7 +134,6 @@ export function aPlay(it, withSheet = true) {
 /* comandos que rodavam ao carregar a página: o app.js chama no mesmo ponto de antes */
 export function iniciarAudio() {
   au.preservesPitch = true; au.webkitPreservesPitch = true;
-  au.preservesPitch = true; au.webkitPreservesPitch = true;
   setInterval(netTempoCheck, 3000);
   $('fPick').onclick = () => $('fInput').click();
   $('fInput').onchange = e => { const fs = [...e.target.files].filter(isAudio); e.target.value = ''; if (fs.length > 1) aSetList(fs, 'Músicas escolhidas'); else loadAudio(fs[0]); };

@@ -382,6 +382,8 @@ function grade(e) {
     if (u) { u.s += (t.x - u.x1 > t.h * 0.15 || t.sim || u.fimSim ? ' ' : '') + t.s.trim(); u.x1 = Math.max(u.x1, t.x + t.w); u.h = Math.max(u.h, t.h); u.fimSim = t.sim; }
     else frases.push({ pi: t.pi, x: t.x, x1: t.x + t.w, y: t.y, h: t.h, s: t.s.trim(), fimSim: t.sim });
   }
+  /* andamento: a figura da nota é um desenho e some, e "Choro (♩ = 80)" virava "Choro ( = 80)". O número já vai no {tempo} */
+  for (const f of frases) f.s = f.s.replace(/\s*\(\s*=\s*(?:c\.?a?\.?\s*)?\d{2,3}\s*\)|^=\s*(?:c\.?a?\.?\s*)?\d{2,3}$/, '');
   frases = frases.filter(f => /[^𝄋⊕\s]/u.test(f.s));
   /* restos de letras soltas ("A C A G", "O S:R V ÇÃO"): o OCR leu desenho, ou o PDF trazia letras umas em cima das outras */
   frases = frases.filter(f => { const v = f.s.split(/\s+/); return v.length < 3 || /\p{L}{4}/u.test(f.s) && !/\p{L};|\p{L}:\p{L}/u.test(f.s) || v.filter(w => w.length === 1 && !/[𝄋⊕]/u.test(w)).length / v.length < 0.42; });

@@ -138,6 +138,7 @@ test.describe('celular', () => {
     expect(g.y + g.height).toBeLessThan(b.y);
     await page.locator('#apX').tap();
     await expect(pop(page)).toBeHidden();
+    await page.locator('#ferBtn').tap();
     await page.locator('#acBtn').tap();
     await expect(res(page).locator('[data-ir]')).toHaveCount(4);
     expect(await page.evaluate(() => document.getElementById('acRolar').scrollWidth <= document.getElementById('acRolar').clientWidth)).toBe(true);
