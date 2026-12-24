@@ -105,6 +105,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/partitura.js` | leitura do PDF: linhas de texto, OCR de páginas escaneadas (Tesseract), pautas e barras de compasso lidas da imagem, fórmula de compasso e andamento escritos, modelo da partitura com ritornelos/casas/D.C./D.S./Coda/Fine |
 | `js/cifra-texto.js` | cifra em texto (ver [Cifra em texto](#cifra-em-texto-jscifra-textojs)): junta o que foi lido do PDF, chama o conversor e mostra o painel `.cxPainel` (ver, editar, mudar o tom, ver em graus, baixar, desfazer correções); botão `#txtBtn` |
 | `js/conversor.js` | funções puras: textos com posição + compassos → cifra em texto (`converter`), para cifra com letra e para partitura/grade |
+| `js/linhas-de-diagrama.js` | função pura: acha os textos do PDF que são só desenhos de acordes (`itensDeDiagrama`: nome, dedos e casa), para não contarem como música |
 | `js/guia-texto.js` | funções puras: ligam cada compasso ou altura do PDF ao item da cifra em texto (rolagem com a música) |
 | `js/chordpro.js` | funções puras do formato ChordPro: o modelo da cifra em texto (descrito no começo do arquivo), ler, escrever e o HTML da tela |
 | `js/acordes.js` | funções puras: reconhecer um acorde, arrumar a grafia e separar nota, tipo e baixo (`lerAcorde`, a base para transpor) |
@@ -149,7 +150,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `pages[]` | `{ page, el, w, h, staves, canvas }` por página; `staves` vem de `findStaves()`; `lidos` guarda a leitura da imagem (cifra escaneada), para não refazê-la |
 | `acordes` | onde cada acorde está escrito, por página (`acordes-na-pagina.js`): as áreas do dicionário saem daqui |
 | `texto` | a cifra convertida em ChordPro na mesma leitura (`''` = sem acordes); o Campo harmônico tira daqui o tom e os acordes |
-| `rows[]`, `items[]`, `lyric[]` | linhas de texto do PDF (`{ pf, fx, text }`), palavras soltas e as linhas que parecem letra (`readRows()`) |
+| `rows[]`, `items[]`, `lyric[]` | linhas de texto do PDF (`{ pf, fx, text, diagrama }`), palavras soltas e as linhas que parecem letra (`readRows()`) |
 | `lyr`, `lyrLines`, `lyrKey`, `lyrState` | letra sincronizada alinhada (`[{ t, pf }]`) e o estado da busca (`busca`, `ok`, `nao-casou`, `sem-letra`) |
 | `marks[]` | marcas de sincronia do usuário: `{ t, pf }` (cifra), `{ t, li }` (linha do Roteiro da letra) ou `{ t, mi }` (compasso) |
 | `edits`, `ledits` | ajustes à mão do Roteiro da partitura (por id de compasso) e da letra (por id de linha, mais `reps`, a árvore de repetições); `comRoteiro` diz se `ledits` tem algum ajuste |
@@ -425,6 +426,9 @@ caber entra, e quem vinha depois de uma apagada vira comum. A lista simples de a
 `ordemTocada` desdobra a árvore: uma repetição dentro de outra toca inteira a cada volta da de fora; duas que só se
 cruzam não se refazem. Pulo e fim esperam as repetições que terminam na linha deles, inclusive as que vêm depois. As marcas são `{ t, pf }` enquanto não há ajuste no Roteiro e `{ t, li }` depois; `salvar()`
 converte de um tipo para o outro, para nenhuma marca sumir ao criar a primeira repetição ou apagar a última.
+As linhas que são só desenhos de acordes (nomes, dedos e casa) não ganham número nem entram na ordem. O id `L<n>` ainda conta
+essas linhas, para o que foi guardado antes continuar na linha certa; por isso o id e o número na tela podem ser diferentes.
+Repetição ou pulo guardado numa linha de desenhos passa para a linha da música mais perto.
 Com todas as linhas ignoradas não há ordem para seguir: `lineOn()` devolve `null` e a cifra rola pela duração da música.
 
 ### Cifra em texto (`js/cifra-texto.js`)
@@ -704,7 +708,7 @@ três modelos, nesta prioridade:
 | --- | --- | --- |
 | **Partitura** (`isScore()`: pautas com 4+ compassos na ordem) | `scoreMap(dur)` em `tempo.js` | tempo → `k` = compasso nº k da ordem de execução (com fração). Com BPM, anda um compasso a cada `D` ms a partir da marca mais recente; sem BPM, reparte a duração da música pelos compassos tocados, entortado pelas marcas `{ t, mi }` |
 | **Cifra com letra e Roteiro da letra** (`lineOn()`) | `lineMap(dur)` em `roteiro-letra.js` | tempo → linha nº k da ordem do Roteiro da letra, usando letra sincronizada e marcas `{ t, li }` |
-| **Qualquer outra** | `timeMap(dur)` em `tempo.js` | pontos `{ t, pf }`: a letra sincronizada alinhada (LRCLIB), ou uma reta do início ao fim; as marcas `{ t, pf }` entortam esses pontos |
+| **Qualquer outra** | `timeMap(dur)` em `tempo.js` | pontos `{ t, pf }`: a letra sincronizada alinhada (LRCLIB), ou uma reta do início ao fim (se a cifra termina em desenhos de acordes, o fim é onde eles começam); as marcas `{ t, pf }` entortam esses pontos |
 
 A partitura mostra o quadro do compasso (`mbox`) com uma barrinha de progresso; as outras, a
 linha-cursor. A rolagem pausa por 3–4 s quando o usuário rola à mão (`holdUntil`) e continua seguindo por
@@ -721,6 +725,10 @@ Tudo em `js/partitura.js`, a partir do PDF já aberto:
 
 - `readRows(tok)`: texto de cada página agrupado em linhas (`S.rows`); páginas sem texto passam por OCR
   (Tesseract, resultado guardado em `ce_ocr:`); separa as linhas de letra (`S.lyric`) das de acordes.
+  As linhas que são só desenhos de acordes levam `diagrama: true` (`linhas-de-diagrama.js`): uma linha de nomes de acordes com
+  pelo menos três números de dedo embaixo deles. As fileiras com menos números (a pestana é um traço, não texto) são
+  reconhecidas pela letra (fonte e tamanho), se ela só aparece nos desenhos. Uma cifra só com desenhos sem número não é reconhecida.
+  Página com pouco texto que tem esses desenhos não passa por OCR.
 - `findStaves(canvas)`: acha pautas (5 linhas), barras de compasso, barras de ritornelo e a fórmula de
   compasso desenhada, direto nos pixels da página.
   Duas pautas ligadas pelas mesmas barras (piano) contam como um sistema só (`bot2`, `junto`).
@@ -775,7 +783,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_cifra:` | memória por cifra (`memoria.js`): `{ musicas: { yt, prem, link, file }, rate, zoom, rot, lp, tom }` (`tom` = o escolhido no Campo harmônico); nas tabs também `faixa: { i, nome }`, `metro`, `trecho: [tick início, tick fim]`, `som: 'musica'`, `sinc: [marcas de sincronia]` `mudas: [índices das trilhas silenciadas]`, só quando diferem do arquivo, e `vols: { índice da trilha: volume em % }`, só as fora de 100% (zoom em %) |
 | `ce_marks:` | marcas de sincronia (`S.marks`) |
 | `ce_score:` | Roteiro da partitura (`S.edits`) |
-| `ce_lscore:` | Roteiro da letra (`S.ledits`): `{ L<n>: { ignore, jump, fine }, reps: [{ a: 'L<n>', b: 'L<n>', n }] }` (primeira linha, última linha, vezes). O formato antigo (`repStart`, `repEnd`, `times` na linha) é convertido ao abrir por `migrar()` |
+| `ce_lscore:` | Roteiro da letra (`S.ledits`): `{ L<n>: { ignore, jump, fine }, reps: [{ a: 'L<n>', b: 'L<n>', n, dentro, depois }] }` (primeira linha, última linha, vezes e, se houver, as repetições dentro e depois dela); `jump` é o `<n>` da linha de destino + 1. O formato antigo (`repStart`, `repEnd`, `times` na linha) é convertido ao abrir por `migrar()` |
 | `ce_bpm:`, `ce_sig:` | BPM e fórmula de compasso digitados |
 | `ce_texto:` | cifra em texto com as correções da pessoa (ChordPro); só existe quando difere do que o conversor faz sozinho |
 | `ce_tom:` | quantos semitons a cifra em texto subiu (`2`) ou desceu (`-1`); no tom original não existe |

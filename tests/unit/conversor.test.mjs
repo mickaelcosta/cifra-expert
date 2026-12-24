@@ -19,6 +19,16 @@ test('cifra com letra: cada acorde cai na sílaba que está embaixo dele', () =>
   assert.match(t, /\{comment: Refrão\}\n\[Am\] {2}\[F7\] {2}\(2x\)/);
 });
 
+test('os desenhos dos acordes no fim não entram no texto nem viram acordes da página', () => {
+  const v = [];
+  /* fonte comum (letras com larguras diferentes) e desenhos no mesmo tamanho do texto */
+  for (let i = 0; i < 6; i++) v.push({ ...linha(150 + i * 40, 'C       G7', 'arial'), w: 50 }, { ...linha(162 + i * 40, 'Abro a janela devagar', 'arial'), w: 100 });
+  const d = (x, y, s) => ({ pi: 0, x, y, h: 10, w: s.length * 6, s, f: 'arial' });
+  const r = converter({ paginas, itens: [...v, d(60, 500, 'Am'), d(160, 500, 'E7'), d(58, 520, '1'), d(158, 520, '1'), d(52, 532, '2'), d(168, 532, '2')], compassos: null });
+  assert.equal(r.pontos.length, 12);
+  assert.doesNotMatch(escreverChordPro(r.modelo), /Am|E7|^\s*1/m);
+});
+
 /* uma pauta com 4 compassos de 100 pontos */
 const comp = (i, m = {}) => ({ id: '0.' + Math.floor(i / 4) + '.' + i % 4, pi: 0, sys: Math.floor(i / 4), fx0: (100 + i % 4 * 100) / 600, fx1: (200 + i % 4 * 100) / 600, fy0: (200 + Math.floor(i / 4) * 80) / 800, fy1: (224 + Math.floor(i / 4) * 80) / 800, ...m });
 const ac = (i, s, dx = 40, m = {}) => ({ pi: 0, x: 100 + i % 4 * 100 + dx, y: 218 + Math.floor(i / 4) * 80, h: 14, w: s.length * 7, s, f: 'times', ...m });

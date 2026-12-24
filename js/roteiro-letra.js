@@ -9,6 +9,8 @@ import { MAX_VEZES, letraDe, migrar, ordemTocada, planas, criar, apagar, mudarTr
 /* linhas da cifra para o Roteiro da letra (com cache em S.line até S.ver mudar):
    { U: [{ id: 'L<n>', pf0, pf1, text, lyric, chords, ignore, jump, fine }],
      reps: [{ a, b, n, nome, nivel, pai, modo, no }] (a e b: índices de U; no: a repetição em S.ledits.reps), order: índices de U na ordem tocada }.
+   O id conta também as linhas de diagramas de acordes, que ficam fora de U: assim o que já estava guardado por linha
+   continua na linha certa. Por isso id e número na tela (índice + 1) podem ser diferentes.
    Linha de acordes + linha de letra logo abaixo viram uma linha só; um bloco de tablatura também. */
 export function lineModel() {
   if (!S || !S.rows?.length) return null;
@@ -16,7 +18,7 @@ export function lineModel() {
   S.lineVer = S.ver; S.line = null;
   const lyr = new Set(S.lyric);
   const rows = S.rows.filter(r => r.text && r.text.trim());
-  const U = [];
+  let U = [];
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i], nx = rows[i + 1];
     const isLyr = lyr.has(r);
@@ -29,23 +31,28 @@ export function lineModel() {
     }
     /* linha de acordes logo acima de uma linha de letra: as duas viram uma linha só do roteiro */
     if (!isLyr && nx && lyr.has(nx) && Math.floor(nx.pf) === Math.floor(r.pf) && nx.pf - r.pf < 0.035) {
-      U.push({ pf0: r.pf, lyric: nx.text, text: nx.text, chords: r.text }); i++;
-    } else U.push({ pf0: r.pf, lyric: isLyr ? r.text : '', text: r.text });
+      /* os dedos de um diagrama logo acima da letra: a linha é só a letra, mas continua ocupando um id só, como antes */
+      U.push(r.diagrama ? { pf0: nx.pf, lyric: nx.text, text: nx.text } : { pf0: r.pf, lyric: nx.text, text: nx.text, chords: r.text }); i++;
+    } else U.push({ pf0: r.pf, lyric: isLyr ? r.text : '', text: r.text, diagrama: r.diagrama });
   }
-  if (U.length < 3) return null;
   U.forEach((u, i) => {
     const nx = U[i + 1], pg = Math.floor(u.pf0);
     u.id = 'L' + i; u.pi = pg;
     u.pf1 = nx && Math.floor(nx.pf0) === pg ? Math.min(nx.pf0, u.pf0 + (u.text.startsWith('Tablatura') ? 0.2 : 0.08)) : Math.min(pg + 1, u.pf0 + 0.04);
   });
-  const ed = S.ledits || {};
-  for (const u of U) { const e = ed[u.id] || {}; Object.assign(u, { ignore: !!e.ignore, jump: e.jump || 0, fine: !!e.fine }); }
-  const idx = id => U.findIndex(u => u.id === id);
+  const ultima = U.length - 1;
+  U = U.filter(u => !u.diagrama);
+  if (U.length < 3) return null;
+  const ed = S.ledits || {}, num = id => +String(id).slice(1);
+  /* guardado numa linha de diagramas (de quando elas contavam): vale a linha da música seguinte; no fim de uma repetição, a anterior */
+  const idx = id => U.findIndex(u => num(u.id) >= num(id)), idxFim = id => num(id) <= ultima ? U.findLastIndex(u => num(u.id) <= num(id)) : -1;
+  /* o pulo é guardado como o número do id + 1 (o número que a linha tinha na tela antes de os diagramas saírem) */
+  for (const u of U) { const e = ed[u.id] || {}; Object.assign(u, { ignore: !!e.ignore, jump: e.jump ? idx('L' + (e.jump - 1)) + 1 : 0, fine: !!e.fine }); }
   /* a árvore vira uma lista em ordem de leitura; `i` é a posição nela. Repetição de linha que não existe mais (outro PDF
      com o mesmo nome) fica de fora */
   const todas = planas(ed.reps), nomeDe = no => letraDe(todas.findIndex(x => x.no === no));
-  const reps = todas.map(({ no, pai, modo, nivel }, i) => ({ i, no, a: idx(no.a), b: idx(no.b), n: no.n, nome: letraDe(i), nivel, modo, pai: pai && nomeDe(pai) })).filter(x => x.a >= 0 && x.b >= x.a);
-  const order = ordemTocada(U, ed.reps);
+  const reps = todas.map(({ no, pai, modo, nivel }, i) => ({ i, no, a: idx(no.a), b: idxFim(no.b), n: no.n, nome: letraDe(i), nivel, modo, pai: pai && nomeDe(pai) })).filter(x => x.a >= 0 && x.b >= x.a);
+  const order = ordemTocada(U, ed.reps, idx, idxFim);
   S.line = { U, reps, order };
   return S.line;
 }
@@ -269,7 +276,7 @@ export function openLinePop(id) {
   const set = (k, v) => { if (pop._done) return; pop._done = true; const o = (S.ledits[id] ||= {}); if (v === false || v === 0 || v === '') delete o[k]; else o[k] = v; salvar(); openPop(id); };
   pop.addEventListener('change', ev => {
     const k = ev.target.dataset.k; if (!k) return;
-    if (k === 'jump') { const n = parseInt(ev.target.value) || 0; set(k, n >= 1 && n <= lm.U.length && n !== i + 1 ? n : 0); }
+    if (k === 'jump') { const n = parseInt(ev.target.value) || 0; set(k, n >= 1 && n <= lm.U.length && n !== i + 1 ? +lm.U[n - 1].id.slice(1) + 1 : 0); }
     else set(k, ev.target.checked);
   });
   pop.addEventListener('click', ev => {

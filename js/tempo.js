@@ -5,8 +5,14 @@ import { S, curTab, now, cur, setFollow, infoUi, ritmoUi } from './app.js';
 import { scoreModel } from './partitura.js';
 
 /* ---------- Mapa tempo → posição na cifra ---------- */
+/* onde a música acaba na cifra: no fim da última página ou, quando a cifra termina em diagramas de acordes, onde eles
+   começam. Sem isso a rolagem correria mais que a música para chegar até os desenhos. */
+function fimDaMusica() {
+  const k = S.rows.findLastIndex(r => !r.diagrama) + 1;
+  return k > 0 && k < S.rows.length ? S.rows[k].pf : S.pages.length;
+}
 function basePts(dur) {
-  const end = S.pages.length;
+  const end = fimDaMusica();
   if (S.lyr && S.lyr.length >= 3) return { kind: 'letra', pts: [{ t: 0, pf: 0 }, ...S.lyr.filter(p => p.t < dur), { t: dur, pf: end }] };
   return { kind: 'linear', pts: [{ t: 0, pf: 0 }, { t: dur, pf: end }] };
 }

@@ -163,12 +163,13 @@ function desdobrar(total, reps, de) {
   passeio(reps, de, total - 1);
   return seq;
 }
-/* Índices das linhas na ordem tocada. U: linhas { ignore, jump, fine }; reps: a árvore guardada.
+/* Índices das linhas na ordem tocada. U: linhas { ignore, jump, fine }; reps: a árvore guardada; ini e fim: do id guardado para o índice em U
+   (as linhas de diagramas de acordes têm id, mas não estão em U).
    Pulo e fim esperam as repetições que terminam na linha deles; um pulo recomeça a contagem de todas. */
-export function ordemTocada(U, reps) {
+export function ordemTocada(U, reps, ini = num, fim = num) {
   /* repetição de linha que não existe (outro PDF com o mesmo nome) fica de fora; as de dentro dela que existem, não */
   const validas = lista => (lista || []).flatMap(r => {
-    const a = num(r.a), b = num(r.b), dentro = validas(r.dentro), depois = validas(r.depois);
+    const a = ini(r.a), b = fim(r.b), dentro = validas(r.dentro), depois = validas(r.depois);
     return a >= 0 && b >= a && b < U.length ? [{ a, b, n: r.n, dentro, depois }] : dentro;
   });
   const arvore = validas(reps), order = [], pulou = new Set(), temPulo = U.some(u => u.jump && !u.ignore);

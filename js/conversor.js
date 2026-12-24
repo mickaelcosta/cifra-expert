@@ -1,6 +1,7 @@
 // Converte o que foi lido do PDF (textos com posição e compassos) na cifra em texto editável (modelo de chordpro.js).
 // Funções puras (sem DOM): dá para testar direto no Node (tests/unit). Quem junta os dados é js/cifra-texto.js.
 import { ehAcorde, arrumarAcorde } from './acordes.js';
+import { itensDeDiagrama } from './linhas-de-diagrama.js';
 
 /* Entrada: {
      paginas: [{ w, h }] em pontos,
@@ -65,6 +66,9 @@ const textoDe = r => { let t = '', fim = -1e9; for (const p of palavras(r.it)) {
 
 function letra(e) {
   const m = vazio(), avisos = [];
+  /* os desenhos dos acordes não são música: sairiam como acordes e números soltos no texto */
+  const diag = itensDeDiagrama(e.itens);
+  if (diag.size) e = { ...e, itens: e.itens.filter(t => !diag.has(t)) };
   /* topo da linha, igual ao pf das linhas de readRows (partitura.js) */
   const pf = r => r.pi + Math.max(0, (r.y - r.h) / (e.paginas[r.pi]?.h || 1e9));
   /* fonte de largura fixa (Cifra Club): todos os textos dela têm a mesma largura por letra */
@@ -101,7 +105,7 @@ function letra(e) {
   }
   if (!m.artista) { const p = /^(.+?)\s+[-–]\s+(.+)$/.exec(m.titulo); if (p) { m.titulo = p[1]; m.artista = p[2]; } }
 
-  /* os desenhos dos acordes no fim (nomes, números dos dedos) usam outra fonte: ficam de fora */
+  /* o que está em outra fonte ou tamanho (rodapé, diagrama que itensDeDiagrama não reconheceu) fica de fora */
   if (usaFixa) rows = rows.map(r => ({ ...r, it: r.it.filter(t => t.fixa && Math.abs(t.h - corpo) < corpo * 0.2) })).filter(r => r.it.length);
   if (!rows.length) return { modelo: m, tipo: '', avisos, pontos: [] };
   const cw = usaFixa ? mediana(rows.flatMap(r => r.it).map(t => t.w / [...t.s].length)) : corpo * 0.5;

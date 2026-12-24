@@ -7,8 +7,8 @@ const NOME = 'Cifra de Teste.pdf';
 const LETRA = ['Cifra de teste do roteiro'];
 for (const v of ['Abro a janela devagar', 'Vejo a rua clarear', 'Pego o meu violao', 'Canto junto o refrao', 'Passa o dia sem parar', 'Volta a noite pra ficar', 'Toco agora mais uma vez', 'Fecho a conta de uma vez']) LETRA.push('C   G7   Am   F', v);
 
-async function abrir(page) {
-  await page.locator('#pdfInput').setInputFiles({ name: NOME, mimeType: 'application/pdf', buffer: pdfDeTexto(LETRA) });
+async function abrir(page, pdf = pdfDeTexto(LETRA)) {
+  await page.locator('#pdfInput').setInputFiles({ name: NOME, mimeType: 'application/pdf', buffer: pdf });
   await expect(page.locator('#pdfName')).toHaveText(NOME.replace(/\.pdf$/, ''));
   /* o Marcar sai do cabeçalho quando o app vê que é cifra com letra */
   await expect(page.locator('#markBtn')).toBeHidden();
@@ -206,4 +206,58 @@ test('no modo estudo a barra do Roteiro continua à mão', async ({ page }) => {
   await expect(page.locator('#rotBar')).toBeVisible();
   await repetir(page, 2, 4);
   await expect(page.locator('#rotReps .rep')).toHaveCount(1);
+});
+
+/* desenhos dos acordes no pé da página: nomes, dedos (3 linhas) e, na segunda fileira, um acorde só com pestana (sem número) */
+const DESENHOS = [[70, 230, 10, 'Am'], [170, 230, 10, 'E7'], [72, 212, 8, '1'], [172, 212, 8, '1'], [62, 200, 8, '2'], [182, 200, 8, '2'], [80, 188, 8, '3'], [70, 120, 10, 'A']];
+test('os diagramas de acordes não contam como linhas, e o que foi guardado antes continua valendo', async ({ page }) => {
+  /* de quando os desenhos contavam (linhas 10 a 14): repetição até um deles, uma marca e uma linha ignorada lá */
+  await page.evaluate(n => localStorage.setItem('ce_lscore:' + n, JSON.stringify({ L10: { ignore: true }, reps: [{ a: 'L7', b: 'L12', n: 2 }] })), NOME);
+  await abrir(page, pdfDeTexto(LETRA, DESENHOS));
+  await page.locator('#roteiro').click();
+  await expect(page.locator('.sheet .lnum')).toHaveCount(9);
+  await expect(info(page)).toContainText('Ordem tocada (11 linhas): 1–9, 8–9');
+});
+test('com os diagramas no começo, a repetição e o pulo guardados continuam nas mesmas linhas', async ({ page }) => {
+  /* desenhos em cima da música: L0 a L2; a última linha de dedos, colada no título, sempre contou junto com ele (L3).
+     O pulo guardado diz 6 (L5) */
+  const cima = [[70, 830, 10, 'Am'], [170, 830, 10, 'E7'], [72, 820, 8, '1'], [172, 820, 8, '1'], [62, 811, 8, '2'], [182, 811, 8, '2'], [80, 802, 8, '3']];
+  await page.evaluate(n => localStorage.setItem('ce_lscore:' + n, JSON.stringify({ L7: { jump: 6 }, L6: { fine: true }, reps: [{ a: 'L4', b: 'L5', n: 2 }] })), NOME);
+  await abrir(page, pdfDeTexto(LETRA, cima));
+  await page.locator('#roteiro').click();
+  await expect(page.locator('.sheet .lnum')).toHaveCount(9);
+  /* repetição nas linhas 2 e 3; a 5 pula para a 3; a música acaba na 4 */
+  await expect(page.locator('#rotReps [data-k=a]')).toHaveValue('2');
+  await expect(page.locator('#rotReps [data-k=b]')).toHaveValue('3');
+  await linha(page, 5).click();
+  await expect(page.locator('.sheet .pop [data-k=jump]')).toHaveValue('3');
+  await page.locator('.sheet .pop [data-k=jump]').fill('2');
+  await page.locator('.sheet .pop [data-k=jump]').press('Tab');
+  await expect(page.locator('.sheet .pop [data-k=jump]')).toHaveValue('2');
+  expect((await guardado(page, 'ce_lscore:')).L7).toEqual({ jump: 5 });
+});
+test('sem Roteiro, a rolagem termina na última linha da música, e não nos diagramas', async ({ page }) => {
+  await abrir(page, pdfDeTexto(LETRA, DESENHOS));
+  const fim = await page.evaluate(async () => (await import('/js/tempo.js')).timeMap(180000).pts.at(-1).pf);
+  expect(fim).toBeGreaterThan(0.6);
+  expect(fim).toBeLessThan(0.73); /* os desenhos começam em (842 - 230 - 10) / 842 = 0,715 */
+});
+test('página com pouco texto e desenhos de acordes não é lida como escaneada', async ({ page }) => {
+  let ocr = 0;
+  page.on('request', r => { if (r.url().includes('tesseract')) ocr++; });
+  /* menos de 120 letras na página: sem os desenhos, o app chamaria o OCR */
+  const curta = ['Cifra curta', 'C   G7', 'Abro a janela', 'Am   F', 'Vejo a rua', 'C   G7', 'Fecho a conta'];
+  await abrir(page, pdfDeTexto(curta, DESENHOS));
+  await page.locator('#roteiro').click();
+  await expect(page.locator('.sheet .lnum')).toHaveCount(4);
+  expect(ocr).toBe(0);
+});
+test('com diagramas no começo, repetições dentro e depois de outra tocam nas linhas certas', async ({ page }) => {
+  const cima = [[70, 830, 10, 'Am'], [170, 830, 10, 'E7'], [72, 820, 8, '1'], [172, 820, 8, '1'], [62, 811, 8, '2'], [182, 811, 8, '2'], [80, 802, 8, '3']];
+  /* L3 é a linha 1. A de fora vai da linha 2 à 5, a de dentro da 3 à 4, e depois a linha 2 toca mais uma vez */
+  await page.evaluate(n => localStorage.setItem('ce_lscore:' + n, JSON.stringify({ reps: [{ a: 'L4', b: 'L7', n: 2, dentro: [{ a: 'L5', b: 'L6', n: 2 }], depois: [{ a: 'L4', b: 'L4', n: 1 }] }] })), NOME);
+  await abrir(page, pdfDeTexto(LETRA, cima));
+  await page.locator('#roteiro').click();
+  await expect(page.locator('.sheet .lnum')).toHaveCount(9);
+  await expect(info(page)).toContainText('1–4, 3–5, 2–4, 3–5, 2, 6–9');
 });

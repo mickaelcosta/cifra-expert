@@ -3,6 +3,7 @@
 import { store } from './util.js';
 import { avisarErro } from './erros.js';
 import { toks } from './nomes.js';
+import { itensDeDiagrama } from './linhas-de-diagrama.js';
 import { S, flash } from './app.js';
 
 /* ---------- OCR (cifras escaneadas, que são só imagem) ---------- */
@@ -54,7 +55,7 @@ async function ocrPage(page, vp, name, i, n, tok) {
 
 /* linhas de texto do PDF (para casar com a letra) */
 const CHORD = /^\(?[A-G][#b♯♭]?(m|M|maj|min|dim|aug|sus|add|°|º|ø|\+|-)?[0-9]*(\([^)]*\))?(M|maj|sus|add)?[0-9]*(\/[A-G][#b♯♭]?)?\)?$/;
-/* lê o texto de todas as páginas e preenche S.rows (linhas: { pf, fx, text }), S.items (palavras com posição
+/* lê o texto de todas as páginas e preenche S.rows (linhas: { pf, fx, text, diagrama }; diagrama = a linha é só desenho de acordes), S.items (palavras com posição
    na página: fx/fy em fração; x, y da base, h e w em pontos; f = fonte, que o conversor.js usa) e S.lyric (as linhas que parecem letra, não acordes). Sobe S.ver para os modelos recalcularem. */
 export async function readRows(tok) {
   const rows = [], items = [];
@@ -69,29 +70,33 @@ export async function readRows(tok) {
       return { x, y, h, w: it.width * vp.scale, s: it.str, f: it.fontName };
     });
     /* página escaneada (sem texto, ou só um cabeçalho): lê a imagem com OCR */
-    if (items0.reduce((n, it) => n + it.s.trim().length, 0) < OCR_MIN) {
+    /* página com pouco texto porque só tem desenhos de acordes não é escaneada: o OCR leria os traços como letras */
+    const soDesenhos = () => { const d = itensDeDiagrama([...items, ...items0.map(it => ({ ...it, pi: i }))]); return [...d].some(t => t.pi === i); };
+    if (items0.reduce((n, it) => n + it.s.trim().length, 0) < OCR_MIN && !soDesenhos()) {
       const o = await ocrPage(p.page, vp, S.name, i, S.pages.length, tok);
       if (S.tok !== tok) return;
       /* o texto que o PDF já tem (ex.: o rodapé "CD – … – MÚSICA") vale mais que o OCR da mesma linha */
       if (o) items0 = items0.concat(o.filter(w => !items0.some(it => Math.abs(it.y - w.y) < Math.max(it.h, w.h) * 0.8)));
     }
     items0.sort((a, b) => a.y - b.y || a.x - b.x);
-    for (const it of items0) items.push({ pi: i, fx: it.x / vp.width, fy: (it.y - it.h / 2) / vp.height, s: it.s, x: it.x, y: it.y, h: it.h, w: it.w, f: it.f || '' });
+    for (const it of items0) items.push(it.item = { pi: i, fx: it.x / vp.width, fy: (it.y - it.h / 2) / vp.height, s: it.s, x: it.x, y: it.y, h: it.h, w: it.w, f: it.f || '' });
     let row = null;
     for (const it of items0) {
       if (!row || Math.abs(it.y - row.y) > Math.max(2, it.h * 0.35)) { row = { y: it.y, h: it.h, parts: [] }; rows.push(row); row.pf = i; row.vh = vp.height; row.vw = vp.width; }
       row.parts.push(it);
     }
   }
+  const diag = itensDeDiagrama(items);
   S.rows = rows.map(r => {
     r.parts.sort((a, b) => a.x - b.x);
     let t = '', end = -1e9;
     for (const it of r.parts) { t += (it.x - end > it.h * 0.2 ? ' ' : '') + it.s; end = it.x + it.w; }
     t = t.replace(/\s+/g, ' ').trim();
-    return { pf: r.pf + Math.max(0, (r.y - r.h) / r.vh), fx: r.parts[0].x / r.vw, text: t };
+    return { pf: r.pf + Math.max(0, (r.y - r.h) / r.vh), fx: r.parts[0].x / r.vw, text: t, diagrama: r.parts.every(it => diag.has(it.item)) };
   });
   S.items = items;
   S.lyric = S.rows.filter(r => {
+    if (r.diagrama) return false;
     const w = r.text.split(' ').filter(x => !/^[|\-–.:x0-9]+$/i.test(x));
     if (!w.length || !/\p{L}{2}/u.test(r.text)) return false;
     return w.filter(x => CHORD.test(x)).length / w.length < 0.6 && toks(r.text).length > 0;
