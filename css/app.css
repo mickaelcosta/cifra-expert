@@ -421,15 +421,19 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 /* barra do Roteiro da letra: Marcar e uma etiqueta por repetição (cor da faixa na margem da cifra em --c) */
 .rotbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 16px;background:var(--paper);border-bottom:1px solid var(--line);font-size:14px;max-height:34%;overflow:auto;flex:none}
 .rotbar[hidden],.rotbar [hidden],.rotbar #rotNova[hidden]{display:none}
-.rotbar #rotReps{display:contents}
+/* uma repetição por linha, com recuo para a que fica dentro de outra */
+.rotbar #rotReps{display:flex;flex-direction:column;align-items:flex-start;gap:6px;flex:1 0 100%;min-width:0}
+.rotbar #rotReps:empty{display:none}
 .rotbar #rotNova{display:flex;align-items:center;gap:8px}
 .rotbar button{min-height:36px;padding:0 14px;font-size:14px;background:transparent;color:var(--ink);border:1px solid var(--line)}
 .rotbar #rotMark[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#000}
-.rotbar .rep{display:flex;align-items:center;gap:6px;border:1px solid var(--c);border-radius:999px;padding:3px 4px}
+.rotbar .rep{flex:none;margin-left:calc(min(var(--nivel,0),4)*20px);max-width:100%;flex-wrap:wrap;display:flex;align-items:center;gap:6px;border:1px solid var(--c);border-radius:18px;padding:3px 4px}
 .rotbar .rep b{background:var(--c);color:#fff;border-radius:999px;min-width:28px;height:28px;padding:0 6px;display:grid;place-content:center}
 .rotbar .rep label{display:flex;align-items:center;gap:4px}
 .rotbar .rep input{width:46px;min-height:28px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:center;padding:0;-moz-appearance:textfield}
 .rotbar .rep input::-webkit-inner-spin-button{display:none}
+.rotbar .rep select{min-height:30px;max-width:170px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 4px}
+.rotbar .rep select:disabled{opacity:.6}
 .rotbar .rep output{font-weight:700;min-width:24px;text-align:center}
 .rotbar .rep button{width:30px;min-height:30px;padding:0;font-size:16px}
 .rotbar .rep button:disabled{opacity:.4;cursor:default}
