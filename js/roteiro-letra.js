@@ -3,12 +3,12 @@ import { $, store, esc } from './util.js';
 import { S, pxOf, drawMarks, popId, setPopId, closePop, openPop, aVistaDaJanela, infoUi, saveMarks, flash, marking, setMarking } from './app.js';
 import { lerp, isScore } from './tempo.js';
 import { alignLyrics } from './letra.js';
-import { MAX_VEZES, letraDe, emOrdem, migrar, ordemTocada } from './repeticoes.js';
+import { MAX_VEZES, letraDe, migrar, ordemTocada, planas, criar, apagar, mudarTrecho, lugares, mover } from './repeticoes.js';
 
 /* ---------- Roteiro das cifras com letra (sem compassos) ---------- */
 /* linhas da cifra para o Roteiro da letra (com cache em S.line até S.ver mudar):
    { U: [{ id: 'L<n>', pf0, pf1, text, lyric, chords, ignore, jump, fine }],
-     reps: [{ a, b, n, nome }] (índices de U), order: índices de U na ordem tocada }.
+     reps: [{ a, b, n, nome, nivel, pai, modo, no }] (a e b: índices de U; no: a repetição em S.ledits.reps), order: índices de U na ordem tocada }.
    O id conta também as linhas de diagramas de acordes, que ficam fora de U: assim o que já estava guardado por linha
    continua na linha certa. Por isso id e número na tela (índice + 1) podem ser diferentes.
    Linha de acordes + linha de letra logo abaixo viram uma linha só; um bloco de tablatura também. */
@@ -48,9 +48,11 @@ export function lineModel() {
   const idx = id => U.findIndex(u => num(u.id) >= num(id)), idxFim = id => num(id) <= ultima ? U.findLastIndex(u => num(u.id) <= num(id)) : -1;
   /* o pulo é guardado como o número do id + 1 (o número que a linha tinha na tela antes de os diagramas saírem) */
   for (const u of U) { const e = ed[u.id] || {}; Object.assign(u, { ignore: !!e.ignore, jump: e.jump ? idx('L' + (e.jump - 1)) + 1 : 0, fine: !!e.fine }); }
-  /* `i` é a posição em S.ledits.reps; repetição de linha que não existe mais (outro PDF com o mesmo nome) fica de fora */
-  const reps = (ed.reps || []).map((x, i) => ({ i, a: idx(x.a), b: idxFim(x.b), n: x.n, nome: letraDe(i) })).filter(x => x.a >= 0 && x.b >= x.a);
-  const order = ordemTocada(U, reps);
+  /* a árvore vira uma lista em ordem de leitura; `i` é a posição nela. Repetição de linha que não existe mais (outro PDF
+     com o mesmo nome) fica de fora */
+  const todas = planas(ed.reps), nomeDe = no => letraDe(todas.findIndex(x => x.no === no));
+  const reps = todas.map(({ no, pai, modo, nivel }, i) => ({ i, no, a: idx(no.a), b: idxFim(no.b), n: no.n, nome: letraDe(i), nivel, modo, pai: pai && nomeDe(pai) })).filter(x => x.a >= 0 && x.b >= x.a);
+  const order = ordemTocada(U, ed.reps, idx, idxFim);
   S.line = { U, reps, order };
   return S.line;
 }
@@ -159,7 +161,6 @@ let nova = null;
 export const escolhendo = () => !!nova;
 export function novaRepeticao(a = null) { if (marking) setMarking(false); closePop(); nova = { a }; drawMarks(); infoUi(); }
 export function cancelarRepeticao() { if (!nova) return; nova = null; drawMarks(); infoUi(); }
-const existe = (a, b, menos = -1) => (S.ledits.reps || []).some((x, i) => i !== menos && x.a === a && x.b === b);
 /* clique numa linha enquanto a repetição é criada: o primeiro é o início, o segundo é o fim (em qualquer ordem) */
 export function escolherLinha(id) {
   const lm = lineModel(), i = lm ? lm.U.findIndex(u => u.id === id) : -1;
@@ -167,27 +168,37 @@ export function escolherLinha(id) {
   if (nova.a == null) { nova.a = i; drawMarks(); return; }
   const a = lm.U[Math.min(nova.a, i)].id, b = lm.U[Math.max(nova.a, i)].id;
   nova = null;
-  if (existe(a, b)) flash('Esse trecho já é uma repetição. Mude a quantidade de vezes na barra do Roteiro.');
-  else { S.ledits.reps = emOrdem([...(S.ledits.reps || []), { a, b, n: 2 }]); salvar(); }
+  const reps = S.ledits.reps || [], r = criar(reps, a, b);
+  if (r === 'igual') flash('Esse trecho já é uma repetição. Mude a quantidade de vezes na barra do Roteiro.');
+  else {
+    S.ledits.reps = reps; salvar();
+    if (r === 'depois') { const x = lineModel().reps.findLast(x => x.modo === 'depois' && !x.nivel); flash(`Esse trecho já repetia. A nova repetição, ${x.nome}, toca depois da ${x.pai}.`); }
+  }
   drawMarks(); infoUi();
 }
 /* desenha a barra; lm = null esconde. Os itens são atualizados no lugar, sem refazer: ao sair de um campo clicando
-   num botão, refazer a lista entre o apertar e o soltar faria o clique se perder */
+   num botão, refazer a lista entre o apertar e o soltar faria o clique se perder. Cada item é de uma repetição (`_no`) e
+   muda de posição com ela: se o clique caísse no item de outra, mudaria a repetição errada */
 export function drawRoteiroBar(lm) {
   $('rotBar').hidden = !lm;
   if (!lm) return;
   const box = $('rotReps');
-  while (box.children.length > lm.reps.length) box.lastChild.remove();
-  while (box.children.length < lm.reps.length) {
-    const c = document.createElement('span');
-    c.className = 'rep'; c.setAttribute('role', 'group');
-    c.innerHTML = `<b></b><label>linha <input type="number" data-k="a" min="1"></label><label>até <input type="number" data-k="b" min="1"></label>
-      <button type="button" data-k="menos">−</button><output></output><button type="button" data-k="mais">+</button><button type="button" data-k="apagar">×</button>`;
-    box.append(c);
-  }
+  const velhos = new Map([...box.children].map(c => [c._no, c]));
+  lm.reps.forEach((x, k) => {
+    let c = velhos.get(x.no);
+    velhos.delete(x.no);
+    if (!c) {
+      c = document.createElement('span');
+      c._no = x.no; c.className = 'rep'; c.setAttribute('role', 'group');
+      c.innerHTML = `<b></b><label>linha <input type="number" data-k="a" min="1"></label><label>até <input type="number" data-k="b" min="1"></label>
+        <button type="button" data-k="menos">−</button><output></output><button type="button" data-k="mais">+</button><select data-k="lugar"></select><button type="button" data-k="apagar">×</button>`;
+    }
+    if (box.children[k] !== c) box.insertBefore(c, box.children[k] || null);
+  });
+  velhos.forEach(c => c.remove());
   lm.reps.forEach((x, k) => {
     const c = box.children[k], q = s => c.querySelector(s), nome = 'repetição ' + x.nome;
-    c.dataset.i = x.i; c.style.setProperty('--c', corDe(x.i));
+    c.style.setProperty('--c', corDe(x.i)); c.style.setProperty('--nivel', x.nivel);
     c.setAttribute('aria-label', 'Repetição ' + x.nome);
     q('b').textContent = x.nome;
     for (const [s, v, r] of [['a', x.a, 'Primeira'], ['b', x.b, 'Última']]) {
@@ -198,22 +209,30 @@ export function drawRoteiroBar(lm) {
     }
     q('output').textContent = x.n + 'x';
     q('output').title = 'Quantas vezes o trecho toca';
-    q('[data-k=menos]').disabled = x.n <= 2; q('[data-k=mais]').disabled = x.n >= MAX_VEZES;
+    q('[data-k=menos]').disabled = x.n <= minVezes(x); q('[data-k=mais]').disabled = x.n >= MAX_VEZES;
+    const sel = q('select'), ops = lugares(S.ledits.reps, x.no), nomeDe = no => lm.reps.find(y => y.no === no)?.nome || '?';
+    const html = ops.map((o, i) => `<option value="${i}"${o.atual ? ' selected' : ''}>${o.alvo ? o.modo + ' da ' + nomeDe(o.alvo) : 'na ordem das linhas'}</option>`).join('');
+    /* só refaz as opções quando mudam: refazer fecharia a lista aberta */
+    if (sel._html !== html) { sel._html = html; sel.innerHTML = html; }
+    sel._ops = ops; sel.disabled = ops.length < 2;
+    sel.title = 'Quando a ' + nome + ' acontece'; sel.setAttribute('aria-label', sel.title);
     for (const [s, t] of [['menos', 'Tocar uma vez a menos a '], ['mais', 'Tocar uma vez a mais a '], ['apagar', 'Apagar a ']]) { q(`[data-k=${s}]`).title = t + nome; q(`[data-k=${s}]`).setAttribute('aria-label', t + nome); }
   });
   $('rotAdd').hidden = !!nova; $('rotNova').hidden = !nova;
   $('rotMsg').textContent = nova?.a == null ? 'Clique na primeira linha do trecho.' : 'Começa na linha ' + (nova.a + 1) + '. Agora clique na última.';
 }
+/* a que vem depois de outra já é uma volta a mais, então 1 vez faz diferença; a comum precisa de 2 para repetir */
+const minVezes = x => x.modo === 'depois' ? 1 : 2;
 export function iniciarRoteiroLetra() {
   $('rotMark').onclick = () => setMarking(!marking);
   $('rotAdd').onclick = () => novaRepeticao();
   $('rotCancel').onclick = cancelarRepeticao;
-  const doItem = ev => { const el = ev.target.closest('[data-k]'), i = +el?.closest('.rep')?.dataset.i, x = el && S?.ledits.reps?.[i]; return x ? { k: el.dataset.k, el, i, x } : {}; };
+  const doItem = ev => { const el = ev.target.closest('[data-k]'), no = el?.closest('.rep')?._no, x = no && lineModel()?.reps.find(y => y.no === no); return x ? { k: el.dataset.k, el, no, x } : {}; };
   $('rotReps').addEventListener('click', ev => {
-    const { k, i, x } = doItem(ev);
-    if (k === 'menos') x.n = Math.max(2, x.n - 1);
-    else if (k === 'mais') x.n = Math.min(MAX_VEZES, x.n + 1);
-    else if (k === 'apagar') { S.ledits.reps.splice(i, 1); closePop(); }
+    const { k, no, x } = doItem(ev);
+    if (k === 'menos') no.n = Math.max(minVezes(x), no.n - 1);
+    else if (k === 'mais') no.n = Math.min(MAX_VEZES, no.n + 1);
+    else if (k === 'apagar') { apagar(S.ledits.reps, no); closePop(); }
     else return;
     salvar(); drawMarks();
   });
@@ -222,14 +241,15 @@ export function iniciarRoteiroLetra() {
   $('rotReps').addEventListener('focusout', ev => { delete ev.target.dataset.digitando; });
   $('rotReps').addEventListener('change', ev => {
     delete ev.target.dataset.digitando;
-    const { k, el, i, x } = doItem(ev), lm = lineModel();
+    const { k, el, no, x } = doItem(ev), lm = lineModel();
+    if (k === 'lugar') { const o = el._ops[+el.value]; if (o && !o.atual) { mover(S.ledits.reps, no, o.modo, o.alvo); closePop(); salvar(); } drawMarks(); return; }
     if (!x || !lm || (k !== 'a' && k !== 'b')) return;
-    const n = parseInt(el.value) - 1, lin = id => lm.U.findIndex(u => u.id === id);
+    const n = parseInt(el.value) - 1;
     if (n >= 0 && n < lm.U.length) {
       /* o início não passa do fim: o outro lado acompanha */
-      const a = k === 'a' ? n : Math.min(lin(x.a), n), b = k === 'b' ? n : Math.max(lin(x.b), n);
-      if (existe(lm.U[a].id, lm.U[b].id, i)) flash('Esse trecho já é uma repetição.');
-      else { x.a = lm.U[a].id; x.b = lm.U[b].id; salvar(); }
+      const a = k === 'a' ? n : Math.min(x.a, n), b = k === 'b' ? n : Math.max(x.b, n);
+      if (mudarTrecho(S.ledits.reps, no, lm.U[a].id, lm.U[b].id)) salvar();
+      else flash('Esse trecho já é uma repetição.');
     }
     drawMarks();
   });
@@ -244,7 +264,7 @@ export function openLinePop(id) {
   const ck = (k, label) => `<label><input type="checkbox" data-k="${k}"${u[k] ? ' checked' : ''}> ${label}</label>`;
   pop.innerHTML = `<b>Linha ${i + 1}</b><small>${esc(u.text.slice(0, 80))}</small>
     ${ck('ignore', 'Ignorar esta linha')}
-    ${lm.reps.filter(x => x.a <= i && x.b >= i).map(x => `<small>Repetição ${x.nome}: linhas ${x.a + 1} a ${x.b + 1}, ${x.n} vezes</small>`).join('')}
+    ${lm.reps.filter(x => x.a <= i && x.b >= i).map(x => `<small>Repetição ${x.nome}: linhas ${x.a + 1} a ${x.b + 1}, ${x.n} ${x.n > 1 ? 'vezes' : 'vez'}${x.pai ? ', ' + x.modo + ' da ' + x.pai : ''}</small>`).join('')}
     <label class="in">Depois desta linha, pular para a linha <input type="number" data-k="jump" min="1" max="${lm.U.length}" value="${u.jump || ''}" placeholder="—"></label>
     ${ck('fine', 'Fim da música aqui (depois do pulo)')}
     <div class="acts"><button type="button" data-a="rep">Começar uma repetição aqui</button><button type="button" data-a="reset">Voltar ao normal</button><button type="button" data-a="close">Pronto</button></div>`;

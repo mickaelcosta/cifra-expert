@@ -71,6 +71,72 @@ test('várias repetições, cada uma com início, fim e quantidade, e ficam guar
   expect(await guardado(page, 'ce_lscore:')).toBe(null);
 });
 
+test('repetição dentro de outra e depois de outra, cada uma independente', async ({ page }) => {
+  await abrir(page);
+  await page.locator('#roteiro').click();
+  await repetir(page, 2, 5); await repetir(page, 3, 4); await repetir(page, 7, 8);
+  const reps = page.locator('#rotReps .rep'), lugar = n => reps.nth(n).locator('[data-k=lugar]');
+  await expect(reps.locator('b')).toHaveText(['A', 'B', 'C']);
+  await expect(lugar(1).locator('option:checked')).toHaveText('dentro da A');
+  await expect(lugar(2).locator('option:checked')).toHaveText('na ordem das linhas');
+  /* a de dentro aparece com recuo */
+  const x = n => reps.nth(n).evaluate(e => e.getBoundingClientRect().left);
+  expect(await x(1)).toBeGreaterThan(await x(0) + 10);
+  expect(await x(2)).toBe(await x(0));
+  await reps.nth(1).locator('[data-k=mais]').click();
+  await expect(info(page)).toContainText('Ordem tocada (23 linhas): 1–4, 3–4, 3–5, 2–4, 3–4, 3–8, 7–9');
+
+  /* B passa a tocar depois da C; o trecho e as vezes dela continuam */
+  await lugar(1).selectOption({ label: 'depois da C' });
+  await expect(reps.locator('b')).toHaveText(['A', 'B', 'C']);
+  await expect(lugar(2).locator('option:checked')).toHaveText('depois da B');
+  await expect(info(page)).toContainText('Ordem tocada (21 linhas): 1–5, 2–8, 7–8, 3–4, 3–4, 3–4, 9');
+  await expect(reps.locator('output')).toHaveText(['2x', '2x', '3x']);
+  await reps.nth(2).locator('[data-k=menos]').click(); await reps.nth(2).locator('[data-k=menos]').click();
+  await expect(info(page)).toContainText('7–8, 3–4, 9');
+  await linha(page, 3).click();
+  await expect(page.locator('.sheet .pop')).toContainText('Repetição C: linhas 3 a 4, 1 vez, depois da B');
+  await page.keyboard.press('Escape');
+  const salvo = { reps: [{ a: 'L1', b: 'L4', n: 2 }, { a: 'L6', b: 'L7', n: 2, depois: [{ a: 'L2', b: 'L3', n: 1 }] }] };
+  expect(await guardado(page, 'ce_lscore:')).toEqual(salvo);
+  await page.reload();
+  await abrir(page);
+  await page.locator('#roteiro').click();
+  await expect(lugar(2).locator('option:checked')).toHaveText('depois da B');
+});
+
+test('com a música, a cifra anda pelas linhas na ordem da árvore', async ({ page }) => {
+  await abrir(page);
+  await page.locator('#roteiro').click();
+  await repetir(page, 2, 5); await repetir(page, 3, 4); await repetir(page, 7, 8);
+  await repetir(page, 3, 4); /* já repete: a nova, D, toca 1 vez depois da C */
+  await expect(info(page)).toContainText('A nova repetição, D, toca depois da C.');
+  const ordem = [1, 2, 3, 4, 3, 4, 5, 2, 3, 4, 3, 4, 5, 6, 7, 8, 7, 8, 3, 4, 9];
+  const dur = await page.evaluate(() => document.getElementById('audio').duration);
+  for (const k of [2, 4, 7, 10, 13, 16, 18, 20]) {
+    await audio.irPara(page, (k + 0.5) / ordem.length * dur);
+    /* linha em que o cursor está (com poll: ele só anda no quadro seguinte do laço frame()) */
+    await expect.poll(() => page.evaluate(() => {
+      const y = document.querySelector('.sheet .cursor').getBoundingClientRect().top;
+      return [...document.querySelectorAll('.sheet .lnum')].findLastIndex(b => b.getBoundingClientRect().top <= y) + 1;
+    }), { timeout: 3000 }).toBe(ordem[k]);
+  }
+});
+
+test('mudar o trecho e, com o mesmo clique, as vezes: vale para a mesma repetição, mesmo que a ordem mude', async ({ page }) => {
+  await abrir(page);
+  await page.locator('#roteiro').click();
+  await repetir(page, 2, 3); await repetir(page, 5, 6);
+  const reps = page.locator('#rotReps .rep');
+  /* A (2 a 3) vai para o fim da música e passa a ser a B; a outra não muda */
+  await reps.nth(0).locator('[data-k=b]').fill('8');
+  await reps.nth(0).locator('[data-k=b]').press('Tab');
+  await reps.nth(0).locator('[data-k=a]').fill('7');
+  await reps.nth(0).locator('[data-k=mais]').click();
+  await expect.poll(async () => (await guardado(page, 'ce_lscore:')).reps.map(r => r.a + r.b)).toEqual(['L4L5', 'L6L7']);
+  expect((await guardado(page, 'ce_lscore:')).reps[0].n).toBe(2);
+});
+
 test('começar pelo quadro da linha; Esc cancela; trecho igual não duplica', async ({ page }) => {
   await abrir(page);
   await page.locator('#roteiro').click();
@@ -185,4 +251,13 @@ test('página com pouco texto e desenhos de acordes não é lida como escaneada'
   await page.locator('#roteiro').click();
   await expect(page.locator('.sheet .lnum')).toHaveCount(4);
   expect(ocr).toBe(0);
+});
+test('com diagramas no começo, repetições dentro e depois de outra tocam nas linhas certas', async ({ page }) => {
+  const cima = [[70, 830, 10, 'Am'], [170, 830, 10, 'E7'], [72, 820, 8, '1'], [172, 820, 8, '1'], [62, 811, 8, '2'], [182, 811, 8, '2'], [80, 802, 8, '3']];
+  /* L3 é a linha 1. A de fora vai da linha 2 à 5, a de dentro da 3 à 4, e depois a linha 2 toca mais uma vez */
+  await page.evaluate(n => localStorage.setItem('ce_lscore:' + n, JSON.stringify({ reps: [{ a: 'L4', b: 'L7', n: 2, dentro: [{ a: 'L5', b: 'L6', n: 2 }], depois: [{ a: 'L4', b: 'L4', n: 1 }] }] })), NOME);
+  await abrir(page, pdfDeTexto(LETRA, cima));
+  await page.locator('#roteiro').click();
+  await expect(page.locator('.sheet .lnum')).toHaveCount(9);
+  await expect(info(page)).toContainText('1–4, 3–5, 2–4, 3–5, 2, 6–9');
 });
