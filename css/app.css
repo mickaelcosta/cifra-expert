@@ -998,3 +998,12 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 @media(max-height:500px){.anotbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.anotbar .anG{flex:none}.anotbar .anFim{position:sticky;right:0;background:var(--paper);box-shadow:-8px 0 8px var(--paper)}}
 /* "Entrar com o Spotify" não fica colado no campo do Client ID */
 #appLogin{margin-bottom:14px}
+
+/* Sobre, privacidade e termos: links discretos na tela inicial e no menu de abrir */
+.legal{display:flex;justify-content:center;flex-wrap:wrap;gap:0 18px;font-size:14px}
+.legal a{color:var(--mute);min-height:44px;display:flex;align-items:center}
+#pickMenu .legal{border-top:1px solid var(--line);padding:0 12px}
+.wl .wTermos{text-align:center}
+.wl a,.inst a{color:inherit}
+.inst.termos{grid-template-columns:1fr}
+.gd .lk{justify-self:start;background:none;color:var(--ink);text-decoration:underline;padding:0;min-height:44px}

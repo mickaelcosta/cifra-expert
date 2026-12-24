@@ -160,6 +160,43 @@ function sair(semAviso) {
   ui();
 }
 
+/* ---------- Apagar a conta ----------
+   A função apagar_conta (esquema.sql) recusa enquanto houver arquivo no Storage. Ela é chamada antes de apagar qualquer
+   coisa: se não existir ou o servidor falhar, a conta fica inteira. Devolve '' ou o motivo da falha. */
+const apagarNoServidor = () => req('/rest/v1/rpc/apagar_conta', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+  .then(() => true, e => { if (e.status === 400) return false; throw e; }); /* 400 = ainda há arquivos */
+async function apagarArquivos(uid) {
+  const json = b => ({ headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+  for (let antes = ''; ;) {
+    const lista = await (await req('/storage/v1/object/list/cifras', { method: 'POST', ...json({ prefix: uid, limit: 1000, offset: 0 }) })).json();
+    if (!lista.length) return;
+    /* o servidor disse que apagou, mas o arquivo continua lá: para, em vez de repetir para sempre */
+    if (lista[0].name === antes) throw new Error('arquivos não apagados');
+    antes = lista[0].name;
+    await req('/storage/v1/object/cifras', { method: 'DELETE', ...json({ prefixes: lista.map(a => uid + '/' + a.name) }) });
+  }
+}
+async function apagarConta() {
+  if (!navigator.onLine) return 'Sem internet. Conecte e tente de novo.';
+  /* espera a sincronização terminar e ocupa o lugar dela, para nenhum arquivo subir no meio */
+  while (ocupado) await ocupado;
+  let fim; ocupado = new Promise(ok => { fim = ok; });
+  clearTimeout(tPush);
+  try {
+    if (!await apagarNoServidor()) {
+      await apagarArquivos(conta().id);
+      if (!await apagarNoServidor()) throw new Error('apagar_conta 400');
+    }
+    sair(true);
+    return '';
+  } catch (e) {
+    console.warn('Cifra Expert: apagar conta', e);
+    if (!logado()) return 'Sua sessão terminou. Entre de novo para apagar a conta.';
+    deps.avisarErro?.('nuvem-apagar-conta', e);
+    return 'Não deu para apagar a conta agora. Tente de novo em alguns minutos.';
+  } finally { ocupado = null; fim(); ui(); }
+}
+
 /* ---------- Sincronizar ----------
    1. puxa da tabela o que mudou desde o cursor (tudo, na primeira vez desta conta neste aparelho);
    2. na primeira vez, põe na fila o que só existe aqui (migração do que já estava guardado no navegador);
@@ -350,6 +387,21 @@ export function iniciarNuvem(d) {
   };
   $('contaSync').onclick = e => { e.preventDefault(); sincronizar(); };
   $('contaSair').onclick = e => { e.preventDefault(); sair(); $('conta').close(); deps.flash('Você saiu da conta. Suas cifras continuam neste aparelho.'); };
+  $('contaApagar').onclick = () => {
+    const d = $('contaApagaPede'), msg = $('contaMsg');
+    $('contaApagaEmail').textContent = conta()?.email || '';
+    d.returnValue = '';
+    d.onclose = async () => {
+      if (d.returnValue !== 'ok') return;
+      msg.classList.remove('err'); msg.textContent = 'Apagando a conta…';
+      $('contaApagar').disabled = $('contaSair').disabled = true;
+      const erro = await apagarConta();
+      $('contaApagar').disabled = $('contaSair').disabled = false;
+      msg.classList.toggle('err', !!erro); msg.textContent = erro;
+      if (!erro) { $('conta').close(); deps.flash('Conta apagada. Suas cifras continuam neste aparelho.'); }
+    };
+    d.showModal();
+  };
   observarStore((k, v) => { if (!aplicando && logado() && vaiParaNuvem(k)) { fila.por(k); logo(); } });
   addEventListener('online', sincronizar);
   addEventListener('offline', ui);

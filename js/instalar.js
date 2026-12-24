@@ -31,6 +31,8 @@ function podeMostrar() {
 function mostrar() {
   if (!podeMostrar()) return;
   if ($('welcome')?.open) { $('welcome').addEventListener('close', () => setTimeout(mostrar, 1500), { once: true }); return; }
+  /* um aviso de cada vez, no mesmo canto da tela: primeiro o dos termos */
+  if ($('termosAviso')?.hidden === false) { $('termosOk').addEventListener('click', () => setTimeout(mostrar, 1500), { once: true }); return; }
   $('instPasso').innerHTML = ios
     ? `Toque em <b>Compartilhar</b> ${COMPARTILHAR} e depois em <b>Adicionar à Tela de Início</b>.`
     : pedido ? 'Toque em <b>Instalar</b>.'

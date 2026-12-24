@@ -5,6 +5,7 @@ import { test as base, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { VERSAO } from '../js/termos.js';
 
 const require = createRequire(import.meta.url);
 const pdfBuild = name => require.resolve('pdfjs-dist/build/' + name);
@@ -62,15 +63,18 @@ export const test = base.extend({
   storage: [{}, { option: true }],
   /* convite para instalar o app (celular/tablet): desligado, porque cobriria botões no projeto tablet */
   convite: [false, { option: true }],
-  page: async ({ page, storage, convite }, use) => {
-    await prepararPagina(page, { storage, convite });
+  /* aviso dos termos para quem já usava o app: desligado pelo mesmo motivo */
+  avisoTermos: [false, { option: true }],
+  page: async ({ page, storage, convite, avisoTermos }, use) => {
+    await prepararPagina(page, { storage, convite, avisoTermos });
     await use(page);
   }
 });
 
 /* rotas sem internet e localStorage inicial de uma página; exportado para testes que abrem um segundo aparelho
    (outro contexto do navegador, ver nuvem.spec.mjs) */
-export async function prepararPagina(page, { storage = {}, convite = false } = {}) {
+export async function prepararPagina(page, { storage = {}, convite = false, avisoTermos = false } = {}) {
+  if (!avisoTermos) await page.addInitScript(v => { try { localStorage.setItem('ce_termos', v); } catch {} }, VERSAO);
   if (!convite) await page.addInitScript(() => { try { localStorage.setItem('ce_instalar', 'ok'); } catch {} });
   const [pdfJs, pdfWorker] = await Promise.all([readFile(pdfBuild('pdf.min.js'), 'utf8'), readFile(pdfBuild('pdf.worker.min.js'), 'utf8')]);
   /* no contexto, e não só na página: o alphaTab busca arquivos também de dentro dos workers dele */

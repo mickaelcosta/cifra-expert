@@ -8,6 +8,8 @@ import { yP, yReady, yPlaying, yMeta, yId, yVol, yMuted, yRate, yPosNow, yPlayin
 import { au, fUrl, fMeta, fName, loadAudio, aItems, aRender, audioForSheet, aPlay, iniciarAudio } from './audio.js';
 import { spAbrir, REDIRECT, login, tokenReq, api, VOL_ON, VOL_OFF, vol, volMuted, pVez, pNovaVez, volSet, sdk, deviceId, pPlaying, pPos, pDur, pAt, pMeta, pUri, setPendingAuto, spCid, playUri, startSdk, render, searchTracks, iniciarSpotifyPremium } from './spotify-premium.js';
 import { eCtl, ePaused, ePos, eDur, eAt, eMeta, linkUri, linkAbrir, linkAviso, iniciarSpotifyLink } from './spotify-link.js';
+import { contar, contarAbertura } from './metricas.js';
+import { aceitar, iniciarTermos } from './termos.js';
 import { limparDadosDaApi, lembrar, guardar, esquecer, resumo, musicaDaAba, guardarMusica } from './memoria.js';
 import { lineModel, lineOn, lineMap, uRect, lineOrderText, drawLineEditor, openLinePop, lerRoteiro, linhaEm, drawRoteiroBar, escolhendo, escolherLinha, cancelarRepeticao, iniciarRoteiroLetra } from './roteiro-letra.js';
 import { lerp, timeMap, isScore, tempoNow, tempoUi, scoreMap, mRect, iniciarTempo } from './tempo.js';
@@ -87,7 +89,9 @@ export async function openPdf(file) {
     if (tok === openTok) { soltarPdf(); $('view').innerHTML = '<div class="drop"><b>Não deu para abrir o PDF</b><span>' + esc(ERRO_PDF[err.name] || err.message || err) + '</span></div>'; }
     return;
   }
-  if (tok === openTok) showDoc(doc, file.name, tok);
+  if (tok !== openTok) return;
+  showDoc(doc, file.name, tok);
+  contar('cifra', file.name === DEMO.name + '.pdf' ? 'exemplo' : 'pdf');
 }
 /* os motivos mais comuns, que o pdf.js diz em inglês */
 const ERRO_PDF = { InvalidPDFException: 'O arquivo está estragado ou não é um PDF.', PasswordException: 'O PDF tem senha. Salve uma cópia sem senha e abra de novo.' };
@@ -130,7 +134,7 @@ setInterval(() => {
   if (musAntes) { if (musAntes === musicaChave()) return; musAntes = ''; }
   const k = nome + '|' + (m.id || m.uri || m.nome);
   if (k !== musKey) { musKey = k; musT = 0; }
-  if (++musT === 5) guardarMusica(nome, m);
+  if (++musT === 5) { guardarMusica(nome, m); contar('musica', m.aba); }
 }, 1000);
 /* nome da cifra no título do cabeçalho, sem a extensão. No celular ele toma o lugar de "Cifra Expert" (css: .name.nada) */
 export function nomeTopo(nome) {
@@ -1410,7 +1414,12 @@ export function openPop(id) {
     if (a === 'reset') { delete S.edits[id]; if (S.edits[base]) delete S.edits[base].split; saveEdits(); openPop(id); }
   });
 }
-$('roteiro').onclick = () => setEditing(!editing);
+/* conta uma vez por cifra aberta: abrir e fechar o Roteiro várias vezes é o mesmo uso */
+let rotContado = 0;
+$('roteiro').onclick = () => {
+  setEditing(!editing);
+  if (editing && rotContado !== openTok) { rotContado = openTok; contar('roteiro', comLetra() ? 'letra' : 'partitura'); }
+};
 $('markBtn').onclick = () => { ritmoOpen(false); setMarking(!marking); };
 /* botão do andamento no cabeçalho: guarda Marcar, BPM, compasso, Toque, Metrônomo e Contagem. No modo estudo eles ficam soltos no menu (css: .zbar .rpop).
    Com o Marcar ligado o botão vira "Marcando" e desliga o Marcar, para não ser preciso abrir a janelinha de novo. */
@@ -1925,7 +1934,7 @@ function welcomeOpen() {
   if (!$('welcome').open) $('welcome').showModal();
 }
 function welcomeClose() { store.set('ce_welcome', '1'); if ($('welcome').open) $('welcome').close(); }
-$('welcome').addEventListener('close', () => store.set('ce_welcome', '1'));
+$('welcome').addEventListener('close', () => { store.set('ce_welcome', '1'); aceitar(); });
 $('wDemo').onclick = demoOpen;
 $('pickDemo').onclick = () => { $('wDemo').click(); };
 $('pickHelp').onclick = welcomeOpen;
@@ -1959,4 +1968,4 @@ limparDadosDaApi(store, Array.from({ length: localStorage.length }, (_, i) => lo
     tab(t === 'link' || t === 'yt' ? t : !t && store.get('ce_premium') === 'nao' ? 'yt' : 'prem');
     if (!store.get('ce_welcome') && !q.get('code')) welcomeOpen();
   }
-})();
+})().finally(() => { iniciarTermos(contarAbertura); contarAbertura(); });
