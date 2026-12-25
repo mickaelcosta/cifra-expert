@@ -149,3 +149,22 @@ test('"Com a música": conta no andamento da gravação e a música entra no com
   await expect.poll(() => mp3(a => a.paused), { timeout: 1000 }).toBe(false);
   await expect(numero(page)).toBeHidden();
 });
+
+test('"Com a música": voltar 10 s durante a contagem desiste dela e muda o lugar da música', async ({ page }) => {
+  await enviarPasta(page, 'dirInput', [['Cifras/Tab de Teste.gp', GP, ''], ['Cifras/Tab de Teste.mp3', MP3, 'audio/mpeg']]);
+  await page.locator('#tree button.f.tab').click();
+  await desenhada(page);
+  await page.locator('#tabSom').selectOption('musica');
+  await expect(page.locator('#tabTime')).toHaveText(/^0:00 \/ \d+:\d\d$/);
+  await page.locator('#tabConta').click();
+  const mp3 = fn => page.locator('#audio').evaluate(fn);
+  await mp3(a => { a.currentTime = 30; });
+  await expect(page.locator('#tabTime')).toHaveText(/^0:30/);
+  await page.locator('#tabPlay').click();
+  await expect(numero(page)).toBeVisible();
+  await page.locator('#fBack').click();
+  await expect(numero(page)).toBeHidden();
+  await page.waitForTimeout(3500); /* mais que o compasso inteiro: a música não pode entrar sozinha */
+  expect(await mp3(a => a.paused)).toBe(true);
+  expect(await mp3(a => a.currentTime)).toBeLessThan(21);
+});

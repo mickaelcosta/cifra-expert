@@ -309,7 +309,7 @@ cur().meta()     // { title, artist } da música
    menu flutuante deixa as teclas com a tab.
 10. **Contagem de entrada** (`#tabConta`, `ce_entrada`, uma escolha só para todas as tabs, desligada no começo): o botão de
    tocar da tab, o do modo estudo e o espaço passam por `tocarContando()`, que volta para o começo do compasso, conta um
-   compasso com o número grande na tela (`#entrada`, `contagem.js`) e só então toca. Tocar de novo, parar ou desligar desiste.
+   compasso com o número grande na tela (`#entrada`, `contagem.js`) e só então toca. Tocar de novo, parar, desligar ou, em "Com a música", voltar 10 s desiste.
    - No som do arquivo vale o andamento escrito vezes a velocidade. Em "Com a música" valem o começo e o andamento do
      compasso na gravação, pelas marcas de sincronia; fora da tab (introdução ou final só da gravação) a música sai de onde está.
    - O sintetizador do alphaTab demora perto de 0,1 s para soar: o app manda tocar esse tanto antes e acerta o valor a cada
@@ -689,6 +689,15 @@ Valem depois de um clique na coluna da música (ou no menu do modo estudo de uma
 tab aberta, devolve para os atalhos da tab (passo 9 das tabs).
 Com um diálogo aberto (o afinador, por exemplo) os atalhos do player e da tab ficam desligados: as teclas são do diálogo.
 Ver o comentário antes de `keyArea` em `app.js`.
+
+### Voltar 10 segundos
+
+Botão com o mesmo desenho (`.volta`) em cada player: Spotify Premium (`#pBack`), Áudio (`#fBack`), YouTube (`#yBack`, embaixo
+do vídeo), Link Spotify (`#eBack`, embaixo do player oficial) e no menu do modo estudo (`#zBack`, ao lado do tocar, porque no
+celular o player fica fora da tela enquanto se estuda). Os do YouTube e do Link só aparecem com música carregada e nunca por
+cima do player (regras dos serviços). O `#zBack` some com o som da própria tab ou com o metrônomo ligado.
+Com esse menu aberto o Sair mostra só o ícone (menos no celular de 386 a 520 px), para o botão novo não criar mais uma linha.
+Todos, e as setas ← →, passam por `pular(ms)` em `app.js`: toques seguidos se somam mesmo antes de o player avisar a posição nova.
 
 ### Trecho A–B
 

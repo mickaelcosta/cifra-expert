@@ -38,6 +38,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `dicionario.spec.mjs` | dicionário de acordes: acordes da cifra aberta, busca, nota e tipo, instrumento guardado; o diagrama na página do PDF e na cifra em texto ao passar o mouse, clicar e tocar (tablet e celular), trocar a posição, Esc, página girada e Marcar, que continua com o clique; a janelinha menor só no PC |
 | `campo.spec.mjs` | campo harmônico: consultar qualquer tom, tom e acordes da cifra aberta, os de fora do campo, tom escolhido guardado (também com a cifra transposta), cifra em graus, PDF sem acordes e a largura no celular |
 | `estudo.spec.mjs` | modo estudo, atalhos de teclado do player e tela acesa enquanto a música toca |
+| `voltar.spec.mjs` | botão "voltar 10 s" em cada player e no menu do modo estudo, toques seguidos que se somam, setas pelo mesmo caminho e o menu cabendo em celulares estreitos |
 | `instalar.spec.mjs` | convite para instalar no celular/tablet: texto do iPhone e do Android, botão Instalar, “Agora não”, espera as boas-vindas |
 | `pwa.spec.mjs` | app instalável: manifesto e ícones, abrir e ler um PDF sem internet, versão nova aparece na hora (o único com o service worker ligado) |
 | `tabs.spec.mjs` | tabs do Guitar Pro e MusicXML: abrir por “Abrir arquivo”, pela pasta e arrastando, ícone na árvore, faixas, som do próprio arquivo, faixa e zoom lembrados, trocar entre PDF e tab, excluir a tab aberta, arquivo estragado. As tabs de teste ficam em `tests/tabs/` (geradas por `node tests/tabs/gerar.mjs`) |

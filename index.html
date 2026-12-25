@@ -206,7 +206,7 @@
     </div>
     <div class="status aviso" id="aviso" role="status" hidden></div><div class="status" id="status" hidden><span id="syncCurto"></span><span id="syncInfo" aria-live="polite"></span><button id="syncMais" type="button" hidden>Como ajustar</button><button id="marksClr" hidden>Apagar marcas</button><button id="statusX" aria-label="Fechar a ajuda" title="Fechar">×</button></div><button id="helpBtn" class="helpBtn" hidden aria-label="Mostrar a ajuda" title="Mostrar a ajuda">?</button>
     <div class="zbar" id="zbar" hidden role="toolbar" aria-label="Modo estudo">
-      <button class="zi" id="zPlay" type="button" aria-label="Tocar" title="Tocar / pausar"></button>
+      <span class="zp"><button class="zi" id="zPlay" type="button" aria-label="Tocar" title="Tocar / pausar"></button><button class="zi volta" id="zBack" type="button" aria-label="Voltar 10 segundos" title="Voltar 10 segundos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="15.6" text-anchor="middle">10</text></svg></button></span>
       <span class="zt" id="zTg"></span>
       <button class="zi" id="zMore" type="button" aria-expanded="true" aria-controls="zTg" aria-label="Mostrar ou esconder as funções" title="Mostrar ou esconder as funções"><svg viewBox="0 0 24 24"><path d="M3 17v2h6v-2zM3 5v2h10V5zm10 16v-2h8v-2h-8v-2h-2v6zM7 9v2H3v2h4v2h2V9zm14 4v-2H11v2zm-6-4h2V7h4V5h-4V3h-2z"/></svg></button>
       <span class="zz"><button class="zi" id="zAnot" type="button" aria-label="Anotar" aria-pressed="false" title="Desenhe e escreva por cima da cifra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.2V21h3.8L17.8 9.9l-3.7-3.7zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8L18.9 8.8z"/></svg></button><button class="zi" id="zOut" type="button" aria-label="Diminuir zoom" title="Diminuir zoom"><svg viewBox="0 0 24 24"><path d="M5 11h14v2H5z"/></svg></button><button class="zi" id="zIn" type="button" aria-label="Aumentar zoom" title="Aumentar zoom"><svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button></span>
@@ -232,6 +232,8 @@
       </form>
       <small id="eMsg" role="status" hidden></small>
       <div class="embed" id="embedBox" hidden><div id="embed"></div></div>
+      <!-- fora do player e sem cobri-lo: as regras do Spotify pedem o player dele sem alteração -->
+      <button class="ghost volta" id="eBack" type="button" hidden aria-label="Voltar 10 segundos" title="Voltar 10 segundos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="15.6" text-anchor="middle">10</text></svg>Voltar 10 s</button>
       <small>No app do Spotify: Compartilhar → Copiar link da música.</small>
       <small>A música completa toca se você estiver logado no Spotify neste navegador (open.spotify.com); sem login, o Spotify toca só uma prévia de 30 segundos. O volume e a troca de música ficam no Premium: o player do Spotify não deixa o app mexer neles.</small>
     </div>
@@ -248,12 +250,11 @@
           <p class="title" id="yTitle">Nenhum vídeo carregado</p>
           <p class="artist" id="yInfo">Abra uma cifra e a música é procurada no YouTube, ou busque acima.</p>
         </div>
+        <button class="ghost volta" id="yBack" type="button" hidden aria-label="Voltar 10 segundos" title="Voltar 10 segundos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="15.6" text-anchor="middle">10</text></svg>Voltar 10 s</button>
         <!-- o vídeo do YouTube já tem seus controles: estes ficam escondidos e só os atalhos de teclado valem -->
         <div id="yCtl" hidden>
         <div class="ctrls">
-          <button class="sm" id="yBack" aria-label="Voltar 10 segundos">−10s</button>
           <button class="play" id="yPlay" aria-label="Tocar"></button>
-          <button class="sm" id="yFwd" aria-label="Avançar 10 segundos">+10s</button>
         </div>
         <div class="prog"><span id="yCur">0:00</span><div class="track" id="yTrack"><i id="yFill"></i></div><span id="yDur">0:00</span></div>
         <div class="vol"><button class="ic" id="yMute" type="button" aria-label="Tirar o som" title="Tirar o som"></button><input type="range" id="yVol" min="0" max="100" step="1" aria-label="Volume do YouTube"><span id="yVolOut"></span></div>
@@ -316,11 +317,9 @@
           <div class="ctrls">
             <button class="ic" id="pShuf" aria-pressed="false" disabled title="Ordem aleatória (escolha uma playlist para usar)" aria-label="Ordem aleatória"><svg viewBox="0 0 24 24"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></button>
             <button class="ic" id="pPrev" disabled title="Música anterior (escolha uma playlist para usar)" aria-label="Música anterior"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
-            <button class="sm" id="pBack" aria-label="Voltar 10 segundos" hidden>−10s</button>
             <button class="play" id="pPlay" aria-label="Tocar"></button>
-            <button class="sm" id="pFwd" aria-label="Avançar 10 segundos" hidden>+10s</button>
             <button class="ic" id="pNext" disabled title="Próxima música (escolha uma playlist para usar)" aria-label="Próxima música"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
-            <span class="ic" aria-hidden="true"></span>
+            <button class="ic volta" id="pBack" type="button" aria-label="Voltar 10 segundos" title="Voltar 10 segundos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="15.6" text-anchor="middle">10</text></svg></button>
           </div>
           <div class="prog"><span id="pCur">0:00</span><div class="track" id="pTrack"><i id="pFill"></i></div><span id="pDur">0:00</span></div>
           <div class="vol"><button class="ic" id="pMute" type="button" aria-label="Tirar o som" title="Tirar o som"></button><input type="range" id="pVol" min="0" max="100" step="1" aria-label="Volume"><span id="pVolOut"></span></div>
@@ -356,6 +355,7 @@
         <audio id="audio" preload="auto"></audio>
         <div class="aud" id="fBar">
           <button class="ic" id="fPlay" type="button" aria-label="Tocar"></button>
+          <button class="ic volta" id="fBack" type="button" aria-label="Voltar 10 segundos" title="Voltar 10 segundos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="15.6" text-anchor="middle">10</text></svg></button>
           <span id="fCur">0:00</span><div class="track" id="fTrack"><i id="fFill"></i></div><span id="fDur">0:00</span>
           <div class="fv" id="fVolBox"><span id="fVolOut"></span><input type="range" id="fVol" min="0" max="100" step="1" aria-label="Volume do áudio"><button class="ic" id="fMute" type="button" aria-label="Tirar o som" title="Tirar o som"></button></div>
         </div>
