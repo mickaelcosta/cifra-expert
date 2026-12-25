@@ -80,13 +80,13 @@ export function tempoNow(sc, dur = cur().dur()) {
 }
 export function tempoUi() {
   const sc = S && isScore();
-  /* a cifra com letra não usa o BPM para rolar, mas o metrônomo e a contagem usam */
+  /* a cifra com letra não usa o BPM para rolar, mas o metrônomo usa */
   $('tempo').hidden = $('metro').hidden = !S;
   if (!S) { ritmoUi(); return; }
   if (document.activeElement !== $('bpmIn')) $('bpmIn').value = S.bpm || '';
   const tp = tempoNow(sc), a = !S.bpm && tp?.auto;
   $('bpmIn').placeholder = a ? String(tp.bpm) : 'BPM';
-  $('bpmIn').title = a ? `BPM automático (${tp.auto}): ${tp.bpm}. Digite outro valor para trocar.` : 'Andamento da música em batidas por minuto. ' + (sc ? 'Define a velocidade do quadro azul.' : 'Vale para o metrônomo e a contagem.');
+  $('bpmIn').title = a ? `BPM automático (${tp.auto}): ${tp.bpm}. Digite outro valor para trocar.` : 'Andamento da música em batidas por minuto. ' + (sc ? 'Define a velocidade do quadro azul.' : 'Vale para o metrônomo.');
   $('bpmUnit').textContent = a ? 'BPM auto' : 'BPM';
   $('bpmDe').textContent = a ? 'BPM automático' : 'Batidas por minuto';
   const sa = sc?.sigAuto || (tp?.sigSrc === 'duração' ? tp.sig : '');

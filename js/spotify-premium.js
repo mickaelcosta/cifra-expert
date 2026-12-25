@@ -1,5 +1,4 @@
 // Aba Spotify Premium: login PKCE, Web Playback SDK, volume e busca.
-import { comContagem } from './metronomo.js';
 import { $, PLAY, PAUSE, fmt, store, esc, trackId, spLink } from './util.js';
 import { avisarErro } from './erros.js';
 import { treeSaveJump, plStop, plTrack, runAuto } from './app.js';
@@ -168,7 +167,7 @@ export function iniciarSpotifyPremium() {
   $('pMute').onclick = () => { if (volMuted || !vol) volSet(vol || volPrev || 80, false); else volSet(vol, true); };
   volUi();
   $('pPlay').innerHTML = PLAY;
-  $('pPlay').onclick = () => { sdk?.activateElement?.(); if (pPlaying) sdk?.togglePlay(); else comContagem(() => sdk?.togglePlay()); };
+  $('pPlay').onclick = () => { sdk?.activateElement?.(); sdk?.togglePlay(); };
   $('pBack').onclick = () => sdk?.seek(Math.max(0, pPos + (pPlaying ? performance.now() - pAt : 0) - 10000));
   $('pFwd').onclick = () => sdk?.seek(pPos + (pPlaying ? performance.now() - pAt : 0) + 10000);
   $('pTrack').onclick = e => { if (!sdk || !pDur) return; const r = e.currentTarget.getBoundingClientRect(); sdk.seek(Math.round((e.clientX - r.left) / r.width * pDur)); };

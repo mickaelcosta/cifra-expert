@@ -1,5 +1,4 @@
 // Aba YouTube: IFrame Player API + busca pela YouTube Data API.
-import { comContagem } from './metronomo.js';
 import { $, PLAY, PAUSE, fmt, store, esc } from './util.js';
 import { avisarErro } from './erros.js';
 import { findSheetIn, ytIdOf, isoMs, ytParse, norm, semExt } from './nomes.js';
@@ -220,7 +219,7 @@ function ytSheet(m, raw) {
   setPlSkipFind(it.file.name);
   if (it.drive && !(it.file instanceof Blob)) driveOpen(it); else openPdf(it.file);
 }
-export const yToggle = () => { if (!yReady || !yId) { flash('Escolha um vídeo do YouTube primeiro.'); return; } if (yPlaying) yP.pauseVideo(); else comContagem(() => yP.playVideo()); };
+export const yToggle = () => { if (!yReady || !yId) { flash('Escolha um vídeo do YouTube primeiro.'); return; } if (yPlaying) yP.pauseVideo(); else yP.playVideo(); };
 export const ySeek = ms => { if (!yReady || !yId) return; yLastT = -1; yMoved = false; yP.seekTo(Math.max(0, ms) / 1000, true); };
 
 

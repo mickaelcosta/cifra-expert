@@ -1,4 +1,4 @@
-// Metrônomo e contagem de entrada das cifras em PDF: cliques, tempo forte, a hora em que a música entra e a rolagem.
+// Metrônomo das cifras em PDF: cliques, tempo forte e a rolagem. (A contagem de entrada é só das tabs: tabs-contagem.spec.mjs.)
 import { test, expect, VOLTOU, MP3, abrirExemplo, esperarCompassos, abrirRitmo, audio, pdfDeTexto } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 
@@ -25,43 +25,23 @@ async function exemplo(page, s = 0) {
 }
 const limpar = page => page.evaluate(() => { __cliques.length = 0; __plays.length = 0; });
 const cliques = page => page.evaluate(() => __cliques);
-const numero = page => page.locator('#entrada');
 const topo = page => page.locator('.sheet .mbox').evaluate(e => parseFloat(e.style.top) + parseFloat(e.style.left) / 1e4);
 
-test('contagem: "1, 2" no andamento e a música entra no tempo certo', async ({ page }) => {
-  await exemplo(page, 10.4); /* no meio do 7º compasso: cada um dura 1,5 s */
-  await abrirRitmo(page);
-  await page.locator('#entradaBtn').click();
-  await expect(page.locator('#entradaBtn')).toHaveAttribute('aria-pressed', 'true');
-  await limpar(page);
-  await page.locator('#fPlay').click();
-  await expect(numero(page)).toHaveText('1');
-  expect(await audio.tocando(page)).toBe(false);
-  await expect(numero(page)).toHaveText('2');
-  await expect.poll(() => audio.tocando(page)).toBe(true);
-  await expect(numero(page)).toBeHidden();
-  const [a, b, ...mais] = await cliques(page), plays = await page.evaluate(() => __plays);
-  expect(mais).toEqual([]);
-  expect(a.f).toBeGreaterThan(b.f); /* tempo forte no 1 */
-  expect(Math.abs(b.t - a.t - 750)).toBeLessThan(40);
-  /* a música volta para o começo do compasso e entra um tempo depois do 2 */
-  const t0 = plays.at(-1) - a.t;
-  expect(Math.abs(t0 - 1500)).toBeLessThan(120);
-  expect(await audio.tempo(page)).toBeLessThan(10.4);
-  /* fica lembrado */
-  expect(await page.evaluate(() => localStorage.getItem('ce_entrada'))).toBe('1');
-});
-
-test('tocar de novo durante a contagem desiste, e sem BPM a música toca na hora', async ({ page }) => {
+test('a cifra não tem contagem: tocar toca na hora, mesmo com a contagem das tabs ligada', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('ce_entrada', '1'));
+  await page.reload();
   await exemplo(page);
   await abrirRitmo(page);
-  await page.locator('#entradaBtn').click();
+  await expect(page.locator('#ritmoPop')).toBeVisible();
+  await expect(page.locator('#ritmoPop')).not.toContainText('Contagem');
+  await limpar(page);
   await page.locator('#fPlay').click();
-  await expect(numero(page)).toBeVisible();
-  await page.locator('#fPlay').click();
-  await expect(numero(page)).toBeHidden();
-  await page.waitForTimeout(1800);
-  expect(await audio.tocando(page)).toBe(false);
+  await expect.poll(() => audio.tocando(page), { timeout: 1000 }).toBe(true);
+  /* o metrônomo também começa direto no "1" (no modo estudo, que abriu ao tocar, o botão fica no menu) */
+  await page.locator('#zHead').click();
+  await page.locator('#metroBtn').click();
+  await expect.poll(async () => (await cliques(page)).length).toBeGreaterThan(1);
+  await expect(page.locator('#entrada')).toBeHidden();
 });
 
 test('só o metrônomo: a música para e a cifra anda no ritmo dele, também mais devagar', async ({ page }) => {
@@ -134,7 +114,7 @@ test('clicar num compasso leva o metrônomo para ele, e no fim ele para', async 
   await expect(page.locator('#metroBtn')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('cifra com letra: BPM do MP3, metrônomo com a linha andando e contagem', async ({ page }) => {
+test('cifra com letra: BPM do MP3, e metrônomo com a linha andando', async ({ page }) => {
   const linhas = ['Cifra de teste'];
   for (let i = 0; i < 8; i++) linhas.push('C   G7   Am   F', 'Verso de numero ' + i + ' da cifra');
   await page.locator('#pdfInput').setInputFiles({ name: 'Letra.pdf', mimeType: 'application/pdf', buffer: pdfDeTexto(linhas) });
@@ -145,14 +125,12 @@ test('cifra com letra: BPM do MP3, metrônomo com a linha andando e contagem', a
   await page.locator('#bpmIn').fill('120');
   await page.locator('#bpmIn').press('Enter');
   await page.locator('#sigIn').selectOption('4/4');
-  await page.locator('#entradaBtn').click();
   await limpar(page);
   await page.locator('#metroBtn').click();
-  await expect(numero(page)).toHaveText('4'); /* 1, 2, 3, 4 */
-  await expect(numero(page)).toBeHidden();
   const cursor = () => page.locator('.sheet .cursor').evaluate(e => parseFloat(e.style.top));
   const y = await cursor();
   await expect.poll(cursor).toBeGreaterThan(y);
+  await expect.poll(async () => (await cliques(page)).length).toBeGreaterThan(4);
   const c = await cliques(page);
   expect(c.slice(0, 5).map(x => x.f === c[0].f)).toEqual([true, false, false, false, true]);
   /* clicar mais embaixo pula para lá */

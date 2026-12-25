@@ -33,7 +33,7 @@
       <span class="tg" id="toggles" hidden>
         <button id="scrollOn" aria-pressed="true" aria-label="Rolagem automática" title="Liga ou desliga a rolagem automática, no ritmo da música">Rolagem</button>
         <span class="ritmo" id="ritmo">
-          <button type="button" id="ritmoBtn" aria-haspopup="true" aria-expanded="false" aria-controls="ritmoPop" title="Andamento, compasso, Marcar, metrônomo e contagem de entrada">Ajustar</button>
+          <button type="button" id="ritmoBtn" aria-haspopup="true" aria-expanded="false" aria-controls="ritmoPop" title="Andamento, compasso, Marcar e metrônomo">Ajustar</button>
           <span class="rpop" id="ritmoPop" hidden>
             <span class="tempo" id="tempo" hidden>
               <span class="rl"><label class="rt" for="bpmIn"><b>Andamento</b><small id="bpmDe">Batidas por minuto</small></label>
@@ -58,11 +58,6 @@
                 <span class="rv">
                   <button type="button" id="metroBtn" aria-pressed="false" title="Pausa a música e toca só o metrônomo, com a cifra andando no ritmo dele"><span>Metrônomo</span></button>
                   <select id="metroVel" hidden aria-label="Velocidade do metrônomo" title="Velocidade do metrônomo, para treinar mais devagar"><option value="0.5">50%</option><option value="0.6">60%</option><option value="0.7">70%</option><option value="0.75">75%</option><option value="0.8">80%</option><option value="0.9">90%</option><option value="1" selected>100%</option><option value="1.1">110%</option><option value="1.2">120%</option></select>
-                </span>
-              </span>
-              <span class="rl"><label class="rt" for="entradaBtn"><b>Contagem</b><small>Conta um compasso antes de tocar</small></label>
-                <span class="rv">
-                  <button type="button" id="entradaBtn" aria-pressed="false" title="Conta um compasso (1, 2, 3, 4) antes de a música ou o metrônomo começar"><span>Contagem</span></button>
                 </span>
               </span>
             </span>
@@ -173,6 +168,7 @@
         <select id="tabSom" aria-label="Som" title="Tocar com o som do próprio arquivo ou com a música da coluna da direita (YouTube, Spotify, MP3)"><option value="arquivo">Som do arquivo</option><option value="musica">Com a música</option></select>
         <select id="tabRate" aria-label="Velocidade" title="Mais devagar ou mais rápido, sem mudar o tom"><option value="0.5">50%</option><option value="0.6">60%</option><option value="0.75">75%</option><option value="0.9">90%</option><option value="1">100%</option><option value="1.1">110%</option><option value="1.2">120%</option></select>
         <button type="button" id="tabMetro" aria-pressed="false" title="Liga ou desliga o metrônomo">Metrônomo</button>
+        <button type="button" id="tabConta" aria-pressed="false" title="Conta um compasso (1, 2, 3, 4) antes de a tab começar a tocar">Contagem</button>
         <button type="button" id="tabLoop" aria-pressed="false" title="Repete o trecho marcado (arraste sobre as notas para marcar) ou a música inteira">Repetir</button>
         <button type="button" id="tabMark" aria-pressed="false" hidden title="Com a música tocando, clique na nota que está soando agora. Use quando a tab estiver adiantada ou atrasada.">Marcar</button>
         <button type="button" id="tabMarkClr" hidden title="Apaga as marcas de sincronia desta tab">Apagar marcas</button>
