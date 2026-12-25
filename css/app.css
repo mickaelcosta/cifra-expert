@@ -139,6 +139,10 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 #player .ctrls .play svg{width:20px;height:20px}
 .ctrls .ic{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;background:transparent;color:var(--sideink);border:0;display:grid;place-content:center}
 .ctrls .ic svg{width:22px;height:22px;fill:currentColor}
+/* "voltar 10 s": o mesmo desenho em todos os players e no menu do modo estudo */
+.volta svg text{font:800 7.5px system-ui,sans-serif;fill:currentColor}
+.ghost.volta{display:flex;align-items:center;gap:6px;justify-self:start}.ghost.volta[hidden]{display:none}
+.ghost.volta svg{width:22px;height:22px;fill:currentColor}
 .ctrls .ic:disabled{opacity:.3;cursor:default}
 .vol{display:flex;align-items:center;gap:10px;margin-top:10px}
 .vol .ic{width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;background:transparent;color:var(--sideink);border:0;display:grid;place-content:center;flex:none}
@@ -709,7 +713,8 @@ html:not(.estudo) .cxBar [data-a=fechar]{display:none}
 .zbar .zi svg{width:20px;height:20px;fill:currentColor}
 .zbar #zPlay{background:var(--acc);color:#000;border-color:var(--acc)}
 .zbar #zPlay svg{width:18px;height:18px}
-.zbar .zz{display:flex;gap:4px}
+.zbar .zz,.zbar .zp{display:flex;gap:4px}
+.zbar .volta[hidden]{display:none}
 .zbar.min #zTg,.zbar.min .zz{display:none}
 .zbar #zMore[aria-expanded=true]{background:var(--line)}
 .zbar .zx{min-height:38px;padding:0 14px 0 10px;font-size:14px;display:flex;align-items:center;gap:6px;background:var(--ink);color:var(--bg)}
@@ -728,6 +733,12 @@ html:not(.estudo) .cxBar [data-a=fechar]{display:none}
   .zbar .bpm input{width:36px}
   .zbar:not(.min,[hidden]) #zExit{justify-self:end}
 }
+/* menu aberto: o "voltar 10 s" entrou no lugar do texto do Sair (fica o ícone; o nome segue no aria-label). Com os dois, o menu
+   ganhava mais uma linha em cima da cifra no computador e no tablet, e o Sair cobria o zoom no celular estreito.
+   No computador, recolhido com o mouse longe, o texto volta */
+@media(max-width:385px),(min-width:521px) and (min-height:501px){.zbar:not(.min,[hidden]) .zx{width:38px;padding:0;font-size:0;gap:0;justify-content:center}}
+@media(hover:hover) and (min-width:521px) and (min-height:501px){.zbar.idle:not(.min,[hidden],:hover,:focus-within) .zx{width:auto;padding:0 14px 0 10px;font-size:14px;gap:6px}}
+@media(max-width:345px){.zbar:not(.min,[hidden]) :is(.zi,.zx){width:34px}}
 html.estudo .score>.bar,html.estudo .pdfbar,html.estudo .side,html.estudo .thumbs,html.estudo #splitSide{display:none}
 html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 @media(max-width:820px){html.estudo .score{height:100vh;height:100svh}}

@@ -939,6 +939,19 @@ const SRC = {
 export const cur = () => SRC[curTab];
 /* há música carregada na aba aberta? */
 export const isTocavel = () => !!musicaAgora();
+/* pula d ms na música da aba aberta (botões "voltar 10 s" e setas ← →). O player demora um pouco para avisar a posição
+   nova: num segundo toque logo em seguida a conta parte de onde o primeiro mandou, senão dois toques voltariam só 10 s. */
+const SEM_MUSICA = { yt: 'Escolha um vídeo do YouTube primeiro.', prem: 'Escolha uma música do Spotify primeiro.', link: 'Cole o link da música no Spotify primeiro.', file: 'Escolha um arquivo de áudio primeiro.' };
+let pulo = { em: -Infinity };
+function pular(d) {
+  if (!isTocavel()) { flash(SEM_MUSICA[curTab]); return; }
+  const s = cur(), t = now(), id = curTab + musicaChave(), passou = t - pulo.em;
+  /* o MP3 muda de posição na hora: não precisa da conta */
+  const de = curTab !== 'file' && pulo.id === id && passou < 1000 ? pulo.alvo + (s.playing() ? passou * (curTab === 'yt' ? yRate() : 1) : 0) : s.pos();
+  const alvo = Math.max(0, Math.min(s.dur() || Infinity, de + d));
+  pulo = { em: t, alvo, id }; s.seek(alvo);
+}
+for (const id of ['yBack', 'pBack', 'fBack', 'eBack', 'zBack']) $(id).onclick = () => pular(-10000);
 /* algo está andando com a cifra: a música ou só o metrônomo (metronomo.js) */
 const andando = () => cur().playing() || metronomoTocando();
 
@@ -1494,25 +1507,29 @@ document.addEventListener('keydown', e => {
       flash('Volume do YouTube: ' + yVol + '%');
     }
     else if (k === ' ') yToggle();
-    else ySeek(yPosNow() + (k === 'ArrowRight' ? 10000 : -10000));
+    else pular(k === 'ArrowRight' ? 10000 : -10000);
   } else if (curTab === 'prem') {
     if (vert) volSet((volMuted ? 0 : vol) + (k === 'ArrowUp' ? 5 : -5), false);
-    else $(k === ' ' ? 'pPlay' : k === 'ArrowRight' ? 'pFwd' : 'pBack').click();
+    else if (k === ' ') $('pPlay').click();
+    else pular(k === 'ArrowRight' ? 10000 : -10000);
   } else {
     if (vert) auVol(k === 'ArrowUp' ? 0.05 : -0.05);
     else if (!au.src) flash('Escolha um arquivo de áudio primeiro.');
     else if (k === ' ') auAlterna();
-    else au.currentTime = Math.max(0, Math.min(isFinite(au.duration) ? au.duration : Infinity, au.currentTime + (k === 'ArrowRight' ? 10 : -10)));
+    else pular(k === 'ArrowRight' ? 10000 : -10000);
   }
 }, true);
 document.addEventListener('keyup', e => { if (e.key === ' ' && keyOn(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
 /* ---------- Modo estudo: só a cifra na tela, com um menu flutuante ---------- */
 /* entra sozinho quando a música começa a tocar (qualquer aba); "Sair" ou Esc volta. Depois de sair, não volta sozinho na mesma cifra. */
 let zOn = false, zSkip = '', zWas = false, zHome = null, zIdle = 0;
+/* com o som da própria tab ou com o metrônomo não há música para voltar */
+function zVolta() { $('zBack').hidden = T ? T.som !== 'musica' : metronomoLigado(); }
 function zSet(on, byUser) {
   on = !!on && !!(S || T);
   if (on === zOn) return;
   zOn = on;
+  zVolta(); /* já aqui, e não só no laço: o menu mudava de altura logo depois de abrir */
   /* os botões da barra vão para o menu flutuante enquanto o modo está ligado: os da cifra (PDF) ou os da tab */
   if (on) { zHome = (T ? [$('tabMid'), $('tabCtl')] : [$('toggles')]).map(el => [el, el.parentNode, el.nextSibling]); for (const [el] of zHome) $('zTg').append(el); }
   else if (zHome) { for (const [el, pai, prox] of zHome) pai.insertBefore(el, prox); zHome = null; }
@@ -1555,6 +1572,7 @@ setInterval(() => {
   if (p && !zWas && !zOn && zSkip !== (S || T).name) zSet(true);
   zWas = p;
   if (zOn && !S && !T) zSet(false);
+  zVolta();
   const ic = p ? 'pause' : 'play';
   if (ic !== zPlayIc) { zPlayIc = ic; $('zPlay').innerHTML = p ? PAUSE : PLAY; $('zPlay').setAttribute('aria-label', p ? 'Pausar' : 'Tocar'); }
 }, 250);

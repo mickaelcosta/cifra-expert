@@ -147,7 +147,7 @@ function ytLoad(v) {
   $('yLogo').href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(v.id);
   $('ytResults').querySelectorAll('button[data-y]').forEach(b => b.classList.toggle('on', b.dataset.y === v.id));
   if (!yReady) { yPending = v; ytEnsure(); return; }
-  $('ytBox').hidden = false; treinoLugar();
+  $('ytBox').hidden = $('yBack').hidden = false; treinoLugar();
   yLastT = -1; yMoved = false;
   yP.cueVideoById(v.id);
 }
@@ -254,7 +254,5 @@ export function iniciarYouTube() {
     const m = ytParse(v.title, v.ch); yMeta = m; yWantSheet = false; ytSheet(m, v.title);
   };
   $('yPlay').onclick = yToggle;
-  $('yBack').onclick = () => ySeek(yPosNow() - 10000);
-  $('yFwd').onclick = () => ySeek(yPosNow() + 10000);
   $('yTrack').onclick = e => { const d = yDurNow(); if (!d) return; const r = e.currentTarget.getBoundingClientRect(); ySeek((e.clientX - r.left) / r.width * d); };
 }

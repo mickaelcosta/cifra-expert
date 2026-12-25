@@ -169,8 +169,6 @@ export function iniciarSpotifyPremium() {
   volUi();
   $('pPlay').innerHTML = PLAY;
   $('pPlay').onclick = () => { sdk?.activateElement?.(); if (pPlaying) sdk?.togglePlay(); else comContagem(() => sdk?.togglePlay()); };
-  $('pBack').onclick = () => sdk?.seek(Math.max(0, pPos + (pPlaying ? performance.now() - pAt : 0) - 10000));
-  $('pFwd').onclick = () => sdk?.seek(pPos + (pPlaying ? performance.now() - pAt : 0) + 10000);
   $('pTrack').onclick = e => { if (!sdk || !pDur) return; const r = e.currentTarget.getBoundingClientRect(); sdk.seek(Math.round((e.clientX - r.left) / r.width * pDur)); };
   $('searchForm').onsubmit = async e => {
     e.preventDefault();
