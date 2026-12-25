@@ -1,5 +1,4 @@
 // Aba YouTube: IFrame Player API + busca pela YouTube Data API.
-import { comContagem } from './metronomo.js';
 import { $, PLAY, PAUSE, fmt, store, esc } from './util.js';
 import { avisarErro } from './erros.js';
 import { findSheetIn, ytIdOf, isoMs, ytParse, norm, semExt } from './nomes.js';
@@ -147,7 +146,7 @@ function ytLoad(v) {
   $('yLogo').href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(v.id);
   $('ytResults').querySelectorAll('button[data-y]').forEach(b => b.classList.toggle('on', b.dataset.y === v.id));
   if (!yReady) { yPending = v; ytEnsure(); return; }
-  $('ytBox').hidden = false; treinoLugar();
+  $('ytBox').hidden = $('yBack').hidden = false; treinoLugar();
   yLastT = -1; yMoved = false;
   yP.cueVideoById(v.id);
 }
@@ -220,7 +219,7 @@ function ytSheet(m, raw) {
   setPlSkipFind(it.file.name);
   if (it.drive && !(it.file instanceof Blob)) driveOpen(it); else openPdf(it.file);
 }
-export const yToggle = () => { if (!yReady || !yId) { flash('Escolha um vídeo do YouTube primeiro.'); return; } if (yPlaying) yP.pauseVideo(); else comContagem(() => yP.playVideo()); };
+export const yToggle = () => { if (!yReady || !yId) { flash('Escolha um vídeo do YouTube primeiro.'); return; } if (yPlaying) yP.pauseVideo(); else yP.playVideo(); };
 export const ySeek = ms => { if (!yReady || !yId) return; yLastT = -1; yMoved = false; yP.seekTo(Math.max(0, ms) / 1000, true); };
 
 
@@ -254,7 +253,5 @@ export function iniciarYouTube() {
     const m = ytParse(v.title, v.ch); yMeta = m; yWantSheet = false; ytSheet(m, v.title);
   };
   $('yPlay').onclick = yToggle;
-  $('yBack').onclick = () => ySeek(yPosNow() - 10000);
-  $('yFwd').onclick = () => ySeek(yPosNow() + 10000);
   $('yTrack').onclick = e => { const d = yDurNow(); if (!d) return; const r = e.currentTarget.getBoundingClientRect(); ySeek((e.clientX - r.left) / r.width * d); };
 }

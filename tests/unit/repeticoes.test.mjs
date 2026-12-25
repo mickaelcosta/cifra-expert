@@ -1,7 +1,7 @@
 // Repetições do Roteiro da letra: migração do formato antigo e ordem tocada.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { letraDe, emOrdem, migrar, ordemTocada, planas, criar, apagar, mudarTrecho, lugares, mover } from '../../js/repeticoes.js';
+import { letraDe, emOrdem, migrar, ordemTocada, planas, criar, apagar, mudarTrecho, lugares, mover, darTempo } from '../../js/repeticoes.js';
 
 const linhas = (n, extra = {}) => Array.from({ length: n }, (_, i) => ({ ignore: false, jump: 0, fine: false, ...extra[i + 1] }));
 /* linhas contadas a partir de 1, como na tela */
@@ -118,4 +118,28 @@ test('a árvore guardada volta igual', () => {
   const reps = montar([1, 6], [2, 3], [8, 9]);
   mover(reps, qual(reps, 2, 3), 'depois', qual(reps, 8, 9));
   assert.deepEqual(migrar(JSON.parse(JSON.stringify({ reps }))).reps, reps);
+});
+
+/* segundos que cada linha tocada fica na tela, pelos pontos da letra (um por linha cantada) */
+const porLinha = (pts, K, dur) => {
+  const p = [{ t: 0, pf: 0 }, ...pts, { t: dur, pf: K }], out = [];
+  for (let i = 1; i < p.length; i++) for (let k = p[i - 1].pf; k < p[i].pf; k++) out.push((p[i].t - p[i - 1].t) / (p[i].pf - p[i - 1].pf));
+  return out;
+};
+test('darTempo: a volta que a letra sincronizada não tem também aparece', () => {
+  /* linhas 1 a 10, com 3 a 5 duas vezes: 1 2 3 4 5 3 4 5 6 7 8 9 10. A letra só tem uma volta, de 4 em 4 s */
+  const lyr = [0, 1, 2, 3, 4, 8, 9, 10, 11, 12].map((pf, i) => ({ t: i * 4000, pf })), repete = k => k >= 2 && k <= 7;
+  assert.ok(Math.min(...porLinha(lyr, 13, 40000)) <= 1000);
+  const novo = darTempo(lyr, 13, 40000, repete);
+  assert.ok(Math.min(...porLinha(novo, 13, 40000)) >= 2400);
+  /* longe da repetição a letra continua valendo */
+  assert.deepEqual(novo[1], lyr[1]);
+  assert.deepEqual(novo.at(-1), lyr.at(-1));
+});
+test('darTempo: não mexe na letra que casa com o Roteiro nem fora das repetições', () => {
+  const casa = Array.from({ length: 10 }, (_, i) => ({ t: 9000 + i * 4000, pf: i + 2 }));
+  assert.deepEqual(darTempo(casa, 12, 60000, () => true), casa);
+  const pulada = [0, 1, 2, 3, 8, 9].map((pf, i) => ({ t: i * 4000, pf }));
+  assert.deepEqual(darTempo(pulada, 10, 24000, () => false), pulada);
+  assert.deepEqual(darTempo([], 10, 24000, () => true), []);
 });

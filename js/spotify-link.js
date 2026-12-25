@@ -21,7 +21,7 @@ export function linkAviso(html, erro) {
 function loadLink(uri) {
   store.set('ce_link', uri); linkUri = uri; linkAviso('');
   loadMeta(uri);
-  $('embedBox').hidden = false;
+  $('embedBox').hidden = $('eBack').hidden = false;
   if (eCtl) eCtl.loadUri(uri);
   else if (eApi) makeCtl(uri);
 }

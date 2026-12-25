@@ -144,7 +144,7 @@ test('texto comprido perto da borda quebra e cabe na página', async ({ page }) 
   expect(t.x).toBeGreaterThanOrEqual(p.x - 1); expect(t.x + t.width).toBeLessThanOrEqual(p.x + p.width + 1);
 });
 
-test('toque: um dedo desenha, dois rolam; com a caneta, o dedo só rola', async ({ page }) => {
+test('toque: caneta e um dedo desenham, dois dedos rolam; a mão apoiada não risca, não apaga e não rola', async ({ page }) => {
   await page.goto('/'); await abrir(page);
   await page.locator('#anotBtn').click();
   const topo = () => page.locator('.sheet').evaluate(e => e.scrollTop), tracos = page.locator('.anots .an-c');
@@ -156,18 +156,78 @@ test('toque: um dedo desenha, dois rolam; com a caneta, o dedo só rola', async 
   expect(await topo()).toBeGreaterThan(20);
   await toque(page, 'touch', 11, 'up', 0.2, 0.3); await toque(page, 'touch', 12, 'up', 0.4, 0.3);
   await expect(tracos).toHaveCount(1);
-  /* a mão encosta antes da caneta, e mexe enquanto se escreve: nem risca nem rola */
-  await toque(page, 'pen', 20, 'down', 0.2, 0.3); await toque(page, 'pen', 20, 'up', 0.2, 0.3);
-  await expect(tracos).toHaveCount(2);
+  /* a mão encosta antes da caneta, e mexe enquanto se escreve e logo depois */
   const antes = await topo();
-  await toque(page, 'touch', 13, 'down', 0.6, 0.5);
-  await toque(page, 'pen', 20, 'down', 0.3, 0.3); await toque(page, 'touch', 13, 'move', 0.6, 0.45); await toque(page, 'pen', 20, 'move', 0.5, 0.3); await toque(page, 'pen', 20, 'up', 0.5, 0.3);
-  await toque(page, 'touch', 13, 'up', 0.6, 0.45);
+  await toque(page, 'touch', 13, 'down', 0.6, 0.5); await toque(page, 'touch', 13, 'move', 0.62, 0.5);
+  await toque(page, 'pen', 20, 'down', 0.3, 0.3); await toque(page, 'touch', 13, 'move', 0.6, 0.45); await toque(page, 'touch', 15, 'down', 0.7, 0.5);
+  await toque(page, 'pen', 20, 'move', 0.5, 0.3); await toque(page, 'touch', 15, 'move', 0.7, 0.45); await toque(page, 'pen', 20, 'up', 0.5, 0.3);
+  await toque(page, 'touch', 13, 'up', 0.6, 0.45); await toque(page, 'touch', 15, 'up', 0.7, 0.45);
+  expect(await topo()).toBe(antes);
+  await expect(tracos).toHaveCount(2);
+  /* passado um instante, o dedo volta a desenhar */
+  await page.waitForTimeout(800);
+  await toque(page, 'touch', 14, 'down', 0.3, 0.6); await toque(page, 'touch', 14, 'move', 0.3, 0.5); await toque(page, 'touch', 14, 'up', 0.3, 0.5);
   expect(await topo()).toBe(antes);
   await expect(tracos).toHaveCount(3);
-  await toque(page, 'touch', 14, 'down', 0.3, 0.6); await toque(page, 'touch', 14, 'move', 0.3, 0.5); await toque(page, 'touch', 14, 'up', 0.3, 0.5);
-  expect(await topo()).toBeGreaterThan(antes);
+  /* com a borracha, o que a mão apagou antes da caneta volta */
+  await ferramenta(page, 'Borracha');
+  await toque(page, 'touch', 16, 'down', 0.3, 0.55);
+  await expect(tracos).toHaveCount(2);
+  await toque(page, 'pen', 20, 'down', 0.8, 0.9); await toque(page, 'pen', 20, 'up', 0.8, 0.9); await toque(page, 'touch', 16, 'up', 0.3, 0.55);
   await expect(tracos).toHaveCount(3);
+});
+
+/* toque de verdade (pelo Chrome, que rolaria a página), diferente do toque() acima, que só avisa o app */
+async function arrastarDedo(page, [x0, y0], [x1, y1]) {
+  const c = await page.context().newCDPSession(page), ev = (type, ...p) => c.send('Input.dispatchTouchEvent', { type, touchPoints: p });
+  await ev('touchStart', { x: x0, y: y0 });
+  for (let i = 1; i <= 10; i++) await ev('touchMove', { x: x0 + (x1 - x0) * i / 10, y: y0 + (y1 - y0) * i / 10 });
+  await ev('touchEnd'); await c.detach();
+}
+test('num navegador que ignora o touch-action (Safari do iPad), o dedo desenha em vez de rolar', async ({ page }) => {
+  await page.goto('/'); await abrir(page);
+  await page.addStyleTag({ content: '*{touch-action:auto!important}' });
+  const topo = () => page.locator('.sheet').evaluate(e => e.scrollTop), risco = async () => arrastarDedo(page, await ponto(page, 0.3, 0.4), await ponto(page, 0.35, 0.15));
+  await page.locator('#anotBtn').click();
+  await risco();
+  await expect(page.locator('.anots .an-c')).toHaveCount(1);
+  expect((await page.locator('.anots .an-c').boundingBox()).height).toBeGreaterThan(100); /* o risco inteiro, não só o começo */
+  expect(await topo()).toBe(0);
+  /* fora do modo, o dedo volta a rolar a cifra */
+  await page.locator('#anFim').click();
+  await risco();
+  await expect.poll(topo).toBeGreaterThan(50);
+  expect(await guardado(page)).toHaveLength(1);
+});
+
+test('anotando, as barras de rolagem ficam na tela e rolam a cifra ao arrastar', async ({ page }) => {
+  await page.goto('/'); await abrir(page);
+  const lugar = () => page.locator('.sheet').evaluate(e => [e.scrollLeft, e.scrollTop]), pe = page.locator('.anRol:not(.deitada)'), deitada = page.locator('.anRol.deitada');
+  await expect(page.locator('.anRol')).toHaveCount(0);
+  await page.locator('#anotBtn').click();
+  await expect(pe).toBeVisible(); await expect(deitada).toBeHidden(); /* a página cabe na largura */
+  const meio = async b => { const r = await b.boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  let [x, y] = await meio(pe);
+  await arrastarDedo(page, [x, y], [x, y + 100]);
+  expect((await lugar())[1]).toBeGreaterThan(100);
+  expect(Math.abs((await meio(pe))[1] - y - 100)).toBeLessThan(3); /* a barra segue a caneta */
+  [x, y] = await meio(pe);
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + 2000, { steps: 4 }); await page.mouse.up();
+  expect(await page.locator('.sheet').evaluate(e => e.scrollHeight - e.clientHeight - e.scrollTop)).toBeLessThan(2);
+  for (let i = 0; i < 6; i++) await page.locator('#zoomIn').click();
+  await expect(deitada).toBeVisible();
+  const antes = (await lugar())[0]; [x, y] = await meio(deitada);
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y, { steps: 4 }); await page.mouse.up();
+  expect((await lugar())[0]).toBeGreaterThan(antes + 20);
+  expect(await guardado(page)).toHaveLength(0);
+  /* no modo estudo, o menu flutuante não cobre o fim das barras */
+  await page.locator('#zHead').click();
+  await page.locator('.sheet').evaluate(e => e.scrollTo(e.scrollWidth, e.scrollHeight));
+  await expect(page.locator('#zbar')).toBeVisible();
+  const z = await page.locator('#zbar').boundingBox(), v = await pe.boundingBox(), d = await deitada.boundingBox();
+  expect(z.x + z.width).toBeLessThanOrEqual(v.x + 5); expect(z.y + z.height).toBeLessThanOrEqual(d.y + 5);
+  await page.locator('#anotBar #anFim').click();
+  await expect(page.locator('.anRol')).toHaveCount(0);
 });
 
 test('anotando, a cifra não rola com a música; Marcar, Roteiro e TEXTO encerram o modo', async ({ page }) => {

@@ -139,6 +139,10 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 #player .ctrls .play svg{width:20px;height:20px}
 .ctrls .ic{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;background:transparent;color:var(--sideink);border:0;display:grid;place-content:center}
 .ctrls .ic svg{width:22px;height:22px;fill:currentColor}
+/* "voltar 10 s": o mesmo desenho em todos os players e no menu do modo estudo */
+.volta svg text{font:800 7.5px system-ui,sans-serif;fill:currentColor}
+.ghost.volta{display:flex;align-items:center;gap:6px;justify-self:start}.ghost.volta[hidden]{display:none}
+.ghost.volta svg{width:22px;height:22px;fill:currentColor}
 .ctrls .ic:disabled{opacity:.3;cursor:default}
 .vol{display:flex;align-items:center;gap:10px;margin-top:10px}
 .vol .ic{width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;background:transparent;color:var(--sideink);border:0;display:grid;place-content:center;flex:none}
@@ -299,7 +303,7 @@ code{background:#000;padding:1px 5px;border-radius:4px;font-size:13px;overflow-w
 .tg button[aria-pressed=true]{border-color:var(--acl)}
 .tg button[aria-pressed=true]::before{background-color:#478094;box-shadow:inset 0 0 0 2px #478094;background-image:radial-gradient(circle at 19px 7px,#fff 5px,transparent 5.5px)}
 .score{position:relative}
-/* número da contagem de entrada (js/metronomo.js), grande para ler de longe, sem segurar o toque na cifra */
+/* número da contagem de entrada (js/contagem.js), grande para ler de longe, sem segurar o toque na cifra */
 .entrada{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);z-index:6;width:150px;height:150px;border-radius:50%;display:grid;place-content:center;font-size:96px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;background:var(--paper);color:var(--ink);border:4px solid var(--line);box-shadow:0 8px 32px #0004;pointer-events:none}
 .entrada.forte{background:var(--acc);color:#000;border-color:var(--acp)}
 .entrada[hidden]{display:none}
@@ -709,7 +713,8 @@ html:not(.estudo) .cxBar [data-a=fechar]{display:none}
 .zbar .zi svg{width:20px;height:20px;fill:currentColor}
 .zbar #zPlay{background:var(--acc);color:#000;border-color:var(--acc)}
 .zbar #zPlay svg{width:18px;height:18px}
-.zbar .zz{display:flex;gap:4px}
+.zbar .zz,.zbar .zp{display:flex;gap:4px}
+.zbar .volta[hidden]{display:none}
 .zbar.min #zTg,.zbar.min .zz{display:none}
 .zbar #zMore[aria-expanded=true]{background:var(--line)}
 .zbar .zx{min-height:38px;padding:0 14px 0 10px;font-size:14px;display:flex;align-items:center;gap:6px;background:var(--ink);color:var(--bg)}
@@ -728,6 +733,12 @@ html:not(.estudo) .cxBar [data-a=fechar]{display:none}
   .zbar .bpm input{width:36px}
   .zbar:not(.min,[hidden]) #zExit{justify-self:end}
 }
+/* menu aberto: o "voltar 10 s" entrou no lugar do texto do Sair (fica o ícone; o nome segue no aria-label). Com os dois, o menu
+   ganhava mais uma linha em cima da cifra no computador e no tablet, e o Sair cobria o zoom no celular estreito.
+   No computador, recolhido com o mouse longe, o texto volta */
+@media(max-width:385px),(min-width:521px) and (min-height:501px){.zbar:not(.min,[hidden]) .zx{width:38px;padding:0;font-size:0;gap:0;justify-content:center}}
+@media(hover:hover) and (min-width:521px) and (min-height:501px){.zbar.idle:not(.min,[hidden],:hover,:focus-within) .zx{width:auto;padding:0 14px 0 10px;font-size:14px;gap:6px}}
+@media(max-width:345px){.zbar:not(.min,[hidden]) :is(.zi,.zx){width:34px}}
 html.estudo .score>.bar,html.estudo .pdfbar,html.estudo .side,html.estudo .thumbs,html.estudo #splitSide{display:none}
 html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 @media(max-width:820px){html.estudo .score{height:100vh;height:100svh}}
@@ -970,9 +981,24 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 .anots text{white-space:pre;font-weight:600}
 /* anotando, só as anotações recebem o toque: acordes, marcas de tempo e links ficam quietos */
 .anotando{user-select:none;-webkit-user-select:none}
-.anotando .anots{pointer-events:auto;touch-action:none;cursor:crosshair}
+/* no .pg também: o Safari do iPad não obedece ao touch-action num svg */
+.anotando .pg,.anotando .anots{touch-action:none}
+.anotando .anots{pointer-events:auto;cursor:crosshair}
+/* o alvo do toque é sempre o svg: um traço apagado no meio do gesto levaria junto os eventos do dedo */
+.anots *{pointer-events:none}
 .anotando[data-anot=t] .anots{cursor:text}
 .anotando .acs span,.anotando .mk{pointer-events:none}
+/* barras de rolagem enquanto se anota: 28px para pegar com a caneta ou o dedo, 12px à vista */
+.anRol{position:absolute;z-index:3;top:0;right:0;width:28px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.anRol.deitada{top:auto;right:auto;bottom:0;left:0;width:auto;height:28px}
+.anRol[hidden]{display:none}
+.anRol::before{content:"";position:absolute;inset:3px 3px 3px 13px;border-radius:6px;background:#6b665c;border:1px solid #fff9;opacity:.8}
+.anRol.deitada::before{inset:13px 3px 3px}
+/* os avisos e o menu do modo estudo saem de cima delas */
+.body:has(.anRol:not(.deitada,[hidden]))~.zbar{translate:-18px;max-width:calc(100% - 46px)}
+.body:has(.anRol.deitada:not([hidden]))~:is(.status,.helpBtn){translate:0 -18px}
+.body:has(.anRol.deitada:not([hidden]))~.zbar{translate:-18px -18px}
+.anRol.pega{cursor:grabbing}.anRol.pega::before{background:var(--acc);opacity:1}
 .anCampo{position:absolute;z-index:3;margin:0;padding:0 4px;border:1px dashed var(--acp);border-radius:4px;background:#fffffff2;font:600 16px/1.25 system-ui,sans-serif;resize:none;overflow:hidden;outline:0;user-select:text;-webkit-user-select:text}
 .anotbar{gap:6px 14px;padding:6px 12px}
 .anotbar .anG{display:flex;align-items:center;gap:4px}

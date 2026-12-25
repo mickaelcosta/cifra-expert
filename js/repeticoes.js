@@ -196,3 +196,31 @@ export function ordemTocada(U, reps, ini = num, fim = num) {
     return order;
   }
 }
+
+/* ---------- Tempo das voltas ---------- */
+const APERTADA = 0.4, FOLGADA = 0.6;
+/* A letra sincronizada pode ter menos voltas do que o Roteiro pede. As linhas dessas voltas ficavam espremidas entre dois
+   versos seguidos, passavam num piscar, e a repetição parecia não acontecer. Aqui a ordem do Roteiro vale mais: onde uma
+   linha repetida passaria rápido demais (menos de APERTADA do tempo normal de um verso), saem os pontos vizinhos da letra
+   até cada linha ter pelo menos FOLGADA desse tempo. O resto continua seguindo a letra.
+   lyr: [{ t, pf }] com pf = posição na ordem tocada; K: linhas na ordem; repete(k): a linha dali toca mais de uma vez. */
+export function darTempo(lyr, K, dur, repete) {
+  const versos = [];
+  for (let i = 1; i < lyr.length; i++) if (lyr[i].pf - lyr[i - 1].pf === 1) versos.push(lyr[i].t - lyr[i - 1].t);
+  if (!versos.length) return lyr;
+  const normal = versos.sort((a, b) => a - b)[versos.length >> 1];
+  /* o começo e o fim da música ficam; só pontos da letra podem sair */
+  const p = [{ t: 0, pf: 0, fixo: 1 }, ...lyr, { t: dur, pf: K, fixo: 1 }];
+  const ritmo = i => (p[i].t - p[i - 1].t) / Math.max(1, p[i].pf - p[i - 1].pf); /* do trecho que termina em p[i] */
+  const temRepetida = i => { for (let k = p[i - 1].pf + 1; k < p[i].pf; k++) if (repete(k)) return true; return false; };
+  for (let i = 1; i < p.length; i++) {
+    if (ritmo(i) >= APERTADA * normal || !temRepetida(i)) continue;
+    while (ritmo(i) < FOLGADA * normal) {
+      const antes = p[i - 1].fixo ? -1 : ritmo(i - 1), depois = p[i].fixo ? -1 : ritmo(i + 1);
+      if (antes < 0 && depois < 0) break;
+      /* sai o ponto do lado que tem mais tempo para ceder */
+      if (depois >= antes) p.splice(i, 1); else p.splice(--i, 1);
+    }
+  }
+  return p.filter(x => !x.fixo);
+}

@@ -58,8 +58,8 @@ for (const [nome, viewport] of [['em pé', { width: 390, height: 844 }], ['peque
       await page.locator('#metroBtn').click();
       expect(await ruins(page, '#ritmoPop')).toEqual([]);
       /* o rótulo da linha também liga: é um alvo bem maior que a chave */
-      await page.locator('label[for=entradaBtn]').click();
-      await expect(page.locator('#entradaBtn')).toHaveAttribute('aria-pressed', 'true');
+      await page.locator('label[for=metroBtn]').click();
+      await expect(page.locator('#metroBtn')).toHaveAttribute('aria-pressed', 'false');
     });
 
     test('ferramentas: um botão abre a lista com os nomes', async ({ page }) => {

@@ -178,7 +178,7 @@ window.Spotify = { Player: function () {
   const ok = () => Promise.resolve();
   Object.assign(p, {
     addListener(e, f) { L[e] = f; }, connect() { setTimeout(() => L.ready && L.ready({ device_id: 'dev1' }), 10); return Promise.resolve(true); },
-    setVolume: ok, seek: ok, activateElement() {}, disconnect() {}, previousTrack() {}, nextTrack() {},
+    setVolume: ok, seek(ms) { setTimeout(() => { pos = ms; at = performance.now(); emit(); }, 150); return ok(); }, /* como o de verdade, só avisa um pouco depois */ activateElement() {}, disconnect() {}, previousTrack() {}, nextTrack() {},
     pause() { if (playing) pos += performance.now() - at; playing = false; emit(); return ok(); },
     resume() { playing = true; at = performance.now(); emit(); return ok(); },
     togglePlay() { return playing ? p.pause() : p.resume(); },

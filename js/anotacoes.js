@@ -16,7 +16,7 @@ const TAM = [10, 14, 18, 24, 32];
 
 let on = false, modo = 'c', tam = 14, campo = null; /* modo: c caneta, m marca-texto, t texto, b borracha */
 const cor = { c: 0, m: 0, t: 1 };
-let gesto = null, dedos = new Map(), rolando = false, temCaneta = false, avisou = false;
+let gesto = null, dedos = new Map(), rolando = false, vCaneta = -Infinity, avisou = false; /* vCaneta: quando a caneta foi vista pela última vez */
 export const anotando = () => on;
 
 /* ---------- Guardar ---------- */
@@ -66,9 +66,14 @@ export function desenharAnotacoes(s, rot) {
 }
 
 /* ---------- Gestos ----------
-   Mouse e caneta desenham. No toque, um dedo desenha e dois rolam a cifra. Depois que uma caneta encosta na tela, os dedos
-   só rolam: é a mão apoiada na tela que riscaria a cifra. A rolagem é feita aqui porque o touch-action: none, sem o qual
-   o navegador rolaria no lugar de desenhar, desliga a dele também para dois dedos. */
+   Mouse, caneta e um dedo desenham; dois dedos rolam a cifra. A mão apoiada na tela não risca: com a caneta escrevendo (ou
+   vista há menos de MAO ms) o toque é ignorado, e o que a mão riscou ou apagou antes de a caneta encostar é desfeito.
+   A rolagem é feita aqui porque a do navegador fica desligada, senão ele rolaria no lugar de desenhar. */
+const MAO = 700;
+/* O Safari do iPad não obedece ao touch-action num <svg>: só com ele, a caneta e o dedo rolavam a cifra. Por isso o CSS o
+   põe também no .pg, e aqui o toque é cancelado. O ouvinte só existe anotando: fora do modo ele atrasaria a rolagem. */
+const segurarToque = e => { if (e.cancelable && e.target.closest?.('.anots,.anRol')) e.preventDefault(); };
+function segurar(el, sim) { for (const ev of ['touchstart', 'touchmove']) el[sim ? 'addEventListener' : 'removeEventListener'](ev, segurarToque, { passive: false }); }
 const escala = p => p.anS.getBoundingClientRect().width / p.anS.viewBox.baseVal.width; /* px da tela por ponto do PDF */
 const pagina = (s, pi, x, y, limitar = true) => {
   const p = s.pages[pi], r = p.anS.getBoundingClientRect(), f = v => limitar ? Math.max(0, Math.min(1, v)) : v;
@@ -100,7 +105,11 @@ function largar(valer) {
   const g = gesto; gesto = null;
   if (!g) return;
   g.el?.remove();
-  if (g.modo === 'b') { if (g.antes !== g.s.anot.v) { g.s.desfaz.push(g.antes); g.s.refaz = []; barra(); } return; }
+  if (g.modo === 'b') {
+    if (g.antes === g.s.anot.v) return;
+    if (!valer) por(g.s, g.antes); else { g.s.desfaz.push(g.antes); g.s.refaz = []; barra(); }
+    return;
+  }
   if (!valer) { pintar(g.s); return; }
   if (g.modo !== 't') { mudar(g.s, [...g.s.anot.v, { i: novoId(), p: g.pi, k: g.modo, c: cor[g.modo], d: codificar(simplificar(g.pts)) }]); return; }
   if (g.novo) mudar(g.s, g.s.anot.v.map(a => a.i === g.novo.i ? caber(g.s, g.novo) : a));
@@ -114,15 +123,15 @@ function ouvir(svg, s, pi) {
     /* botão 5 = ponta de borracha da caneta */
     if (!on || (e.button !== 0 && e.button !== 5)) return;
     if (e.pointerType === 'touch') {
+      if (gesto?.tipo === 'pen' || e.timeStamp - vCaneta < MAO) return;
       dedos.set(e.pointerId, [e.clientX, e.clientY]);
-      if (temCaneta && gesto) return;
-      if (dedos.size > 1 || temCaneta) {
+      if (dedos.size > 1) {
         /* o segundo dedo quase nunca encosta junto com o primeiro: o risquinho do começo não vale */
         if (gesto) largar(e.timeStamp - gesto.t0 > 250);
         rolando = true; svg.setPointerCapture(e.pointerId); return;
       }
     } else if (e.pointerType === 'pen') {
-      if (!temCaneta) { temCaneta = true; flash('Caneta reconhecida: ela escreve e o dedo rola a cifra.'); }
+      vCaneta = e.timeStamp;
       if (gesto) largar(false);
       rolando = false; /* a mão encostou antes da caneta: ela não pode rolar a cifra enquanto se escreve */
     }
@@ -136,6 +145,7 @@ function ouvir(svg, s, pi) {
     else { g.pts = [pagina(s, pi, g.x, g.y)]; g.d = caminho(g.pts); g.el = traco(m, cor[m], g.d); s.pages[pi].anG.append(g.el); }
   });
   svg.addEventListener('pointermove', e => {
+    if (e.pointerType === 'pen') vCaneta = e.timeStamp; /* também quando ela só paira sobre a tela */
     const ant = dedos.get(e.pointerId);
     if (ant) {
       dedos.set(e.pointerId, [e.clientX, e.clientY]);
@@ -157,12 +167,50 @@ function ouvir(svg, s, pi) {
     g.el.setAttribute('d', g.d);
   });
   const fim = valer => e => {
+    if (e.pointerType === 'pen') vCaneta = e.timeStamp;
     dedos.delete(e.pointerId);
     if (!dedos.size) rolando = false;
     if (gesto?.id === e.pointerId) largar(valer);
   };
   svg.addEventListener('pointerup', fim(true));
   svg.addEventListener('pointercancel', fim(false));
+}
+
+/* ---------- Barras de rolagem ----------
+   Um dedo e a caneta desenham, então quem usa a caneta rola arrastando estas barras. As do tablet e do celular somem
+   sozinhas e não dá para arrastá-las com a caneta; onde o navegador tem barras de verdade (computador), ficam as dele. */
+let barras = null;
+function porBarras(el) {
+  const criar = deitada => {
+    const b = document.createElement('div'); b.className = 'anRol' + (deitada ? ' deitada' : ''); b.setAttribute('aria-hidden', true);
+    let pega = null; /* { id, de: onde a barra foi pega, rol: a rolagem ali } */
+    const cabe = () => deitada ? el.clientWidth : el.clientHeight, tudo = () => deitada ? el.scrollWidth : el.scrollHeight;
+    const tam = () => Math.max(64, cabe() * cabe() / tudo()), razao = () => (tudo() - cabe()) / (cabe() - tam());
+    b.addEventListener('pointerdown', e => {
+      if (e.button || pega) return;
+      e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('pega');
+      pega = { id: e.pointerId, de: deitada ? e.clientX : e.clientY, rol: deitada ? el.scrollLeft : el.scrollTop };
+    });
+    b.addEventListener('pointermove', e => {
+      if (pega?.id !== e.pointerId) return;
+      el[deitada ? 'scrollLeft' : 'scrollTop'] = pega.rol + ((deitada ? e.clientX : e.clientY) - pega.de) * razao();
+    });
+    const soltar = e => { if (pega?.id === e.pointerId) { pega = null; b.classList.remove('pega'); } };
+    b.addEventListener('pointerup', soltar); b.addEventListener('pointercancel', soltar);
+    segurar(b, true); el.after(b);
+    return () => {
+      const doNavegador = deitada ? el.offsetHeight - el.clientHeight : el.offsetWidth - el.clientWidth;
+      b.hidden = doNavegador > 0 || tudo() - cabe() < 2 || cabe() < 100;
+      if (b.hidden) return;
+      const lugar = (deitada ? el.scrollLeft : el.scrollTop) / razao();
+      b.style[deitada ? 'width' : 'height'] = tam() + 'px'; b.style.transform = deitada ? `translateX(${lugar}px)` : `translateY(${lugar}px)`;
+    };
+  };
+  const partes = [criar(false), criar(true)], arrumar = () => partes.forEach(f => f());
+  el.addEventListener('scroll', arrumar, { passive: true });
+  const ro = new ResizeObserver(arrumar); ro.observe(el); ro.observe(el.firstElementChild); /* tamanho da tela, zoom e giro */
+  arrumar();
+  return () => { ro.disconnect(); el.removeEventListener('scroll', arrumar); el.parentNode?.querySelectorAll('.anRol').forEach(b => b.remove()); };
 }
 
 /* ---------- Escrever texto ----------
@@ -222,15 +270,17 @@ function comecar() {
   if (!S?.anot || on) return;
   fecharTexto(); setMarking(false); setEditing(false); fecharPop();
   on = true; S.el.classList.add('anotando'); S.el.dataset.anot = modo;
+  segurar(S.el, true); barras = porBarras(S.el);
   barra(); recolherMenu();
-  if (!avisou && navigator.maxTouchPoints) { avisou = true; flash('Um dedo desenha e dois dedos rolam a cifra. Com caneta, o dedo só rola.'); }
+  if (!avisou && navigator.maxTouchPoints) { avisou = true; flash('A caneta ou um dedo desenha. Para rolar, arraste a barra do lado ou use dois dedos.'); }
 }
 export function pararAnotar() {
   if (!on) return;
   if (gesto) largar(false);
   fecharCampo();
-  on = false; temCaneta = rolando = false; dedos.clear();
-  S?.el.classList.remove('anotando');
+  on = false; rolando = false; vCaneta = -Infinity; dedos.clear();
+  barras?.(); barras = null;
+  if (S) { S.el.classList.remove('anotando'); segurar(S.el, false); }
   barra();
 }
 function escolher(m) { if (m === modo) return; fecharCampo(); modo = m; S.el.dataset.anot = m; barra(); }

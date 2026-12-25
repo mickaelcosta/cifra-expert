@@ -3,7 +3,7 @@ import { $, store, esc } from './util.js';
 import { S, pxOf, drawMarks, popId, setPopId, closePop, openPop, aVistaDaJanela, infoUi, saveMarks, flash, marking, setMarking } from './app.js';
 import { lerp, isScore } from './tempo.js';
 import { alignLyrics } from './letra.js';
-import { MAX_VEZES, letraDe, migrar, ordemTocada, planas, criar, apagar, mudarTrecho, lugares, mover } from './repeticoes.js';
+import { MAX_VEZES, letraDe, migrar, ordemTocada, planas, criar, apagar, mudarTrecho, lugares, mover, darTempo } from './repeticoes.js';
 
 /* ---------- Roteiro das cifras com letra (sem compassos) ---------- */
 /* linhas da cifra para o Roteiro da letra (com cache em S.line até S.ver mudar):
@@ -92,6 +92,9 @@ export function lineMap(dur) {
     const rows = []; lm.order.forEach((ui, k) => { if (lm.U[ui].lyric) rows.push({ text: lm.U[ui].lyric, pf: k }); });
     lyr = alignLyrics(S.lyrLines, rows);
     if (lyr.length < 3) lyr = [];
+    /* o Roteiro manda na ordem: uma volta que a letra não tem não pode passar num piscar */
+    const vezes = new Map(); for (const ui of lm.order) vezes.set(ui, (vezes.get(ui) || 0) + 1);
+    lyr = darTempo(lyr, K, dur, k => vezes.get(lm.order[k]) > 1);
   }
   /* suas marcas mandam; a letra sincronizada preenche o resto */
   const occ = id => { const o = []; lm.order.forEach((ui, k) => { if (lm.U[ui].id === id) o.push(k); }); return o; };

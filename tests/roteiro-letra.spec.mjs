@@ -123,6 +123,25 @@ test('com a música, a cifra anda pelas linhas na ordem da árvore', async ({ pa
   }
 });
 
+test('B dentro da A, terminando na mesma linha: as voltas aparecem mesmo que a letra sincronizada não as tenha', async ({ page }) => {
+  /* a letra encontrada tem cada verso uma vez só */
+  const versos = LETRA.filter((l, i) => i && i % 2 === 0), lrc = { instrumental: false, syncedLyrics: versos.map((v, i) => `[00:${String(5 + i * 3).padStart(2, '0')}.00] ${v}`).join('\n') };
+  await page.route('https://lrclib.net/**', r => r.fulfill({ json: r.request().url().includes('/search') ? [lrc] : lrc }));
+  await abrir(page);
+  await page.locator('#roteiro').click();
+  await repetir(page, 2, 6); await repetir(page, 4, 6);
+  await expect(info(page)).toContainText('Ordem tocada (20 linhas): 1–6, 4–6, 2–6, 4–9');
+  await expect.poll(() => page.evaluate(async () => (await import('/js/app.js')).S.lyrState)).toBe('ok');
+  /* segundos de cada linha na tela, na ordem tocada: nenhuma passa num piscar */
+  const { ordem, menor } = await page.evaluate(async () => {
+    const dur = document.getElementById('audio').duration * 1000, m = (await import('/js/roteiro-letra.js')).lineMap(dur), t = Array(m.K).fill(0);
+    for (let x = 0; x < dur; x += 20) t[Math.floor(m.kAt(x))] += 0.02;
+    return { ordem: m.lm.order.map(i => i + 1), menor: Math.min(...t) };
+  });
+  expect(ordem).toEqual([1, 2, 3, 4, 5, 6, 4, 5, 6, 2, 3, 4, 5, 6, 4, 5, 6, 7, 8, 9]);
+  expect(menor).toBeGreaterThan(1);
+});
+
 test('mudar o trecho e, com o mesmo clique, as vezes: vale para a mesma repetição, mesmo que a ordem mude', async ({ page }) => {
   await abrir(page);
   await page.locator('#roteiro').click();
