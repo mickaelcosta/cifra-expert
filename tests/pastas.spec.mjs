@@ -1,5 +1,5 @@
 // Pastas de cifras enviadas ("Pasta de cifras…" ou arrastar): ficam guardadas no navegador, sem precisar de conta.
-import { test, expect, VOLTOU, enviarPasta, PDF, MP3 } from './fixtures.mjs';
+import { test, expect, VOLTOU, lixeira, enviarPasta, PDF, MP3 } from './fixtures.mjs';
 
 test.use({ storage: VOLTOU });
 const pdf = p => [p, PDF, 'application/pdf'];
@@ -29,11 +29,11 @@ test('duas pastas ficam juntas; excluir uma pergunta antes e não mexe na outra'
   await expect(pasta(page, 'Choro')).toHaveAttribute('open', '');
   await expect(page.locator('#aviso, #status').filter({ hasText: 'Choro' })).toBeVisible();
 
-  await page.locator('#tree button.fx[data-pasta="Choro"]').click();
+  await lixeira(page, page.locator('#tree button.fx[data-pasta="Choro"]'));
   await expect(page.locator('#delConfirmT')).toHaveText('Excluir esta pasta?');
   await page.keyboard.press('Escape');
   await expect(cifras(page)).toHaveCount(3);
-  await page.locator('#tree button.fx[data-pasta="Choro"]').click();
+  await lixeira(page, page.locator('#tree button.fx[data-pasta="Choro"]'));
   await page.locator('#delOk').click();
   await expect(cifras(page)).toHaveText(['Espelho']);
   await page.reload();

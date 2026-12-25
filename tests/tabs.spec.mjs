@@ -88,6 +88,7 @@ test('tab solta na tela entra na árvore; excluir a tab aberta volta à tela ini
   }, b64);
   await desenhada(page);
   await page.locator('#tree button.f.tab').click({ button: 'right' });
+  await page.locator('#fxExcluir').click();
   await expect(page.locator('#delConfirm')).toBeVisible();
   await expect(page.locator('#delName')).toHaveText('Solta.gp5x');
   await page.locator('#delOk').click();

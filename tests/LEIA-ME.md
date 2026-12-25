@@ -26,7 +26,8 @@ npm start                         # abre o app em http://localhost:4173/
 | `abrir.spec.mjs` | boas-vindas, cifra de exemplo, abrir PDF, zoom, pasta de cifras e busca |
 | `abas.spec.mjs` | trocar de aba com a cifra aberta busca a música lá também e cada aba guarda a sua (cifra aberta por “Abrir PDF”, arrastada e enviada pelo app), com um Spotify Premium falso; e “Esconder lista” esconde as playlists do Premium |
 | `arrastar.spec.mjs` | PDF solto na tela ou aberto por “Abrir PDF” entra na árvore (“Enviadas pelo app”), sem duplicar, e continua lá ao recarregar |
-| `excluir.spec.mjs` | excluir cifra da árvore: lixeira, clique direito e Delete, confirmação, a cifra aberta fecha ao ser excluída, apagar de vez as enviadas pelo app (com ou sem a memória), a cifra de uma pasta enviada, ocultar e “Mostrar” as do Google Drive |
+| `mover.spec.mjs` | mover cifra de pasta: arrastar com o mouse e com o dedo, menu e lista de pastas, Esc, nome repetido, cifra aberta, reenviar e excluir a pasta, cifra do Google Drive |
+| `excluir.spec.mjs` | excluir cifra da árvore: lixeira, menu da linha e Delete, confirmação, a cifra aberta fecha ao ser excluída, apagar de vez as enviadas pelo app (com ou sem a memória), a cifra de uma pasta enviada, ocultar e “Mostrar” as do Google Drive |
 | `pastas.spec.mjs` | pasta de cifras enviada: continua ao recarregar (com subpastas e o MP3 de mesmo nome), várias pastas juntas, excluir a pasta inteira, aviso quando não cabe no navegador |
 | `pareamento.spec.mjs` | YouTube acha a música da cifra, pasta de músicas (MP3) ↔ cifra, Link Spotify (link aceito/recusado e o player oficial à vista, com uma iFrame API falsa) |
 | `rolagem.spec.mjs` | rolagem automática, liga/desliga, BPM, “Toque”, Marcar |
@@ -68,6 +69,7 @@ npm start                         # abre o app em http://localhost:4173/
 | `unit/afinacao.test.mjs` | afinador: notas, cents, corda mais perto e a detecção da frequência em sons de corda sintéticos (todas as cordas, 44,1 e 48 kHz, menos de 2 cents de erro), silêncio e ruído, a suavização das leituras (ignora saltos de mais de 10 cents) e a mola da agulha |
 | `unit/repeticoes.test.mjs` | repetições do Roteiro da letra: ordem tocada (separadas, encaixadas, cruzadas, uma depois da outra, com pulo e fim), a árvore (criar, mudar, mover, apagar), a passagem do formato antigo e o tempo das voltas que a letra não tem (`darTempo`) |
 | `unit/memoria.test.mjs` | memória por cifra: guardar, esquecer, resumo do que está guardado |
+| `unit/pastas.test.mjs` | cifras movidas de pasta: caminho na árvore, nome repetido, lista de pastas e tom |
 | `unit/nuvem.test.mjs` | nuvem: quais chaves sobem, a fila, como o que vem da nuvem entra no aparelho (e as anotações de dois aparelhos são juntadas), configuração do projeto |
 
 No GitHub, o workflow `.github/workflows/testes-e-publicacao.yml` roda tudo a cada push e em cada PR.

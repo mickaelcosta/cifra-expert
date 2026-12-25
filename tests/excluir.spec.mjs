@@ -1,5 +1,5 @@
 // Excluir uma cifra da árvore: lixeira na linha, clique direito ou Delete, sempre com confirmação.
-import { test, expect, VOLTOU, enviarPasta, PDF, MP3 } from './fixtures.mjs';
+import { test, expect, VOLTOU, lixeira, enviarPasta, PDF, MP3 } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 
 test.use({ storage: VOLTOU });
@@ -17,7 +17,7 @@ test('cifra enviada pelo app: Cancelar não apaga; Excluir apaga de vez, com a m
   const linha = page.locator('#tree li.fi', { hasText: 'Carinhoso' });
 
   await linha.hover();
-  await linha.locator('button.fx').click();
+  await lixeira(page, linha.locator('button.fx'));
   const d = page.locator('#delConfirm');
   await expect(d).toBeVisible();
   await expect(page.locator('#delName')).toHaveText('Carinhoso - Pixinguinha');
@@ -28,7 +28,7 @@ test('cifra enviada pelo app: Cancelar não apaga; Excluir apaga de vez, com a m
   await expect(page.locator('#tree button.f')).toHaveCount(2);
 
   await linha.hover();
-  await linha.locator('button.fx').click();
+  await lixeira(page, linha.locator('button.fx'));
   await page.locator('#delOk').click();
   await expect(page.locator('#tree button.f')).toHaveText(['Espelho - João Nogueira']);
   await expect(page.locator('#dirName')).toHaveText('Cifras · 1 cifra');
@@ -46,6 +46,7 @@ test('excluir a cifra aberta fecha ela e volta para a tela inicial', async ({ pa
   await expect(page.locator('.sheet .pg canvas').first()).toBeVisible();
   await expect(page.locator('#pdfbar')).toBeVisible();
   await page.locator('#tree button.f', { hasText: 'Carinhoso' }).click({ button: 'right' });
+  await page.locator('#fxExcluir').click();
   await page.locator('#delOk').click();
   await expect(page.locator('.sheet')).toHaveCount(0);
   await expect(page.locator('#drop')).toContainText('Abra sua primeira cifra');
@@ -72,6 +73,7 @@ test('excluir a cifra aberta enquanto a música toca para a música', async ({ p
   /* a música tocando abre o modo estudo, que esconde a lista: sai dele para chegar na cifra */
   await page.getByRole('button', { name: 'Sair do modo estudo' }).click();
   await page.locator('#tree button.f', { hasText: 'Chorinho' }).click({ button: 'right' });
+  await page.locator('#fxExcluir').click();
   await page.locator('#delOk').click();
   await expect(page.locator('#drop')).toContainText('Abra sua primeira cifra');
   await expect.poll(() => page.evaluate(() => document.getElementById('audio').paused)).toBe(true);
@@ -82,6 +84,7 @@ test('excluir outra cifra deixa a aberta na tela', async ({ page }) => {
   await enviar(page, 'Espelho - João Nogueira.pdf');
   await enviar(page, 'Carinhoso - Pixinguinha.pdf');
   await page.locator('#tree button.f', { hasText: 'Espelho' }).click({ button: 'right' });
+  await page.locator('#fxExcluir').click();
   await page.locator('#delOk').click();
   await expect(page.locator('#tree button.f')).toHaveText(['Carinhoso - Pixinguinha']);
   await expect(page.locator('#pdfName')).toHaveText('Carinhoso - Pixinguinha');
@@ -93,6 +96,7 @@ test('clique direito pergunta; sem marcar a caixa, a memória fica', async ({ pa
   await enviar(page, 'Carinhoso - Pixinguinha.pdf');
   await page.evaluate(() => localStorage.setItem('ce_bpm:Carinhoso - Pixinguinha.pdf', '90'));
   await page.locator('#tree button.f', { hasText: 'Carinhoso' }).click({ button: 'right' });
+  await page.locator('#fxExcluir').click();
   await expect(page.locator('#delConfirm')).toBeVisible();
   await page.locator('#delMem').uncheck();
   await page.locator('#delOk').click();

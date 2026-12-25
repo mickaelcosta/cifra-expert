@@ -121,6 +121,8 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/clique.js` | o som do clique (`AudioContext`), usado pelo metrônomo e pela contagem |
 | `js/batidas.js` | funções puras do metrônomo e da contagem: cliques e tempo forte de cada fórmula (`cliquesDe`, `forca`) |
 | `js/roteiro-letra.js` | Roteiro das cifras com letra (sem compassos): linhas, pulos, a barra `#rotBar` (Marcar e repetições A, B, C…) e o mapa tempo → linha (`lineMap`) |
+| `js/mover.js` | mover cifra de pasta na árvore: arrastar com o mouse ou o dedo e o diálogo `#mvDlg` (ver [Árvore de cifras](#árvore-de-cifras)) |
+| `js/pastas.js` | funções puras das cifras movidas: chave `ce_pasta:`, caminho que vale na árvore (`aplicarPastas`), lista de pastas e tom pela pasta |
 | `js/repeticoes.js` | funções puras das repetições do Roteiro da letra, guardadas em árvore: criar, mudar, mover e apagar, ordem tocada (`ordemTocada`), tempo das voltas que a letra sincronizada não tem (`darTempo`), letras e a passagem do formato antigo (`migrar`) |
 
 ### Como os módulos conversam
@@ -241,10 +243,22 @@ cur().meta()     // { title, artist } da música
   **Qualquer estado novo que precise sobreviver ao login do Spotify precisa do mesmo tratamento.**
 - **Tom na lista**: `separaTom()` (`nomes.js`) tira o tom do fim do nome ("Espelho - G") e a lista mostra ele como
   etiqueta à direita. Sem tom no nome, vale o da pasta (`tomDaPasta()`: "Tonalidade de A", "Tom de F#m", "Dm"). A busca continua usando o nome inteiro.
-- No celular a lixeira vira um ⋮ que abre o menu `#fxPop` com "Excluir", para o dedo não apagar ao rolar.
+- Em tela pequena ou de toque a lixeira vira um ⋮ que abre o menu `#fxPop` ("Mover para outra pasta…" e "Excluir da
+  lista"), para o dedo não apagar ao rolar. No computador o mesmo menu abre com o clique direito.
+- **Mover uma cifra de pasta** (`moverPara` em `app.js`, `mover.js`, `pastas.js`): arrastar a linha até a pasta (ou até uma
+  cifra dela); com o dedo, segurar 0,4 s e arrastar (segurar e soltar abre o menu); ou o menu, que abre o diálogo `#mvDlg`
+  com todas as pastas, mais a original mesmo se ela ficou vazia. Parar numa pasta fechada abre ela, perto da borda a lista
+  rola sozinha e Esc cancela. Muda **só a árvore do app**: o arquivo no aparelho ou no Drive não sai do lugar.
+  - Cada item tem `orig` (o caminho de onde veio, usado para guardar e ocultar) e `path` (onde aparece, usado em todo o
+    resto, inclusive `curPath`). `juntarEnviadas()` chama `aplicarPastas()`, que calcula o `path` a partir de `ce_pasta:`.
+  - A chave da cifra no store `up` não muda: reenviar a pasta não duplica a movida, e a nuvem não sobe o arquivo de novo.
+  - Duas cifras de mesmo nome não ficam na mesma pasta: o app avisa e não move. Se a outra chegar depois, a movida volta
+    para a pasta original.
+  - O tom escrito só no nome da pasta de origem continua valendo se a pasta nova não disser outro (`tomPelaPasta`).
+  - Excluir uma pasta enviada apaga as enviadas que **aparecem** nela: a que foi movida para fora fica.
 - **Excluir uma cifra** (`excluirPedir` → diálogo `#delConfirm`): lixeira na linha (`button.fx`; no
-  computador aparece ao passar o mouse, em tela de toque fica sempre à vista), clique direito
-  (no Android o toque longo também abre o menu) ou tecla Delete na linha. Sempre pergunta, com
+  computador aparece ao passar o mouse; em tela de toque é o ⋮), o menu do clique direito
+  ou tecla Delete na linha. Sempre pergunta, com
   Cancelar como padrão. Cifra enviada (avulsa ou de uma pasta) é apagada do store `up` e da conta de verdade; a pasta
   enviada inteira também (lixeira na linha da pasta, `excluirPastaPedir`), sem tocar nos arquivos originais. Cifra do
   Drive não pode ser apagada pelo app: ela fica **oculta** (caminho em
@@ -346,7 +360,7 @@ Projeto Supabase do app: `APP_SUPA_URL`/`APP_SUPA_KEY` no `nuvem.js` ("Cifra Exp
    Se o login não foi pedido neste navegador (`ce_entrando`, conferido por `loginEsperado`), o diálogo `#contaPede` mostra a
    conta e pergunta antes: um link com a sessão de outra pessoa mandaria as cifras deste aparelho para a conta dela.
 2. **O que sobe** (`vaiParaNuvem`): as chaves por cifra (`ce_cifra:`, `ce_marks:`, `ce_score:`, `ce_lscore:`, `ce_bpm:`,
-   `ce_sig:`, `ce_texto:`, `ce_tom:`, `ce_anot:`; o OCR não) e as preferências `ce_ocultas`, `ce_afin`, `ce_acordes`, `ce_premium`, `ce_zoom2`, `ce_rate`, `ce_scroll`, `ce_entrada`.
+   `ce_sig:`, `ce_texto:`, `ce_tom:`, `ce_anot:`, `ce_pasta:`; o OCR não) e as preferências `ce_ocultas`, `ce_afin`, `ce_acordes`, `ce_premium`, `ce_zoom2`, `ce_rate`, `ce_scroll`, `ce_entrada`.
    Tokens, volumes e larguras são de cada aparelho. Cifras do Drive não sobem: a memória delas vai pelo
    nome do arquivo, então volta ao abrir a mesma cifra em outro aparelho. As enviadas (PDFs e tabs, avulsas e das pastas) sobem
    para o Storage (até 50 MB cada); o MP3 não sobe.
@@ -798,6 +812,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_entrada` | `1` = contagem de entrada das tabs ligada |
 | `ce_acordes` | dicionário de acordes: `{ inst }` (instrumento escolhido; sem ele vale o do afinador) |
 | `ce_ocultas` | caminhos (`Pasta/Sub/arquivo.pdf`) das cifras do Drive tiradas da árvore, ver [Árvore de cifras](#árvore-de-cifras) |
+| `ce_pasta:<chave>` | pasta para onde a cifra foi movida na árvore, sem a raiz (`Cavaquinho/Tonalidade de G`; vazio = fora das pastas). `<chave>` é a do store `up`, ou `drive:` + o caminho de origem. Uma por cifra, para mudanças feitas em dois aparelhos se somarem. Não sai com "Esquecer" |
 | `ce_conta` | sessão da conta na nuvem: `{ a: access, r: refresh, x: expira em, email, id }` |
 | `ce_nuvem_uid`, `ce_nuvem_at`, `ce_nuvem_up`, `ce_nuvem_fila`, `ce_nuvem_quando` | nuvem: de qual conta é o estado abaixo, cursor (hora do servidor da última linha puxada), cifras enviadas que a nuvem tem (`{ nome: at }`), chaves mudadas aqui ainda não enviadas, hora da última sincronização |
 | `ce_entrando` | login na nuvem pedido neste navegador: `{ at, email }` (vale 1 h; some quando o login volta) |
@@ -890,7 +905,7 @@ O que o app precisa manter para cumprir as regras das APIs (conferidas em dezemb
 
 ## Testes e publicação
 
-- `npm run test:unit`: testes de Node em `tests/unit/` para as funções puras (`nomes.js`, `memoria.js`, `afinacao.js`, `nuvem.js`, `repeticoes.js`).
+- `npm run test:unit`: testes de Node em `tests/unit/` para as funções puras (`nomes.js`, `memoria.js`, `afinacao.js`, `nuvem.js`, `repeticoes.js`, `pastas.js`).
 - `npm run test:e2e`: Playwright em `tests/*.spec.mjs`, sem internet: `tests/fixtures.mjs` troca pdf.js e alphaTab
   pelos pacotes npm e simula YouTube, Spotify, Google, Deezer e LRCLIB (e o Sentry, em `erros.spec.mjs`).
 - O que cada arquivo de teste cobre está em `tests/LEIA-ME.md`.

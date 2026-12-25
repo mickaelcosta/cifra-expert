@@ -395,8 +395,8 @@
   </section>
 </div>
 
-<!-- menu ⋮ de uma linha da lista de cifras, no celular -->
-<div class="fxPop" id="fxPop" hidden><button type="button">Excluir da lista</button></div>
+<!-- menu de uma linha da lista de cifras: ⋮ em tela de toque, clique direito no computador -->
+<div class="fxPop" id="fxPop" hidden><button type="button" id="fxMover">Mover para outra pasta…</button><button type="button" id="fxExcluir">Excluir da lista</button></div>
 
 <!-- Celular e tablet: convite para instalar o app (js/instalar.js escolhe o texto de cada aparelho) -->
 <aside class="inst" id="instalar" aria-labelledby="instT" hidden>
@@ -554,6 +554,18 @@
       <ul id="delMemList"></ul>
     </div>
     <div class="acts"><button class="sec" value="cancel" autofocus>Cancelar</button><button class="pri danger" id="delOk" value="ok">Excluir</button></div>
+  </form>
+</dialog>
+
+<!-- mover uma cifra de pasta sem arrastar (js/mover.js) -->
+<dialog class="gd" id="mvDlg" aria-labelledby="mvT">
+  <form method="dialog" class="in">
+    <h2 id="mvT">Mover para qual pasta?</h2>
+    <p><b id="mvNome"></b></p>
+    <ul id="mvLista"></ul>
+    <p class="muted" id="mvSo" hidden>A lista só tem esta pasta. Abra ou envie outra para poder mover.</p>
+    <p class="muted">Muda só a lista do app. O arquivo original continua onde está.</p>
+    <div class="acts"><button class="sec" value="cancel">Cancelar</button></div>
   </form>
 </dialog>
 

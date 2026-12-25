@@ -1,6 +1,6 @@
 // Conta e nuvem (js/nuvem.js): login, migração do que já estava no navegador, outro aparelho recebe, apagar chega
 // aos outros e sair não apaga nada. O Supabase é falso (banco e arquivos em memória neste processo de teste).
-import { test, expect, VOLTOU, PDF, MP3, enviarPasta, prepararPagina } from './fixtures.mjs';
+import { test, expect, VOLTOU, lixeira, PDF, MP3, enviarPasta, prepararPagina } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 
 const SUPA = 'https://teste.supabase.co';
@@ -114,6 +114,7 @@ test.describe('com a nuvem', () => {
 
     /* apagada no outro aparelho: some da nuvem e, ao sincronizar, daqui também */
     await b.locator('#tree button.f', { hasText: 'Carinhoso' }).click({ button: 'right' });
+    await b.locator('#fxExcluir').click();
     await b.locator('#delOk').click();
     await expect.poll(() => sb.dados.get('up:Carinhoso - Pixinguinha.pdf')?.valor, { timeout: 10_000 }).toBeNull();
     expect(sb.arquivos.size).toBe(0);
@@ -293,7 +294,7 @@ test.describe('com a nuvem', () => {
     await expect(b.locator('#pdfName')).toHaveText('Espelho');
     await expect(b.locator('.sheet .pg canvas').first()).toBeVisible();
 
-    await b.locator('#tree button.fx[data-pasta="Cavaquinho"]').click();
+    await lixeira(b, b.locator('#tree button.fx[data-pasta="Cavaquinho"]'));
     await expect(b.locator('#delWhat')).toContainText('3 cifras');
     await b.locator('#delOk').click();
     await expect(cifras(b)).toHaveCount(0);
@@ -302,6 +303,32 @@ test.describe('com a nuvem', () => {
     await a.locator('#contaBtn').click();
     await a.locator('#contaSync').click();
     await expect(cifras(a)).toHaveCount(0);
+    await a.context().close(); await b.context().close();
+  });
+
+  test('cifra movida de pasta em um aparelho aparece na pasta nova no outro, sem subir o arquivo de novo', async ({ browser }) => {
+    const sb = supabaseFalso();
+    const a = await outroAparelho(browser, sb), b = await outroAparelho(browser, sb);
+    await a.goto('/');
+    await enviarPasta(a, 'dirInput', PASTA);
+    await expect.poll(() => a.evaluate(() => localStorage.getItem('ce_nuvem_fila'))).toBeNull();
+    await expect.poll(() => sb.arquivos.size).toBe(2);
+    await b.goto('/');
+    await expect(cifras(b)).toHaveCount(2);
+
+    const envios = [];
+    a.on('request', r => { if (r.method() === 'POST' && r.url().includes('/storage/')) envios.push(r.url()); });
+    await a.locator('#tree summary', { hasText: /^G$/ }).click();
+    await cifras(a).filter({ hasText: 'Espelho' }).click({ button: 'right' });
+    await a.locator('#fxMover').click();
+    await a.locator('#mvLista button', { hasText: /^C$/ }).click();
+    await expect.poll(() => sb.dados.get('ce_pasta:Cavaquinho/G/Espelho.pdf')?.valor).toBe('Cavaquinho/C');
+    expect(envios).toHaveLength(0);
+
+    await b.locator('#contaBtn').click();
+    await b.locator('#contaSync').click();
+    await expect(b.locator('#tree summary', { hasText: /^G$/ })).toHaveCount(0);
+    await expect(cifras(b)).toHaveCount(2);
     await a.context().close(); await b.context().close();
   });
 
