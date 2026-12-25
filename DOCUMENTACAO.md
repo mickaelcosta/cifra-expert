@@ -492,9 +492,12 @@ No celular, começar a anotar recolhe o menu do modo estudo (`recolherMenu`), qu
 - **Desenho.** Cada página tem um `<svg class="anots">` com o `viewBox` nas medidas do PDF, então o zoom não muda nada. O giro é
   uma matriz no `<g>`. As posições guardadas são as da página sem giro; o texto lembra o giro em que foi escrito (`g`) para
   ficar em pé para quem lê assim. `desenharAnotacoes` é chamada em todo `renderPages`.
-- **Gestos.** Mouse e caneta desenham. No toque, um dedo desenha e dois rolam a cifra (rolagem feita à mão, porque o `touch-action:
-  none` desliga a do navegador). Depois que uma caneta encosta, os dedos só rolam até sair do modo: é a mão apoiada que riscaria.
+- **Gestos.** Mouse, caneta e um dedo desenham; dois dedos rolam a cifra (rolagem feita à mão, porque a do navegador fica desligada).
+  O Safari do iPad não obedece ao `touch-action` num `<svg>`, então ele vai também no `.pg` e o `segurarToque` cancela o toque.
+  A mão apoiada não risca: o toque é ignorado com a caneta escrevendo ou vista há menos de 0,7 s, e o que a mão fez antes dela é desfeito.
   Com o Texto, tocar no vazio escreve, tocar num texto abre para mudar e arrastar move.
+- **Barras de rolagem.** Anotando, `porBarras` põe barras (`.anRol`) que se arrastam com a caneta, o dedo ou o mouse, em pé e, com zoom,
+  deitada. Onde o navegador já tem barras fixas (computador), ficam as dele.
 - **Um modo de cada vez.** Marcar, Roteiro e TEXTO encerram o modo, e ele encerra os três. Enquanto se anota a cifra não rola com a música.
 - **Guardar.** Cada traço é guardado ao soltar, em `ce_anot:<nome>`; o texto, ao terminar (tocar fora, Esc, trocar de ferramenta ou de
   cifra, sair do app). Sem espaço no navegador, o app avisa.

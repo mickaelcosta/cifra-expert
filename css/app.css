@@ -970,9 +970,24 @@ html.estudo .status,html.estudo .helpBtn{bottom:var(--zh,64px)}
 .anots text{white-space:pre;font-weight:600}
 /* anotando, só as anotações recebem o toque: acordes, marcas de tempo e links ficam quietos */
 .anotando{user-select:none;-webkit-user-select:none}
-.anotando .anots{pointer-events:auto;touch-action:none;cursor:crosshair}
+/* no .pg também: o Safari do iPad não obedece ao touch-action num svg */
+.anotando .pg,.anotando .anots{touch-action:none}
+.anotando .anots{pointer-events:auto;cursor:crosshair}
+/* o alvo do toque é sempre o svg: um traço apagado no meio do gesto levaria junto os eventos do dedo */
+.anots *{pointer-events:none}
 .anotando[data-anot=t] .anots{cursor:text}
 .anotando .acs span,.anotando .mk{pointer-events:none}
+/* barras de rolagem enquanto se anota: 28px para pegar com a caneta ou o dedo, 12px à vista */
+.anRol{position:absolute;z-index:3;top:0;right:0;width:28px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.anRol.deitada{top:auto;right:auto;bottom:0;left:0;width:auto;height:28px}
+.anRol[hidden]{display:none}
+.anRol::before{content:"";position:absolute;inset:3px 3px 3px 13px;border-radius:6px;background:#6b665c;border:1px solid #fff9;opacity:.8}
+.anRol.deitada::before{inset:13px 3px 3px}
+/* os avisos e o menu do modo estudo saem de cima delas */
+.body:has(.anRol:not(.deitada,[hidden]))~.zbar{translate:-18px;max-width:calc(100% - 46px)}
+.body:has(.anRol.deitada:not([hidden]))~:is(.status,.helpBtn){translate:0 -18px}
+.body:has(.anRol.deitada:not([hidden]))~.zbar{translate:-18px -18px}
+.anRol.pega{cursor:grabbing}.anRol.pega::before{background:var(--acc);opacity:1}
 .anCampo{position:absolute;z-index:3;margin:0;padding:0 4px;border:1px dashed var(--acp);border-radius:4px;background:#fffffff2;font:600 16px/1.25 system-ui,sans-serif;resize:none;overflow:hidden;outline:0;user-select:text;-webkit-user-select:text}
 .anotbar{gap:6px 14px;padding:6px 12px}
 .anotbar .anG{display:flex;align-items:center;gap:4px}
