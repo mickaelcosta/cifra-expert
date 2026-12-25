@@ -119,7 +119,7 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/metronomo.js` | metrônomo e contagem de entrada das cifras em PDF (ver [Metrônomo e contagem de entrada](#metrônomo-e-contagem-de-entrada-jsmetronomojs)); as tabs usam o metrônomo do alphaTab |
 | `js/batidas.js` | funções puras do metrônomo: cliques e tempo forte de cada fórmula (`cliquesDe`, `forca`) e de onde a música sai para cair no "1" (`entrada`) |
 | `js/roteiro-letra.js` | Roteiro das cifras com letra (sem compassos): linhas, pulos, a barra `#rotBar` (Marcar e repetições A, B, C…) e o mapa tempo → linha (`lineMap`) |
-| `js/repeticoes.js` | funções puras das repetições do Roteiro da letra, guardadas em árvore: criar, mudar, mover e apagar, ordem tocada (`ordemTocada`), letras e a passagem do formato antigo (`migrar`) |
+| `js/repeticoes.js` | funções puras das repetições do Roteiro da letra, guardadas em árvore: criar, mudar, mover e apagar, ordem tocada (`ordemTocada`), tempo das voltas que a letra sincronizada não tem (`darTempo`), letras e a passagem do formato antigo (`migrar`) |
 
 ### Como os módulos conversam
 
@@ -424,7 +424,9 @@ apagar uma não muda o trecho nem as vezes das outras, só o lugar: a que não c
 caber entra, e quem vinha depois de uma apagada vira comum. A lista simples de antes vira árvore em `migrar()`.
 
 `ordemTocada` desdobra a árvore: uma repetição dentro de outra toca inteira a cada volta da de fora; duas que só se
-cruzam não se refazem. Pulo e fim esperam as repetições que terminam na linha deles, inclusive as que vêm depois. As marcas são `{ t, pf }` enquanto não há ajuste no Roteiro e `{ t, li }` depois; `salvar()`
+cruzam não se refazem. Com letra sincronizada, a ordem do Roteiro vale mais que a letra: se ela tem menos voltas do que o
+Roteiro pede, `darTempo` (chamada por `lineMap`) tira os pontos da letra em volta delas, para as linhas repetidas não
+passarem num piscar; longe dali a letra continua valendo. Pulo e fim esperam as repetições que terminam na linha deles, inclusive as que vêm depois. As marcas são `{ t, pf }` enquanto não há ajuste no Roteiro e `{ t, li }` depois; `salvar()`
 converte de um tipo para o outro, para nenhuma marca sumir ao criar a primeira repetição ou apagar a última.
 As linhas que são só desenhos de acordes (nomes, dedos e casa) não ganham número nem entram na ordem. O id `L<n>` ainda conta
 essas linhas, para o que foi guardado antes continuar na linha certa; por isso o id e o número na tela podem ser diferentes.
