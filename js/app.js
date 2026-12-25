@@ -1455,16 +1455,29 @@ iniciarAnotacoes();
 $('marksClr').onclick = () => { if (S) { S.marks = []; saveMarks(); } };
 $('scrollOn').setAttribute('aria-pressed', scrollOn);
 $('scrollOn').onclick = () => { scrollOn = !scrollOn; store.set('ce_scroll', scrollOn ? '1' : '0'); $('scrollOn').setAttribute('aria-pressed', scrollOn); holdUntil = 0; follow = now() + 1500; infoUi(); };
-/* atalhos do player (YouTube, Spotify Premium e Áudio MP3): valem depois de clicar na coluna da música.
-   Espaço = tocar/pausar, ← → = 10 s, ↑ ↓ = volume 5%. Clicou na cifra ou em outra aba? Espaço e setas voltam a rolar a cifra.
+/* atalhos do player: Espaço = tocar/pausar, ← → = 10 s, ↑ ↓ = volume 5%.
+   Com uma cifra aberta (no PDF ou em texto), Espaço e ← → valem em qualquer lugar da tela. ↑ ↓ só mudam o volume depois de um
+   clique na coluna da música: na cifra elas continuam rolando a página. O Link Spotify não deixa mudar o volume.
    Em campo de texto as teclas são do campo; num controle deslizante (velocidade) as setas continuam movendo o controle. */
 let keyArea = '';
+/* o foco chegou onde está pelo teclado (Tab, ou ↑ ↓ na lista de cifras)? Aí o espaço aciona o botão com foco, como quem navega
+   pelo teclado espera. Depois de um clique ou toque, não: o botão clicado fica com o foco, e o espaço repetiria o clique em vez de
+   tocar. O mesmo vale para a cifra aberta com Enter na lista. */
+let focoTeclado = false;
+document.addEventListener('pointerdown', () => { focoTeclado = false; }, true);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Tab') focoTeclado = true;
+  else if (e.target.closest?.('#tree,#treeFilter')) { if (/^Arrow(Up|Down)$/.test(e.key)) focoTeclado = true; else if (e.key === 'Enter') focoTeclado = false; }
+}, true);
 /* com uma tab aberta, o menu do modo estudo é da tab: as teclas ficam com ela (atalhos em tab.js) */
 document.addEventListener('pointerdown', e => { keyArea = e.target.closest?.('.music') || (!T && e.target.closest?.('.zbar')) ? 'music' : 'other'; }, true);
 /* as teclas de atalho estão com a música (clique na coluna da música)? tab.js usa para não disputar as teclas */
 export const teclasNaMusica = () => keyArea === 'music';
 const keyTyping = t => !!t.closest?.('textarea,select,[contenteditable]:not([contenteditable="false"]),input:not([type=range],[type=checkbox],[type=radio],[type=button],[type=submit],[type=file])');
-const keyOn = e => keyArea === 'music' && !document.querySelector('dialog[open]') && (curTab === 'prem' || curTab === 'file' || curTab === 'yt') && !e.metaKey && !e.ctrlKey && !e.altKey && !keyTyping(e.target);
+/* na cifra: Espaço e ← →, menos na divisória das colunas (as setas mudam a largura) e no botão que recebeu o foco pelo teclado */
+const keyCifra = e => !!S && !T && !/^Arrow(Up|Down)$/.test(e.key) && !e.target.closest?.('[role=separator]') &&
+  !(e.key === ' ' && focoTeclado && e.target.closest?.('button,a,summary,input'));
+const keyOn = e => (keyArea === 'music' || keyCifra(e)) && !document.querySelector('dialog[open]') && !e.metaKey && !e.ctrlKey && !e.altKey && !keyTyping(e.target);
 let fBump = 0;
 function auVol(d) {
   au.muted = false; au.volume = Math.round(Math.max(0, Math.min(1, au.volume + d)) * 100) / 100;
@@ -1499,28 +1512,20 @@ document.addEventListener('keydown', e => {
   const k = e.key, vert = k === 'ArrowUp' || k === 'ArrowDown';
   if (k !== ' ' && k !== 'ArrowRight' && k !== 'ArrowLeft' && !vert) return;
   if (k !== ' ' && e.target.matches?.('input[type=range]') && e.target.id !== 'pVol') return;
+  if (vert && curTab === 'link') return;
   e.preventDefault(); e.stopPropagation();
   if (k === ' ' && e.repeat) return;
   if (k === ' ' && metronomoLigado()) { metronomoAlterna(); return; }
-  if (curTab === 'yt') {
-    if (vert) {
-      /* parte do volume atual do vídeo (pode ter sido mudado no controle do próprio YouTube) */
-      const base = yReady ? (yP.isMuted() ? 0 : yP.getVolume()) : yMuted ? 0 : yVol;
-      yVolSet(base + (k === 'ArrowUp' ? 5 : -5), false);
-      flash('Volume do YouTube: ' + yVol + '%');
-    }
-    else if (k === ' ') yToggle();
-    else pular(k === 'ArrowRight' ? 10000 : -10000);
-  } else if (curTab === 'prem') {
-    if (vert) volSet((volMuted ? 0 : vol) + (k === 'ArrowUp' ? 5 : -5), false);
-    else if (k === ' ') $('pPlay').click();
-    else pular(k === 'ArrowRight' ? 10000 : -10000);
-  } else {
-    if (vert) auVol(k === 'ArrowUp' ? 0.05 : -0.05);
-    else if (!au.src) flash('Escolha um arquivo de áudio primeiro.');
-    else if (k === ' ') auAlterna();
-    else pular(k === 'ArrowRight' ? 10000 : -10000);
+  if (k === ' ') { if (isTocavel()) musicaAlterna(); else flash(SEM_MUSICA[curTab]); }
+  else if (!vert) pular(k === 'ArrowRight' ? 10000 : -10000);
+  else if (curTab === 'yt') {
+    /* parte do volume atual do vídeo (pode ter sido mudado no controle do próprio YouTube) */
+    const base = yReady ? (yP.isMuted() ? 0 : yP.getVolume()) : yMuted ? 0 : yVol;
+    yVolSet(base + (k === 'ArrowUp' ? 5 : -5), false);
+    flash('Volume do YouTube: ' + yVol + '%');
   }
+  else if (curTab === 'prem') volSet((volMuted ? 0 : vol) + (k === 'ArrowUp' ? 5 : -5), false);
+  else auVol(k === 'ArrowUp' ? 0.05 : -0.05);
 }, true);
 document.addEventListener('keyup', e => { if (e.key === ' ' && keyOn(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
 /* ---------- Modo estudo: só a cifra na tela, com um menu flutuante ---------- */
