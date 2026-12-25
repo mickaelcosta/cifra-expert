@@ -77,11 +77,11 @@ test.describe('YouTube', () => {
 test.describe('Link Spotify', () => {
   test.use({ storage: { ...VOLTOU, ce_tab: 'link' } });
 
-  test('o botão fica embaixo do player oficial e volta 10 s', async ({ page }) => {
+  test('o botão fica embaixo do player oficial e volta 10 s; espaço e setas também comandam o player', async ({ page }) => {
     await page.route('https://open.spotify.com/embed/iframe-api/**', r => r.fulfill({ status: 200, contentType: 'text/javascript', body: `
       window.__seek = [];
       setTimeout(() => onSpotifyIframeApiReady({ createController(el, o, cb) {
-        cb({ addListener(e, f) { f({ data: { isPaused: true, position: 65000, duration: 227000 } }); }, loadUri() {}, seek(s) { __seek.push(s); } });
+        cb({ addListener(e, f) { f({ data: { isPaused: true, position: 65000, duration: 227000 } }); }, loadUri() {}, togglePlay() { window.__toques = (window.__toques || 0) + 1; }, seek(s) { __seek.push(s); } });
       } }), 0);` }));
     await page.goto('/');
     await page.locator('#tabLink').click();
@@ -90,6 +90,10 @@ test.describe('Link Spotify', () => {
     await page.locator('#linkInput').press('Enter');
     await page.locator('#eBack').click();
     expect(await page.evaluate(() => __seek)).toEqual([55]);
+    await page.waitForTimeout(1100);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press(' ');
+    expect(await page.evaluate(() => [__seek, window.__toques])).toEqual([[55, 75], 1]);
     const v = await page.locator('#embedBox').boundingBox(), b = await page.locator('#eBack').boundingBox();
     expect(b.y).toBeGreaterThanOrEqual(v.y + v.height);
   });

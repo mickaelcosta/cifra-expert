@@ -1,5 +1,5 @@
 // Modo estudo (só a cifra na tela) e atalhos de teclado do player.
-import { test, expect, VOLTOU, abrirExemplo, audio } from './fixtures.mjs';
+import { test, expect, VOLTOU, abrirExemplo, audio, pdfDeTexto } from './fixtures.mjs';
 
 test.use({ storage: VOLTOU });
 
@@ -41,7 +41,7 @@ test('play/pausa pelo menu do modo estudo', async ({ page }) => {
   await expect.poll(() => audio.tocando(page)).toBe(true);
 });
 
-test('atalhos do MP3 valem depois de clicar na coluna da música', async ({ page }) => {
+test('atalhos do MP3 depois de clicar na coluna da música: ↑ ↓ também mudam o volume', async ({ page }) => {
   await page.goto('/');
   await abrirExemplo(page);
   await page.keyboard.press('Escape');
@@ -63,12 +63,89 @@ test('atalhos do MP3 valem depois de clicar na coluna da música', async ({ page
   await expect.poll(() => page.evaluate(() => document.getElementById('audio').volume)).toBeCloseTo(0.55, 2);
   await expect(page.locator('#fVolBox')).toHaveClass(/open/);
 
-  /* clicou na cifra: as setas voltam a ser da cifra */
+  /* clicou na cifra: ↑ ↓ voltam a rolar a página, sem mexer no volume */
   await page.locator('.sheet').click({ position: { x: 5, y: 5 } });
-  const t = await audio.tempo(page);
+  const topo = await page.locator('.sheet').evaluate(e => e.scrollTop);
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => page.locator('.sheet').evaluate(e => e.scrollTop)).toBeGreaterThan(topo);
+  expect(await page.evaluate(() => document.getElementById('audio').volume)).toBeCloseTo(0.55, 2);
+});
+
+/* espaço e ← → sem ter clicado na coluna da música */
+async function teclasNaCifra(page) {
+  await audio.pausar(page);
+  await audio.irPara(page, 20);
   await page.keyboard.press('ArrowRight');
-  await page.waitForTimeout(200);
+  await expect.poll(() => audio.tempo(page)).toBeCloseTo(30, 0);
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(() => audio.tempo(page)).toBeCloseTo(10, 0);
+  await page.keyboard.press(' ');
+  await expect.poll(() => audio.tocando(page)).toBe(true);
+  await page.keyboard.press(' ');
+  await expect.poll(() => audio.tocando(page)).toBe(false);
+}
+
+test('espaço e ← → comandam a música com o foco na cifra, no PDF e no texto', async ({ page }) => {
+  await page.goto('/');
+  await abrirExemplo(page);
+  await teclasNaCifra(page); /* logo depois de abrir, no modo estudo e sem clique nenhum */
+  await page.keyboard.press('Escape');
+  await page.locator('.sheet').click({ position: { x: 5, y: 5 } });
+  await teclasNaCifra(page);
+
+  await page.locator('#txtBtn').click();
+  await expect(page.locator('.cxPainel [data-a=editar]')).toBeEnabled({ timeout: 30_000 });
+  await teclasNaCifra(page); /* o foco ainda está no botão clicado: o espaço toca, não clica nele de novo */
+  await expect(page.locator('.cxPainel')).toBeVisible();
+  await page.locator('.cxFolha').click({ position: { x: 5, y: 5 } });
+  await teclasNaCifra(page);
+
+  /* corrigindo o texto, as teclas são da escrita */
+  await page.locator('.cxPainel [data-a=editar]').click();
+  const t = await audio.tempo(page), area = page.getByLabel('Texto da cifra');
+  await area.fill('ab');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press(' ');
+  await expect(area).toHaveValue('a b');
+  expect(await audio.tocando(page)).toBe(false);
   expect(await audio.tempo(page)).toBeCloseTo(t, 1);
+});
+
+test('atalhos da cifra: quem navega pelo teclado continua acionando botões e a divisória', async ({ page }) => {
+  await page.goto('/');
+  await abrirExemplo(page);
+  await page.keyboard.press('Escape');
+  await audio.pausar(page);
+  await audio.irPara(page, 20);
+  const zoom = page.locator('#zoomIn'), largura = () => page.locator('.sheet .pg').first().evaluate(e => e.offsetWidth);
+  const l0 = await largura();
+  await page.locator('#zoomOut').focus();
+  await page.keyboard.press('Tab');
+  await zoom.focus();
+  await page.keyboard.press(' ');
+  await expect.poll(largura).toBeGreaterThan(l0);
+  expect(await audio.tocando(page)).toBe(false);
+  await page.locator('#splitMusic').focus();
+  await page.keyboard.press('ArrowLeft');
+  expect(await audio.tempo(page)).toBeCloseTo(20, 0);
+
+  /* com o mouse, o botão clicado fica com o foco, mas o espaço toca */
+  await zoom.click();
+  const l1 = await largura();
+  await page.keyboard.press(' ');
+  await expect.poll(() => audio.tocando(page)).toBe(true);
+  expect(await largura()).toBe(l1);
+});
+
+test('atalhos da cifra sem música aberta: avisa o que falta', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#pdfInput').setInputFiles({ name: 'Teste.pdf', mimeType: 'application/pdf', buffer: pdfDeTexto(['C   G7', 'Abro a janela']) });
+  await expect(page.locator('#pdfName')).toHaveText('Teste');
+  await page.locator('#tabFile').click();
+  await page.locator('.sheet').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press(' ');
+  await expect(page.getByText('Escolha um arquivo de áudio primeiro.')).toBeVisible();
 });
 
 test('a tela fica acesa enquanto a música toca e é liberada na pausa', async ({ page }) => {

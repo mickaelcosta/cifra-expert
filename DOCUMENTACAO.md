@@ -684,9 +684,17 @@ novo quando a aba volta para a tela (o navegador solta sozinho ao esconder). Sem
 O Esc fecha primeiro o menu aberto (andamento, "+", ⋮, relógio, trilhas da tab) e só depois sai do que está por baixo: Marcar, Roteiro,
 anotações e modo estudo.
 
-Valem depois de um clique na coluna da música (ou no menu do modo estudo de uma cifra PDF): Espaço toca/pausa,
-← → pulam 10 s, ↑ ↓ mudam o volume em 5%. Um clique na cifra devolve as teclas para a rolagem da cifra; com uma
-tab aberta, devolve para os atalhos da tab (passo 9 das tabs).
+Espaço toca/pausa, ← → pulam 10 s, ↑ ↓ mudam o volume em 5%, em qualquer aba de música (o Link Spotify não tem volume).
+
+- **Com uma cifra aberta** (no PDF ou em texto), Espaço e ← → valem em qualquer lugar da tela, sem precisar clicar na coluna
+  da música (`keyCifra`). ↑ ↓ continuam rolando a cifra, e só mudam o volume depois de um clique na coluna da música ou no
+  menu do modo estudo. Para rolar uma página inteira: Page Up e Page Down.
+- **Exceções**: escrevendo num campo as teclas são do campo; num controle deslizante e na divisória das colunas as setas são
+  deles; e num botão que recebeu o foco pelo teclado (Tab) o espaço aciona o botão (`focoTeclado`). Depois de um clique, não: o
+  espaço toca a música em vez de repetir o clique.
+- **Com uma tab aberta**, um clique fora da coluna da música deixa as teclas com os atalhos da tab (passo 9 das tabs).
+- **Só com o metrônomo**, o espaço liga e para o metrônomo.
+
 Com um diálogo aberto (o afinador, por exemplo) os atalhos do player e da tab ficam desligados: as teclas são do diálogo.
 Ver o comentário antes de `keyArea` em `app.js`.
 
