@@ -116,8 +116,10 @@ registra o service worker (fica separado para a instalação e as atualizações
 | `js/tempo.js` | mapas tempo → posição (`timeMap`, `scoreMap`), BPM e fórmula de compasso (digitados, escritos, medidos ou do Deezer), botão "Toque" |
 | `js/anotacoes.js` | anotações por cima do PDF (ver [Anotações na cifra](#anotações-na-cifra-jsanotacoesjs)): barra `#anotBar` (botões `#anotBtn` e `#zAnot`), gestos do mouse, do dedo e da caneta, campo de texto, desfazer |
 | `js/tracos.js` | funções puras das anotações: o formato guardado (ler, escrever, `trocar`, `juntar` as de dois aparelhos), simplificar o traço, borracha, página girada, quebra do texto |
-| `js/metronomo.js` | metrônomo e contagem de entrada das cifras em PDF (ver [Metrônomo e contagem de entrada](#metrônomo-e-contagem-de-entrada-jsmetronomojs)); as tabs usam o metrônomo do alphaTab |
-| `js/batidas.js` | funções puras do metrônomo: cliques e tempo forte de cada fórmula (`cliquesDe`, `forca`) e de onde a música sai para cair no "1" (`entrada`) |
+| `js/metronomo.js` | metrônomo das cifras em PDF (ver [Metrônomo](#metrônomo-jsmetronomojs)); as tabs usam o metrônomo do alphaTab |
+| `js/contagem.js` | contagem de entrada das tabs (`contarEntrada`, `pararContagem`, `contando`): os cliques e o número na tela. Quem calcula o compasso e o andamento é o `tocarContando()` do `tab.js` |
+| `js/clique.js` | o som do clique (`AudioContext`), usado pelo metrônomo e pela contagem |
+| `js/batidas.js` | funções puras do metrônomo e da contagem: cliques e tempo forte de cada fórmula (`cliquesDe`, `forca`) |
 | `js/roteiro-letra.js` | Roteiro das cifras com letra (sem compassos): linhas, pulos, a barra `#rotBar` (Marcar e repetições A, B, C…) e o mapa tempo → linha (`lineMap`) |
 | `js/repeticoes.js` | funções puras das repetições do Roteiro da letra, guardadas em árvore: criar, mudar, mover e apagar, ordem tocada (`ordemTocada`), tempo das voltas que a letra sincronizada não tem (`darTempo`), letras e a passagem do formato antigo (`migrar`) |
 
@@ -305,6 +307,17 @@ cur().meta()     // { title, artist } da música
    rolam a tab). Valem em qualquer lugar da tela, menos escrevendo, na lista de cifras e depois de
    um clique na coluna da música, onde as teclas são do player (ver abaixo). No modo estudo da tab, um clique no
    menu flutuante deixa as teclas com a tab.
+10. **Contagem de entrada** (`#tabConta`, `ce_entrada`, uma escolha só para todas as tabs, desligada no começo): o botão de
+   tocar da tab, o do modo estudo e o espaço passam por `tocarContando()`, que volta para o começo do compasso, conta um
+   compasso com o número grande na tela (`#entrada`, `contagem.js`) e só então toca. Tocar de novo, parar ou desligar desiste.
+   - No som do arquivo vale o andamento escrito vezes a velocidade. Em "Com a música" valem o começo e o andamento do
+     compasso na gravação, pelas marcas de sincronia; fora da tab (introdução ou final só da gravação) a música sai de onde está.
+   - O sintetizador do alphaTab demora perto de 0,1 s para soar: o app manda tocar esse tanto antes e acerta o valor a cada
+     entrada (`demora`, `medirEntrada`).
+   - Compasso incompleto no começo (anacruse) ou trecho marcado que começa no meio do compasso: a conta segue até lá
+     ("1, 2, 3, 1, 2" e a nota no 3).
+   - **Limites**: os botões da coluna da música tocam na hora, sem contar. YouTube e Spotify demoram um pouco para começar
+     depois do comando, e a entrada pode atrasar. As voltas do "Repetir" não contam.
 
 ### Playlist do Spotify
 
@@ -364,8 +377,8 @@ Avisos sem cifra aberta: `flash()` mostra no `#aviso` (mesmo canto do `#status`,
 - **Título**: `nomeTopo()` mostra em `#pdfName` o nome da cifra sem a extensão (o nome do arquivo fica no `title`).
   A chave da memória por cifra continua sendo o nome do arquivo, com a extensão.
 - **Botão do andamento** (`#ritmoBtn`): mostra o BPM em uso e abre `#ritmoPop`, com uma linha (`.rl`) para cada função:
-  Andamento (BPM e Toque), Compasso, Metrônomo, Contagem e Marcar. O nome da linha é o `<label>` do controle, então tocar nele também liga. BPM e compasso valem
-  para toda cifra em PDF: na que só tem letra eles não mudam a rolagem, servem ao metrônomo e à contagem.
+  Andamento (BPM e Toque), Compasso, Metrônomo e Marcar. O nome da linha é o `<label>` do controle, então tocar nele também liga. BPM e compasso valem
+  para toda cifra em PDF: na que só tem letra eles não mudam a rolagem, servem ao metrônomo.
   Com o Marcar ligado ele vira "Marcando" e um toque desliga. No modo estudo os mesmos controles ficam soltos no menu, sem as linhas (`display:contents`).
 - **No celular** cada barra ocupa uma linha: o "+" abre arquivos e o ⋮ (`#maisBtn`) guarda o que não cabe na barra do PDF
   (ajustar, girar, baixar, imprimir, memória). No computador o `#maisPop` é a própria barra (`display:contents`).
@@ -380,18 +393,11 @@ Avisos sem cifra aberta: `flash()` mostra no `#aviso` (mesmo canto do `#status`,
 - **Ajuste do compasso e da linha** (`.pop`): no celular sobe do pé da tela, na largura toda, e `aVistaDaJanela()` rola
   a cifra até o compasso escolhido aparecer acima dela.
 
-### Metrônomo e contagem de entrada (`js/metronomo.js`)
+### Metrônomo (`js/metronomo.js`)
 
-Ficam em `#ritmoPop` (soltos no menu do modo estudo) e usam o andamento de `tempoNow()`. O clique é a figura de baixo da
+Fica em `#ritmoPop` (solto no menu do modo estudo) e usa o andamento de `tempoNow()`. O clique é a figura de baixo da
 fórmula: 2/4 conta "1, 2", 4/4 conta "1, 2, 3, 4", 6/8 conta de 1 a 6. O "1" é o mais agudo e mais forte.
 
-- **Contagem** (`#entradaBtn`, `ce_entrada`): todo botão de tocar do app chama `comContagem(tocar)`, que conta um compasso, com
-  o número grande na tela (`#entrada`), e só então toca. Tocar de novo durante a contagem desiste. Sem BPM ou sem música, toca na hora.
-  - Na partitura, a música volta para o começo do compasso em que está (`entrada()`), pelas marcas ou, sem elas, pelo começo do
-    som no MP3 (`t0`). Se o primeiro compasso não começa em 0:00, a música entra ainda durante a contagem, para o "1" dela cair no lugar.
-  - Na cifra com letra não se sabe onde os compassos começam: a contagem dá o andamento e a música sai de onde está.
-  - **Limites**: o play do próprio vídeo do YouTube e do player do Link Spotify não passa pelo app, então não conta. YouTube e Spotify
-    demoram um pouco para começar depois do comando, e a entrada pode atrasar; no MP3 ela é precisa. As repetições do trecho A–B não contam.
 - **Metrônomo** (`#metroBtn`): pausa a música e a cifra anda só com ele (`metronomoLugar()`, lido pelo `frame()`). Começa de onde
   a música está; clicar num compasso ou numa linha continua dali (`metronomoIr`). `#metroVel` (50% a 120%) muda só o metrônomo,
   não o BPM da cifra, que é o que acerta a rolagem com a gravação. No modo estudo, o botão de tocar pausa e continua o metrônomo.
@@ -399,7 +405,8 @@ fórmula: 2/4 conta "1, 2", 4/4 conta "1, 2, 3, 4", 6/8 conta de 1 a 6. O "1" é
   - A partitura não precisa de música carregada. A cifra com letra precisa, porque é a duração da música que diz o ritmo da
     rolagem: sem ela o metrônomo só bate.
 - **Relógio**: os cliques são agendados no `AudioContext` um pouco antes da hora (`tick()`, a cada 25 ms), porque um `setTimeout`
-  por clique balança. O tempo é contado em semínimas, e o que vem antes do primeiro "1" é a contagem.
+  por clique balança. O tempo é contado em semínimas.
+- As cifras em PDF não têm contagem de entrada: ela é só das tabs (ver [Tabs](#tabs-do-guitar-pro-e-musicxml-jstabjs), passo 10).
 
 ### Roteiro da cifra com letra
 
@@ -771,7 +778,7 @@ cifra (`<prefixo><nome do PDF>`).
 | `ce_cid`, `ce_gcid`, `ce_ytkey` | IDs/chave próprios do usuário ("Usar meu próprio…"); sem eles valem os do app |
 | `ce_gdir` | pasta do Google Drive escolhida (`{ id, name }`) |
 | `ce_afin` | afinador: `{ inst, la }` (instrumento escolhido e Lá de referência em Hz) |
-| `ce_entrada` | `1` = contagem de entrada ligada |
+| `ce_entrada` | `1` = contagem de entrada das tabs ligada |
 | `ce_acordes` | dicionário de acordes: `{ inst }` (instrumento escolhido; sem ele vale o do afinador) |
 | `ce_ocultas` | caminhos (`Pasta/Sub/arquivo.pdf`) das cifras do Drive tiradas da árvore, ver [Árvore de cifras](#árvore-de-cifras) |
 | `ce_conta` | sessão da conta na nuvem: `{ a: access, r: refresh, x: expira em, email, id }` |

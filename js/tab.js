@@ -8,7 +8,11 @@ import { contar } from './metricas.js';
 import { avisarErro } from './erros.js';
 import { semExt } from './nomes.js';
 import { lembrar, guardar } from './memoria.js';
-import { cur, musicaTocar, musicaDaTab, teclasNaMusica, flash } from './app.js';
+import { cur, curTab, rate, isTocavel, musicaTocar, musicaDaTab, teclasNaMusica, flash } from './app.js';
+import { yRate } from './youtube.js';
+import { sdk } from './spotify-premium.js';
+import { cliquesDe } from './batidas.js';
+import { contando, contarEntrada, pararContagem } from './contagem.js';
 
 /* Versão fixa no endereço: o conteúdo nunca muda, então o service worker guarda esses arquivos para usar
    sem internet (ver sw.js). Os testes trocam este endereço pelo pacote npm de mesma versão (fixtures.mjs). */
@@ -104,7 +108,14 @@ export async function abrirTab(file, tok, atual) {
     queueMicrotask(() => { if (T === t) aplicarVolumes(); });
   });
   api.playerStateChanged.on(e => { if (T === t && t.som === 'arquivo') playUi(e.state === 1); });
-  api.playerPositionChanged.on(e => { if (T === t && t.som === 'arquivo') $('tabTime').textContent = fmt(e.currentTime) + ' / ' + fmt(e.endTime); });
+  api.playerPositionChanged.on(e => {
+    if (T !== t) return;
+    /* quanto a gravação é mais rápida que o andamento escrito, pelas marcas de sincronia (para a contagem) */
+    t.ritmo = t.som === 'musica' && e.originalTempo > 0 && e.modifiedTempo > 0 ? e.modifiedTempo / e.originalTempo : 1;
+    if (t.som !== 'arquivo') return;
+    medirEntrada(t, e);
+    $('tabTime').textContent = fmt(e.currentTime) + ' / ' + fmt(e.endTime);
+  });
   api.playbackRangeChanged.on(e => {
     if (T !== t) return;
     const r = e.playbackRange;
@@ -134,17 +145,82 @@ export async function abrirTab(file, tok, atual) {
 
 /* fecha a tab aberta (outra cifra foi aberta, ou esta foi excluída): para o som e solta o alphaTab */
 export function fecharTab() {
+  pararContagem();
   if (T) { const t = T; T = null; try { t.api.destroy(); } catch {} }
   cancelAnimationFrame(segue);
   mixOpen(false);
   $('tabbar').hidden = true;
 }
-/* tocando agora? (o som do arquivo, ou a música que a tab está seguindo) */
-export const tabTocando = () => !!T && (T.som === 'musica' ? cur().playing() : T.api.playerState === 1);
+/* tocando agora? (o som do arquivo, a música que a tab está seguindo, ou a contagem antes deles) */
+export const tabTocando = () => !!T && (contando() || T.som === 'musica' ? cur().playing() : T.api.playerState === 1);
 export function tabPlayPause() {
   if (!T) return;
+  if (contando()) { pararContagem(); playUi(false); return; } /* tocar de novo durante a contagem desiste */
+  if (contagemOn && !tabTocando() && tocarContando()) return;
   if (T.som === 'musica') musicaTocar(!cur().playing());
   else T.api.playPause();
+}
+
+/* ---------- Contagem de entrada ----------
+   Conta um compasso e toca do começo do compasso em que a tab está. É o app que conta, e não o alphaTab
+   (countInVolume): o dele só existe no som do arquivo, leva o cursor para o começo da tab enquanto conta e não
+   desiste direito no meio. Vale para o botão de tocar da tab, o do modo estudo e o espaço; os botões da coluna da
+   música tocam na hora. Devolve false quando não dá para contar (aí a tab toca como sempre). */
+let contagemOn = store.get('ce_entrada') === '1';
+/* o sintetizador do alphaTab demora perto de 0,1 s entre o play e a primeira nota, e o "1" sairia atrasado. O app manda
+   tocar esse tanto antes; o valor muda com o aparelho, então cada entrada mede o erro e acerta a seguinte (medirEntrada) */
+let demora = 90;
+function medirEntrada(t, e) {
+  if (e.isSeek) { t.msParada = e.currentTime; return; }
+  if (!t.entraEm) return;
+  const erro = performance.now() - (e.currentTime - t.msParada) - t.entraEm;
+  t.entraEm = 0;
+  if (Math.abs(erro) < 400) demora = Math.max(0, Math.min(300, demora + erro / 2));
+}
+function tocarContando() {
+  const t = T, lk = t.api.tickCache?.masterBars, musica = t.som === 'musica';
+  if (!lk?.length || (musica ? !isTocavel() : !t.api.isReadyForPlayback)) return false;
+  const tick = t.api.tickPosition + 20; /* folga de 20 ticks: ver tabCompasso */
+  const k = Math.max(0, lk.findLastIndex(m => m.start <= tick)), m = lk[k], mb = m.masterBar;
+  const sig = mb.timeSignatureNumerator + '/' + mb.timeSignatureDenominator, barra = cliquesDe(sig).barra, dura = (m.end - m.start) / 960;
+  /* anacruse (primeiro compasso incompleto): a conta segue até o tempo em que ela entra */
+  let extra = k === 0 && dura < barra ? barra - dura : 0, bpm = m.tempoChanges[0].tempo;
+  if (!musica) {
+    /* trecho marcado que começa no meio do compasso: toca dele, e a conta também segue até lá */
+    const ini = t.api.playbackRange?.startTick;
+    const de = ini > m.start && ini < m.end ? ini : m.start;
+    extra += (de - m.start) / 960;
+    t.api.tickPosition = de;
+    bpm *= t.rate;
+  } else {
+    /* onde o compasso começa na gravação, pelas marcas de sincronia: o alphaTab responde pelo seekTo (ver setSom) */
+    let ms = null;
+    t.aoPular = x => { ms = x; };
+    t.api.tickPosition = m.start;
+    t.aoPular = null;
+    /* andamento da gravação neste compasso, também pelas marcas (a velocidade do Treino entra depois) */
+    bpm *= t.ritmo || 1;
+    /* fora da tab (antes da primeira marca, ou no final só da gravação) a música sai de onde está */
+    const atraso = cur().pos() - ms;
+    if (ms != null && atraso > 60 && atraso < dura * 60000 / bpm + 60) cur().seek(ms);
+    bpm *= curTab === 'file' ? rate() : curTab === 'yt' ? yRate() : 1;
+    /* tocar fora do clique: o Safari só deixa se o som já foi liberado dentro de um */
+    if (curTab === 'file') { const a = $('audio'), q = a.play(); a.pause(); q?.catch(() => {}); }
+    else if (curTab === 'prem') sdk?.activateElement?.();
+  }
+  const aba = curTab, parada = cur().pos();
+  playUi(true);
+  contarEntrada({
+    sig, bpm, extra, antes: musica ? 0 : demora,
+    /* outra tab ou outra música, ou a pessoa apertou o play do próprio player: desiste */
+    vale: () => T === t && (!musica || (curTab === aba && !cur().playing())),
+    tocar: () => {
+      if (!musica) { t.entraEm = performance.now() + demora; t.api.play(); return; }
+      musicaTocar(true);
+      setTimeout(() => { if (T === t && curTab === aba && t.som === 'musica' && !contando() && !cur().playing() && Math.abs(cur().pos() - parada) < 60) flash('A música não começou sozinha. Toque no play do player.'); }, 4000);
+    }
+  });
+  return true;
 }
 export function tabZoom(d) {
   if (!T) return;
@@ -284,6 +360,7 @@ function rolarComMusica(t, comecou) {
 function setSom(som) {
   if (!T || T.som === som) return;
   const t = T, at = t.at;
+  pararContagem();
   if (t.som === 'musica') musicaTocar(false); else t.api.pause();
   t.som = som;
   setMarcando(false);
@@ -303,7 +380,7 @@ function setSom(som) {
       get backingTrackDuration() { return cur().dur(); },
       playbackRate: 1, masterVolume: 1,
       /* marcando, o clique na nota não pode levar a música para outro lugar */
-      seekTo: ms => { if (!t.marcando) cur().seek(ms); },
+      seekTo: ms => { if (t.aoPular) t.aoPular(ms); else if (!t.marcando) cur().seek(ms); },
       play: () => musicaTocar(true), pause: () => musicaTocar(false)
     };
     $('tabPlay').disabled = $('tabStop').disabled = false;
@@ -316,7 +393,7 @@ function setSom(som) {
       if (T !== t || t.som !== 'musica') return;
       const s = cur(), p = s.playing();
       t.api.player?.output?.updatePosition(s.pos());
-      playUi(p);
+      playUi(p || contando());
       rolarComMusica(t, p && !tocava);
       tocava = p;
       $('tabTime').textContent = s.dur() ? fmt(s.pos()) + ' / ' + fmt(s.dur()) : 'Escolha a música na coluna da direita';
@@ -373,7 +450,7 @@ function aplicarSinc() {
 
 export function iniciarTab() {
   $('tabPlay').onclick = tabPlayPause;
-  $('tabStop').onclick = () => { if (!T) return; if (T.som === 'musica') { musicaTocar(false); cur().seek(0); } else T.api.stop(); };
+  $('tabStop').onclick = () => { if (!T) return; pararContagem(); playUi(false); if (T.som === 'musica') { musicaTocar(false); cur().seek(0); } else T.api.stop(); };
   $('tabTrack').onchange = () => {
     if (!T) return;
     const i = +$('tabTrack').value, tr = T.score.tracks[i];
@@ -396,6 +473,13 @@ export function iniciarTab() {
     T.api.metronomeVolume = T.metro ? 1 : 0;
     $('tabMetro').setAttribute('aria-pressed', T.metro);
     guardar(T.name, { metro: T.metro || null });
+  };
+  $('tabConta').setAttribute('aria-pressed', contagemOn);
+  $('tabConta').onclick = () => {
+    contagemOn = !contagemOn;
+    store.set('ce_entrada', contagemOn ? '1' : null);
+    $('tabConta').setAttribute('aria-pressed', contagemOn);
+    if (!contagemOn && contando()) { pararContagem(); playUi(false); }
   };
   $('tabLoop').onclick = () => { if (!T) return; T.api.isLooping = !T.api.isLooping; loopUi(); };
   $('tabSom').onchange = () => setSom($('tabSom').value);

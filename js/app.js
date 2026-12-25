@@ -13,7 +13,7 @@ import { aceitar, iniciarTermos } from './termos.js';
 import { limparDadosDaApi, lembrar, guardar, esquecer, resumo, musicaDaAba, guardarMusica } from './memoria.js';
 import { lineModel, lineOn, lineMap, uRect, lineOrderText, drawLineEditor, openLinePop, lerRoteiro, linhaEm, drawRoteiroBar, escolhendo, escolherLinha, cancelarRepeticao, iniciarRoteiroLetra } from './roteiro-letra.js';
 import { lerp, timeMap, isScore, tempoNow, tempoUi, scoreMap, mRect, iniciarTempo } from './tempo.js';
-import { iniciarMetronomo, comContagem, metronomoLigado, metronomoTocando, metronomoLugar, metronomoAlterna, metronomoIr, metronomoInfo, sairDoMetronomo } from './metronomo.js';
+import { iniciarMetronomo, metronomoLigado, metronomoTocando, metronomoLugar, metronomoAlterna, metronomoIr, metronomoInfo, sairDoMetronomo } from './metronomo.js';
 import { lyrCheck } from './letra.js';
 import { readRows, findStaves, orderText } from './partitura.js';
 import { gTok, gExp, gFolder, setGFolder, driveSrc, driveOpen, driveStart, iniciarDrive } from './drive.js';
@@ -1542,11 +1542,11 @@ export function musicaTocar(on) { if (cur().playing() !== !!on) musicaAlterna();
 function musicaAlterna() {
   if (curTab === 'yt') yToggle();
   else if (curTab === 'prem') $('pPlay').click();
-  else if (curTab === 'link') { if (eCtl) { if (ePaused) comContagem(() => eCtl.togglePlay()); else eCtl.togglePlay(); } else flash('Cole o link da música no Spotify primeiro.'); }
+  else if (curTab === 'link') { if (eCtl) eCtl.togglePlay(); else flash('Cole o link da música no Spotify primeiro.'); }
   else if (!au.src) flash('Escolha um arquivo de áudio primeiro.');
   else auAlterna();
 }
-function auAlterna() { if (au.paused || au.ended) comContagem(() => au.play().catch(() => {})); else au.pause(); }
+function auAlterna() { if (au.paused || au.ended) au.play().catch(() => {}); else au.pause(); }
 let zPlayIc = '';
 setInterval(() => {
   if (musAntes && !cur().playing()) musAntes = '';
