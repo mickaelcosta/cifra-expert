@@ -18,7 +18,7 @@ export function config(st = store) {
    Memória por cifra (todas as chaves por cifra, menos a leitura OCR, que é só um atalho e pode ser grande) e as
    preferências que valem em qualquer aparelho. Tamanho de painel, volume e tokens dos serviços são de cada aparelho. */
 const ANOT = 'ce_anot:';
-const POR_CIFRA = ['ce_cifra:', 'ce_marks:', 'ce_score:', 'ce_lscore:', 'ce_bpm:', 'ce_sig:', 'ce_texto:', 'ce_tom:', ANOT];
+const POR_CIFRA = ['ce_cifra:', 'ce_marks:', 'ce_score:', 'ce_lscore:', 'ce_bpm:', 'ce_sig:', 'ce_texto:', 'ce_tom:', ANOT, 'ce_pasta:'];
 const PREFS = ['ce_ocultas', 'ce_afin', 'ce_acordes', 'ce_premium', 'ce_zoom2', 'ce_rate', 'ce_scroll', 'ce_entrada'];
 export const vaiParaNuvem = k => PREFS.includes(k) || POR_CIFRA.some(p => k.startsWith(p) && k.length > p.length);
 /* cifras enviadas ficam na tabela como `up:<nome>` (avulsa) ou `up:<Pasta/Sub/nome>` (veio numa pasta) → { h: nome do arquivo no Storage, at, tam } */

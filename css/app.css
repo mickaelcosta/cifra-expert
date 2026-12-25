@@ -66,9 +66,20 @@ input[type=text],input[type=search]{font-size:16px;min-height:44px;border-radius
 .tree .fx:hover{color:#fff;background:#d1432f}
 @media (hover:none){.tree .fx{opacity:.6}}
 .tree .fx .mv{display:none}
+@media (hover:none){.tree .fx .mv{display:block}.tree .fx .lx{display:none}.tree .fx:hover{color:var(--mute);background:transparent}}
+/* mover cifra de pasta (js/mover.js): linha segurada, pasta de destino e o nome que acompanha o ponteiro */
+.tree .f{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.tree .f.pega{outline:2px solid var(--acl);outline-offset:-2px;opacity:.6}
+.tree summary.alvo,.tree.alvo{outline:2px solid var(--acl);outline-offset:-2px;background:color-mix(in srgb,var(--acl) 16%,transparent)}
+.movendo,.movendo *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
+.mvFantasma{position:fixed;left:0;top:0;z-index:70;pointer-events:none;max-width:min(300px,80vw);display:grid;gap:2px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;box-shadow:0 8px 24px #0003}
+.mvFantasma b,.mvFantasma span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mvFantasma span{color:var(--acl);font-weight:600}.mvFantasma span:empty{display:none}
+#mvDlg{width:min(420px,94vw)}
+#mvDlg li button:disabled{color:var(--mute);cursor:default}
 .fxPop{position:fixed;z-index:60;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 24px #0003}
-.fxPop[hidden]{display:none}
-.fxPop button{background:transparent;color:var(--ink);border-radius:8px;min-height:44px;padding:0 16px;font-weight:500}
+.fxPop[hidden],.fxPop [hidden]{display:none}
+.fxPop button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border-radius:8px;min-height:44px;padding:0 16px;font-weight:500}
 @media(max-width:520px),(max-height:500px){
   .tree .f,.tree summary{min-height:46px}
   .tree .fi>.f,.tree summary:has(>.fx){padding-right:44px}

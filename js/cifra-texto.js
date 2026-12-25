@@ -3,11 +3,11 @@
 // nunca mudam o PDF.
 import { $, store, observarStore } from './util.js';
 import { avisarErro } from './erros.js';
-import { tomDaPasta, semExt } from './nomes.js';
+import { semExt } from './nomes.js';
 import { lembrar, guardar } from './memoria.js';
 import { grauDoAcorde } from './campo.js';
 import { pararAnotar } from './anotacoes.js';
-import { S, curPath, flash, memUi, now, setFollow, rolagemAMao, setMarking, setEditing, zoomUi } from './app.js';
+import { S, tomDaPastaAberta, flash, memUi, now, setFollow, rolagemAMao, setMarking, setEditing, zoomUi } from './app.js';
 import { findStaves, scoreModel } from './partitura.js';
 import { converter } from './conversor.js';
 import { escreverChordPro, lerChordPro, htmlDaCifra, acordesDoModelo } from './chordpro.js';
@@ -75,7 +75,7 @@ export async function lerCifra(s, andamento = () => {}) {
     if (S !== s) return null;
   }
   return { imagem, entrada: { imagem, paginas: s.pages.map(p => ({ w: p.w, h: p.h })), itens, simbolos: s.pages.flatMap((p, pi) => (p.staves?.syms || []).map(d => ({ pi, ...d }))),
-    compassos: M, compasso: s.sig || sc?.sigAuto || '', bpm: s.bpm || sc?.tempoTxt || '', tom: tomDaPasta((curPath || '').split('/').slice(0, -1)), nome: semExt(s.name) } };
+    compassos: M, compasso: s.sig || sc?.sigAuto || '', bpm: s.bpm || sc?.tempoTxt || '', tom: tomDaPastaAberta(), nome: semExt(s.name) } };
 }
 
 /* ---------- Painel ---------- */
@@ -196,7 +196,7 @@ export async function verEmGraus() { graus = true; if (P) mudarGraus(true); else
    Com o painel aberto vale o tom em que ele está; senão, o do PDF. */
 export function cifraNoTom() {
   if (!S) return null;
-  const nome = S.name, painel = P?.pronto, pasta = tomDaPasta((curPath || '').split('/').slice(0, -1));
+  const nome = S.name, painel = P?.pronto, pasta = tomDaPastaAberta();
   const txt = painel ? (soModelo() ? '' : P.area.value) : store.get(CHAVE + nome) ?? S.texto, t = tomDe(nome, txt || ''), n = painel ? semitons() : 0;
   return { ...t, tom: tomMudado(t.tom || pasta, n), lendo: txt == null, acordes: txt ? acordesDoModelo(lerChordPro(n ? noTom() : txt)) : [] };
 }

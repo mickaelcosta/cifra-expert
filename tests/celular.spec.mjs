@@ -222,7 +222,7 @@ for (const [nome, viewport] of [['em pé', { width: 390, height: 844 }], ['peque
       await page.locator('#tree .fx').last().click();
       await expect(page.locator('#delConfirm')).toBeHidden();
       await expect(page.locator('#fxPop')).toBeInViewport({ ratio: 1 });
-      await page.locator('#fxPop button').click();
+      await page.locator('#fxExcluir').click();
       await page.locator('#delOk').click();
       await expect(page.locator('#tree button.f')).toHaveCount(0);
       await expect(page.locator('#pdfName')).toHaveText('Nenhuma cifra aberta');

@@ -141,6 +141,11 @@ export async function enviarPasta(page, inputId, arquivos) {
   }, { inputId, lista });
 }
 
+/* excluir pela linha: no computador a lixeira pergunta direto; em tela de toque ela é um ⋮ que abre o menu */
+export async function lixeira(page, botao) {
+  await botao.click();
+  if (await page.locator('#fxPop').isVisible()) await page.locator('#fxExcluir').click();
+}
 export const PDF = new URL('../demo/chorinho-de-boas-vindas.pdf', import.meta.url);
 export const MP3 = new URL('../demo/chorinho-de-boas-vindas.mp3', import.meta.url);
 /* tabs de teste (tests/tabs/gerar.mjs): Guitar Pro com duas faixas (Cavaquinho e Baixo) e MusicXML com uma (Flauta) */

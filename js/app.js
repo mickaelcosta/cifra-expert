@@ -1,9 +1,11 @@
 // Núcleo do app: abrir a cifra (PDF) e a árvore de cifras, abas de música, playlist, visualizador,
 // marcas e Roteiro da partitura, rolagem automática (frame()), modo estudo e boas-vindas.
 // Mapa do código, estado compartilhado (S, cur()) e o que fica guardado: DOCUMENTACAO.md.
-import { $, PLAY, PAUSE, fmt, store, esc, stem, byName } from './util.js';
+import { $, PLAY, PAUSE, fmt, store, esc, stem, byName, observarStore } from './util.js';
 import { avisarErro } from './erros.js';
 import { fold, hiName, tidyName, bestMatch, findSheetIn, clean, GENERIC, isPdf, isTab, isCifra, tipoDe, semExt, separaTom, tomDaPasta, parDe } from './nomes.js';
+import { PASTA, chavePasta, aplicarPastas, pastaAtual, pastaOriginal, caminhoEm, semRaiz, tomPelaPasta } from './pastas.js';
+import { iniciarMover, arrastando, nomePasta } from './mover.js';
 import { yP, yReady, yPlaying, yMeta, yId, yVol, yMuted, yRate, yPosNow, yPlayingNow, yDurNow, yVolSet, ytEnsure, ytAuto, ytAbrir, yToggle, ySeek, iniciarYouTube } from './youtube.js';
 import { au, fUrl, fMeta, fName, loadAudio, aItems, aRender, audioForSheet, aPlay, iniciarAudio } from './audio.js';
 import { spAbrir, REDIRECT, login, tokenReq, api, VOL_ON, VOL_OFF, vol, volMuted, pVez, pNovaVez, volSet, sdk, deviceId, pPlaying, pPos, pDur, pAt, pMeta, pUri, setPendingAuto, spCid, playUri, startSdk, render, searchTracks, iniciarSpotifyPremium } from './spotify-premium.js';
@@ -251,6 +253,8 @@ async function apagarEnviadas(chaves) {
   const fora = new Set(chaves);
   upItems = upItems.filter(u => !fora.has(u.name));
   treeItems = treeItems.filter(i => !(i.up && fora.has(i.chave)));
+  /* enviada de novo um dia, ela entra na pasta de onde veio, e não na que tinha sido movida */
+  for (const c of chaves) if (store.get(PASTA + c) != null) store.set(PASTA + c, null);
   await upDel(...chaves);
   arquivosMudaram(chaves);
   limparAudios();
@@ -280,7 +284,7 @@ export function treeSave(jump) {
   /* só cifras enviadas: não há lista para guardar, mas na troca de página a cifra aberta precisa voltar */
   if (!todas.some(i => !i.up) && !(jump && curPath)) return drive ? Promise.resolve() : treeDel();
   const items = todas.filter(i => !i.up).map(i => ({
-    path: i.path, name: i.file.name, drive: i.drive,
+    path: i.orig, name: i.file.name, drive: i.drive,
     blob: i.file instanceof Blob && (!drive || jump && i.path === curPath) ? i.file : undefined
   }));
   const audio = drive ? [] : audiosBase;
@@ -328,8 +332,9 @@ export function buildTree(items) {
   audiosBase = items.filter(i => i.file instanceof Blob && isAudio(i.file)).map(i => i.file);
   items = items.filter(i => isCifra(i.file));
   const oc = new Set(ocultas());
-  hidItems = items.filter(i => oc.has(i.path));
-  items = items.filter(i => !oc.has(i.path));
+  for (const i of items) i.orig ||= i.path;
+  hidItems = items.filter(i => oc.has(i.orig));
+  items = items.filter(i => !oc.has(i.orig));
   treeItems = items.concat(treeItems.filter(i => i.up));
   juntarEnviadas();
   if (aItems.length) setTimeout(aRender);
@@ -340,23 +345,32 @@ export function buildTree(items) {
 }
 /* Refaz a parte das enviadas em treeItems a partir de upItems: elas entram junto de qualquer pasta do Drive aberta,
    as avulsas em "Enviadas pelo app" e as pastas com o nome delas. Reaproveita o objeto de cada cifra (o diálogo de
-   excluir e a lista de áudios guardam referência a ele) e corrige o curPath quando a raiz muda. */
+   excluir e a lista de áudios guardam referência a ele), põe as cifras movidas na pasta escolhida (pastas.js) e
+   corrige o curPath quando o caminho da cifra aberta muda. `orig` é o caminho de origem; `path`, onde ela aparece. */
 let audiosBase = [], pastaNova = '';
 function juntarEnviadas() {
   const base = treeItems.filter(i => !i.up), velhas = new Map(treeItems.filter(i => i.up).map(i => [i.chave, i]));
-  const aberta = treeItems.find(i => i.up && i.path === curPath);
+  const aberta = treeItems.find(i => i.path === curPath);
   const root = (base[0] || hidItems[0])?.path.split('/')[0] || 'Cifras';
-  treeItems = base.concat(upItems.map(u => Object.assign(velhas.get(u.name) || { up: true, chave: u.name }, { path: root + '/' + (pastaDe(u.name) ? '' : UP_DIR + '/') + u.name, file: u.file })));
+  treeItems = base.concat(upItems.map(u => Object.assign(velhas.get(u.name) || { up: true, chave: u.name }, { orig: root + '/' + (pastaDe(u.name) ? '' : UP_DIR + '/') + u.name, file: u.file })));
+  aplicarPastas(treeItems, store.get);
   if (aberta) curPath = aberta.path;
   audioByName = new Map(upAudios.map(a => a.file).concat(audiosBase).map(f => [stem(f.name), f]));
 }
 const treeWords = () => fold($('treeFilter').value).split(' ').filter(Boolean);
 /* manter: a lista mudou sozinha (nuvem) ou por excluir; as pastas que estavam abertas continuam abertas */
 /* o tom do fim do nome ("Espelho - G") ou da pasta ("Tonalidade de G") vira uma etiqueta à direita: assim ele não some quando o nome é comprido */
-const nomeETom = (arq, words, caminho) => {
-  const [nome, noNome] = separaTom(semExt(arq)), tom = noNome || tomDaPasta(caminho.split('/').slice(0, -1));
+const nomeETom = (arq, words, it) => {
+  const [nome, noNome] = separaTom(semExt(arq)), tom = noNome || tomPelaPasta(it);
   return `<span class="nm">${hiName(nome, words)}</span>` + (tom ? `<span class="tom" title="Tom: ${esc(tom)}">${hiName(tom, words)}</span>` : '');
 };
+/* tom que a pasta da cifra aberta indica (cifra-texto.js) */
+export function tomDaPastaAberta() {
+  const it = treeItems.find(i => i.path === curPath);
+  return it ? tomPelaPasta(it) : tomDaPasta((curPath || '').split('/').slice(0, -1));
+}
+/* cifras enviadas que aparecem dentro de uma pasta de primeiro nível: as movidas para outro lugar não contam */
+const enviadasEm = pasta => treeItems.filter(i => i.up && pastaAtual(i).split('/')[0] === pasta);
 export function renderTree(manter) {
   const abertas = new Set(manter === true ? [...$('tree').querySelectorAll('details[open]')].map(d => d.dataset.p) : []);
   const words = treeWords(), f = words.length > 0;
@@ -374,14 +388,14 @@ export function renderTree(manter) {
   /* a pasta da cifra aberta já vem aberta, para ela aparecer marcada (ex.: a que acabou de ser solta na tela) */
   const aberta = curPath ? curPath.split('/').slice(1, -1) : [];
   /* pasta enviada: tem lixeira, e já vem aberta se é a única da lista ou se acabou de chegar */
-  const pastas = new Set(upItems.map(u => pastaDe(u.name)).filter(Boolean)), so = pastas.size === 1 && !treeItems.some(i => !i.up);
+  const pastas = new Set(upItems.map(u => pastaDe(u.name)).filter(p => p && enviadasEm(p).length)), so = pastas.size === 1 && !treeItems.some(i => !i.up);
   const html = (n, nivel = 0, noCaminho = true, pai = '') => '<ul>' +
     Object.keys(n.d).sort(byName).map(k => {
       const c = noCaminho && aberta[nivel] === k, p = pai + '/' + k, env = !nivel && pastas.has(k);
       const abre = f || c || abertas.has(p) || env && !manter && (so || k === pastaNova);
       return `<li><details data-p="${esc(p)}"${abre ? ' open' : ''}><summary>${hiName(k, words)}${env ? `<button class="fx" data-pasta="${esc(k)}" aria-label="Excluir a pasta ${esc(k)}" title="Excluir a pasta">${LIXO}</button>` : ''}</summary>${html(n.d[k], nivel + 1, c, p)}</details></li>`;
     }).join('') +
-    n.f.sort((a, b) => byName(a.name, b.name)).map(x => { const i = treeItems.indexOf(x.it), nm = esc(semExt(x.name)), tb = isTab(x.it.file); return `<li class="fi"><button class="f${tb ? ' tab' : ''}${x.it.path === curPath ? ' on' : ''}" data-i="${i}" title="${esc(x.name)}">${tb ? ICO_TAB : ICO_PDF}${nomeETom(x.name, words, x.it.path)}</button><button class="fx" data-i="${i}" aria-label="Excluir ${nm}" title="Excluir da lista">${LIXO}</button></li>`; }).join('') +
+    n.f.sort((a, b) => byName(a.name, b.name)).map(x => { const i = treeItems.indexOf(x.it), nm = esc(semExt(x.name)), tb = isTab(x.it.file); return `<li class="fi"><button class="f${tb ? ' tab' : ''}${x.it.path === curPath ? ' on' : ''}" data-i="${i}" title="${esc(x.name)}">${tb ? ICO_TAB : ICO_PDF}${nomeETom(x.name, words, x.it)}</button><button class="fx" data-i="${i}" aria-label="Excluir ${nm}" title="Excluir da lista">${LIXO}</button></li>`; }).join('') +
     '</ul>';
   telaInicial();
   if (!$('fxPop').hidden) fxFechar();
@@ -405,8 +419,8 @@ $('tree').addEventListener('keydown', e => {
   if (i < 0) $('treeFilter').focus(); else bs[Math.min(i, bs.length - 1)]?.focus();
 });
 /* ---------- Excluir cifra da árvore ----------
-   Lixeira na linha (no computador aparece ao passar o mouse; no celular/tablet fica sempre à vista,
-   porque lá não existe clique direito), clique direito ou tecla Delete. Sempre pergunta antes.
+   Lixeira na linha (no computador, ao passar o mouse), menu da linha (⋮ no celular/tablet, clique direito no
+   computador) ou tecla Delete. Sempre pergunta antes.
    Cifra enviada (avulsa ou de uma pasta) é apagada do navegador e da conta de verdade; a pasta enviada inteira também
    pode ser (lixeira na linha da pasta). O arquivo original no aparelho não é tocado. Cifra do Google Drive:
    o app não pode apagar o arquivo, então ela só fica oculta (lembrado em `ce_ocultas`,
@@ -428,9 +442,10 @@ function contagem() {
   $('treeHidN').textContent = hidItems.length === 1 ? '1 cifra oculta' : hidItems.length + ' cifras ocultas';
 }
 $('treeHid').querySelector('button').onclick = () => {
-  const volta = new Set(hidItems.map(i => i.path));
+  const volta = new Set(hidItems.map(i => i.orig));
   setOcultas(ocultas().filter(p => !volta.has(p)));
   treeItems = treeItems.concat(hidItems); hidItems = [];
+  juntarEnviadas();
   contagem(); renderTree();
   if (aItems.length) aRender();
 };
@@ -438,30 +453,43 @@ $('treeHid').querySelector('button').onclick = () => {
 let delIt = null;
 const ONDE = () => logado() ? 'deste aparelho e da sua conta (some dos outros aparelhos também)' : 'deste aparelho';
 const fxExcluir = x => x.dataset.pasta ? excluirPastaPedir(x.dataset.pasta) : excluirPedir(treeItems[+x.dataset.i]);
-/* menu ⋮ da lista no celular: excluir fica a dois toques, para o dedo não acertar a lixeira ao rolar */
+/* menu de uma linha da lista (mover e excluir): ⋮ em tela pequena ou de toque, clique direito, ou segurar o dedo.
+   Com o dedo, excluir fica a dois toques, para não acertar a lixeira ao rolar */
+const usaMenu = () => telaPequena() || matchMedia('(hover:none)').matches;
 let fxDe = null;
 const fxFechar = () => { fxDe?.setAttribute('aria-expanded', 'false'); fxDe = null; $('fxPop').hidden = true; };
 function fxMenu(x) {
   if (fxDe === x) return fxFechar();
   fxFechar(); fxDe = x; x.setAttribute('aria-expanded', 'true');
   const p = $('fxPop'), r = x.getBoundingClientRect();
-  p.firstElementChild.textContent = x.dataset.pasta ? 'Excluir a pasta' : 'Excluir da lista';
+  $('fxMover').hidden = !!x.dataset.pasta;
+  $('fxExcluir').textContent = x.dataset.pasta ? 'Excluir a pasta' : 'Excluir da lista';
   p.hidden = false;
   p.style.left = Math.max(8, r.right - p.offsetWidth) + 'px';
   p.style.top = (r.bottom + p.offsetHeight > innerHeight - 8 ? r.top - p.offsetHeight : r.bottom) + 'px';
-  p.firstElementChild.focus({ preventScroll: true });
+  (x.dataset.pasta ? $('fxExcluir') : $('fxMover')).focus({ preventScroll: true });
 }
-$('fxPop').onclick = () => { const x = fxDe; fxFechar(); if (x) fxExcluir(x); };
+$('fxPop').onclick = e => {
+  const x = fxDe, b = e.target.closest('button');
+  if (!x || !b) return;
+  fxFechar();
+  if (b.id === 'fxMover') pedirPasta(treeItems[+x.dataset.i]); else fxExcluir(x);
+};
 $('fxPop').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); const x = fxDe; fxFechar(); x?.focus(); } });
 document.addEventListener('pointerdown', e => { if (fxDe && !e.target.closest?.('#fxPop,.fx')) fxFechar(); });
 /* a lista rolou ou foi refeita: o menu ficaria solto, longe da linha dele */
 $('tree').addEventListener('scroll', fxFechar);
 function excluirPastaPedir(pasta) {
-  const n = upItems.filter(u => pastaDe(u.name) === pasta).length, d = $('delConfirm');
+  const as = enviadasEm(pasta), n = as.length, d = $('delConfirm');
+  /* avulsas movidas para cá: delas o app não sabe se existe outra cópia */
+  const av = as.filter(i => !pastaDe(i.chave)).length;
+  const drive = treeItems.some(i => !i.up && pastaAtual(i).split('/')[0] === pasta);
   delIt = { pasta };
   $('delConfirmT').textContent = 'Excluir esta pasta?';
   $('delName').textContent = pasta;
-  $('delWhat').textContent = (n === 1 ? '1 cifra sai' : n + ' cifras saem') + ' da lista e ' + (n === 1 ? 'é apagada ' : 'são apagadas ') + ONDE() + '. Os arquivos originais, na sua pasta, continuam lá. O que o app guardou delas (músicas, marcas, Roteiros) volta se você enviar a pasta de novo.';
+  $('delWhat').textContent = (n === 1 ? '1 cifra sai' : n + ' cifras saem') + ' da lista e ' + (n === 1 ? 'é apagada ' : 'são apagadas ') + ONDE() + '. Os arquivos originais, na sua pasta, continuam lá. O que o app guardou delas (músicas, marcas, Roteiros) volta se você enviar a pasta de novo.'
+    + (av ? (av === 1 ? ' Uma delas foi enviada avulsa e movida para cá' : ' ' + av + ' delas foram enviadas avulsas e movidas para cá') + ': o app não tem como trazer de volta.' : '')
+    + (drive ? ' As cifras do Google Drive que estão nela continuam na lista.' : '');
   $('delMemBox').hidden = true; $('delMem').checked = false;
   $('delOk').textContent = 'Excluir';
   d.returnValue = ''; d.showModal();
@@ -488,8 +516,9 @@ $('delConfirm').addEventListener('close', async () => {
   if ($('delConfirm').returnValue !== 'ok' || !it) return;
   if (it.pasta) {
     const aberta = treeItems.find(i => i.path === curPath);
-    await apagarEnviadas(upItems.filter(u => pastaDe(u.name) === it.pasta).map(u => u.name));
-    if (aberta?.up && pastaDe(aberta.chave) === it.pasta) { curPath = null; fecharCifra(); }
+    const fora = enviadasEm(it.pasta);
+    await apagarEnviadas(fora.map(i => i.chave));
+    if (fora.includes(aberta)) { curPath = null; fecharCifra(); }
     contagem(); renderTree(true);
     if (aItems.length) aRender();
     flash('Pasta excluída.');
@@ -504,7 +533,7 @@ $('delConfirm').addEventListener('close', async () => {
   }
   treeItems = treeItems.filter(i => i !== it);
   if (it.up) await apagarEnviadas([it.chave]);
-  else { hidItems.push(it); setOcultas(ocultas().concat(it.path)); treeSave(); }
+  else { hidItems.push(it); setOcultas(ocultas().concat(it.orig)); treeSave(); }
   /* a cifra excluída que estava aberta fecha: a tela volta para "Solte aqui o PDF da cifra" */
   if (curPath === it.path) { curPath = null; fecharCifra(); }
   contagem(); renderTree(true);
@@ -543,8 +572,26 @@ function abrirTabAqui(file) {
 $('tree').addEventListener('contextmenu', e => {
   const b = e.target.closest('button.f');
   if (!b) return;
-  e.preventDefault(); excluirPedir(treeItems[+b.dataset.i]);
+  e.preventDefault();
+  /* no Android, segurar o dedo também dispara este evento: ali quem abre o menu é o soltar (mover.js) */
+  if (!arrastando()) fxMenu(b.parentElement.querySelector('.fx'));
 });
+/* ---------- Mover cifra de pasta (mover.js, pastas.js) ---------- */
+let movendo = false;
+function moverPara(it, destino) {
+  if (destino === pastaAtual(it)) return;
+  const nome = semExt(it.file.name), novo = semRaiz(caminhoEm(it, destino));
+  if (treeItems.some(i => i !== it && semRaiz(i.path) === novo)) { flash('Já existe uma cifra “' + nome + '” em “' + nomePasta(destino) + '”. Ela não foi movida.'); return; }
+  movendo = true;
+  store.set(chavePasta(it), destino === pastaOriginal(it) ? null : destino);
+  movendo = false;
+  juntarEnviadas(); contagem(); renderTree(true);
+  if (aItems.length) aRender();
+  flash(pastaAtual(it) === destino ? '“' + nome + '” foi para “' + nomePasta(destino) + '”.' : 'Não deu para guardar a mudança neste navegador (falta espaço?).');
+}
+const pedirPasta = iniciarMover({ item: b => treeItems[+b.dataset.i], itens: () => treeItems, mover: moverPara, menu: b => fxMenu(b.parentElement.querySelector('.fx')) });
+/* movida em outro aparelho: a mudança chega pela nuvem */
+observarStore(k => { if (!movendo && k.startsWith(PASTA) && treeItems.length) redesenhar(); });
 /* PDF ou tab avulsa (solta na tela, "Abrir arquivo" ou enviada pela playlist): entra na pasta "Enviadas pelo app"
    e fica guardado no navegador, para continuar na árvore depois de recarregar ou fechar o app.
    Devolve false se o navegador não deixou guardar (ela fica na árvore só até recarregar). */
@@ -577,6 +624,7 @@ let tRedes = 0;
 function redesenhar() {
   tRedes ||= setTimeout(() => {
     tRedes = 0;
+    if (arrastando()) { redesenhar(); return; }
     if (!treeItems.length && !hidItems.length) { buildTreeQuiet(); return; }
     juntarEnviadas(); contagem(); renderTree(true);
     if (aItems.length) aRender();
@@ -585,7 +633,7 @@ function redesenhar() {
 $('tree').onclick = e => {
   const x = e.target.closest('button.fx');
   /* a lixeira da pasta fica dentro do <summary>: sem o preventDefault, o clique também abriria/fecharia a pasta */
-  if (x) { e.preventDefault(); if (telaPequena()) fxMenu(x); else fxExcluir(x); return; }
+  if (x) { e.preventDefault(); if (usaMenu()) fxMenu(x); else fxExcluir(x); return; }
   const b = e.target.closest('button.f');
   if (!b) return;
   abrirItem(treeItems[+b.dataset.i]);
